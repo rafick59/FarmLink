@@ -1,0 +1,33 @@
+from fastapi import APIRouter
+
+from app.api.routes import (
+    animals,
+    auth,
+    business,
+    farms,
+    healthcheck,
+    infrastructure,
+    maps,
+    operations,
+    site,
+    sync,
+    telemetry,
+    users,
+    zones,
+)
+
+api_router = APIRouter()
+api_router.include_router(healthcheck.router, tags=["health"])
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(farms.router, prefix="/farms", tags=["farms"])
+api_router.include_router(zones.router, prefix="/zones", tags=["zones"])
+api_router.include_router(animals.router, prefix="/animals", tags=["animals"])
+api_router.include_router(animals.device_router, prefix="/esp32-devices", tags=["esp32-devices"])
+api_router.include_router(infrastructure.lora_router, prefix="/lora-nodes", tags=["lora-nodes"])
+api_router.include_router(business.router, tags=["business"])
+api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
+api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
+api_router.include_router(users.router, prefix="/users", tags=["users"])
+api_router.include_router(operations.router, prefix="/operations", tags=["operations"])
+api_router.include_router(site.router, prefix="/site", tags=["site"])
+api_router.include_router(sync.router, prefix="/sync", tags=["sync"])

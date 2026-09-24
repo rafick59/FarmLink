@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import math
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
+
+class PolygonGeometry(BaseModel):
+    """A WGS 84 GeoJSON polygon, expressed as longitude/latitude pairs."""
+
+    type: Literal["Polygon"]
+    coordinates: list[list[tuple[float, float]]]
+
+    @model_validator(mode="after")
+    def validate_polygon(self) -> PolygonGeometry:
+        if not self.coordinates:
+            raise ValueError("A polygon needs at least one linear ring")
+        for ring in self.coordinates:
+            if len(ring) < 4:
+                raise ValueError("Each polygon ring needs at least four positions")
+            if ring[0] != ring[-1]:
+                raise ValueError("Each polygon ring must be closed")
+            for longitude, latitude in ring:
+                if not math.isfinite(longitude) or not math.isfinite(latitude):
+                    raise ValueError("Polygon coordinates must be finite numbers")
+                if not -180 <= longitude <= 180 or not -90 <= latitude <= 90:
+                    raise ValueError("Polygon coordinates are outside WGS 84 bounds")
+        return self
+
+
+class FarmZoneFields(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    zone_type: Literal[
+        "PASTURE",
+        "BARN",
+        "GRAZING_AREA",
+        "MILKING_AREA",
+        "FEEDING_AREA",
+        "QUARANTINE",
+        "VETERINARY_AREA",
+        "RESTRICTED",
+        "OTHER",
+    ] = "OTHER"
+    is_restricted: bool = False
+    entry_alert_enabled: bool = True
+    exit_alert_enabled: bool = True
+    description: str | None = Field(default=None, max_length=2000)
+    boundary: PolygonGeometry
+
+
+class FarmInitialZoneCreate(FarmZoneFields):
+    """A zone supplied with a new farm; its code comes from the service."""
+
+
+class FarmInitialLoRaGatewayCreate(BaseModel):
+    """A physical gateway registered with the identity printed on the device."""
+
+    name: str = Field(min_length=1, max_length=160)
+    hardware_id: str = Field(
+        min_length=8,
+        max_length=80,
+        description="Unique gateway EUI or hardware identifier printed on the device",
+    )
+    network_address: str = Field(
+        min_length=1,
+        max_length=80,
+        description="MQTT client name used by the gateway on the farm network",
+    )
+    frequency_band: Literal["EU868", "US915", "AS923", "OTHER"]
+    communication_protocol: Literal["MQTT"] = "MQTT"
+    firmware_version: str = Field(min_length=1, max_length=80)
+    ip_address: str | None = Field(default=None, max_length=64)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+    @field_validator("hardware_id")
+    @classmethod
+    def normalize_hardware_id(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("name", "network_address", "firmware_version", "ip_address")
+    @classmethod
+    def strip_gateway_text(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+
+
+class FarmCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    address: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=40)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    status: Literal["active", "inactive", "archived"] = "active"
+    boundary: PolygonGeometry
+    zones: list[FarmInitialZoneCreate] = Field(min_length=1)
+    lora_gateways: list[FarmInitialLoRaGatewayCreate] = Field(min_length=1)
+
+
+class FarmUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    owner_name: str | None = Field(default=None, max_length=160)
+    address: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=40)
+    status: Literal["active", "inactive", "archived"] | None = None
+
+
+class LoRaGatewayRead(BaseModel):
+    id: UUID
+    zone_id: UUID | None = None
+    name: str
+    hardware_id: str
+    network_address: str | None = None
+    ip_address: str | None = None
+    frequency_band: str
+    communication_protocol: str | None = None
+    firmware_version: str | None = None
+    status: str
+    latitude: float | None = None
+    longitude: float | None = None
+    last_seen_at: datetime | None = None
+
+
+class FarmRead(BaseModel):
+    id: UUID
+    name: str
+    code: str
+    owner_name: str | None = None
+    status: str
+    boundary: PolygonGeometry
+    lora_gateway_count: int
+    zone_count: int
+    area_hectares: float | None = None
+
+
+class FarmTopologyRead(FarmRead):
+    lora_gateways: list[LoRaGatewayRead]
+    capabilities: FarmCapabilitiesRead
+
+
+class FarmZoneCreate(FarmZoneFields):
+    """Codes are generated server-side for zones added after a farm exists."""
+
+
+class FarmZoneUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    zone_type: (
+        Literal[
+            "PASTURE",
+            "BARN",
+            "GRAZING_AREA",
+            "MILKING_AREA",
+            "FEEDING_AREA",
+            "QUARANTINE",
+            "VETERINARY_AREA",
+            "RESTRICTED",
+            "OTHER",
+        ]
+        | None
+    ) = None
+    is_restricted: bool | None = None
+    entry_alert_enabled: bool | None = None
+    exit_alert_enabled: bool | None = None
+    description: str | None = Field(default=None, max_length=2000)
+    boundary: PolygonGeometry | None = None
+
+
+class FarmZoneRead(BaseModel):
+    id: UUID
+    farm_id: UUID
+    name: str
+    code: str | None = None
+    zone_type: str = "OTHER"
+    is_restricted: bool = False
+    entry_alert_enabled: bool = True
+    exit_alert_enabled: bool = True
+    description: str | None = None
+    boundary: PolygonGeometry
+
+
+class FarmMemberAssign(BaseModel):
+    user_id: UUID
+    role_name: Literal["FARM_OWNER", "FARM_MANAGER", "VETERINARIAN", "FARM_WORKER", "READ_ONLY"]
+
+
+class FarmEmployeeCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=8, max_length=128)
+    role_name: Literal["FARM_MANAGER", "FARM_WORKER"] = "FARM_WORKER"
+
+
+class FarmMemberUpdate(BaseModel):
+    email: EmailStr | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    role_name: Literal["FARM_MANAGER", "FARM_WORKER"] | None = None
+
+
+class FarmMemberPasswordUpdate(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+
+
+class FarmMemberRead(BaseModel):
+    user_id: UUID
+    full_name: str
+    email: EmailStr
+    role_name: str
+    can_manage_farm: bool
+    can_manage_users: bool
+    can_manage_infrastructure: bool
+    can_create_zones: bool
+    can_manage_animals: bool
+    can_record_animal_data: bool
+    can_manage_health: bool
+
+
+class FarmCapabilitiesRead(BaseModel):
+    can_manage_users: bool
+    can_manage_infrastructure: bool
+    can_manage_animals: bool
+    can_record_animal_data: bool
+    can_manage_health: bool
+
+
+class FarmFeatureCollectionRead(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[dict[str, Any]]

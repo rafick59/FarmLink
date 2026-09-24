@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    APP_NAME: str = "FarmPulse"
+    APP_ENV: Literal["development", "test", "production"] = "development"
+    DEBUG: bool = True
+    API_V1_PREFIX: str = "/api/v1"
+
+    SECRET_KEY: str = "change-me"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    DEVELOPMENT_ADMIN_EMAIL: str | None = "admin@farmpulse.dev"
+    DEVELOPMENT_ADMIN_PASSWORD: str | None = "FarmPulse123!"
+
+    DATABASE_URL: str = "postgresql+asyncpg://farmpulse_user:change-me@localhost:5432/farmpulse"
+    DEPLOYMENT_ROLE: Literal["farm", "cloud"] = "farm"
+    FARM_SITE_ID: str = "farm-local"
+    CLOUD_SYNC_API_URL: str | None = None
+    CLOUD_SYNC_TOKEN: str | None = None
+    CLOUD_SYNC_INTERVAL_SECONDS: int = 30
+    CLOUD_SYNC_BATCH_SIZE: int = 100
+    REDIS_URL: str = "redis://localhost:6379/0"
+    IOT_MESSAGE_DEDUPLICATION_TTL_SECONDS: int = 3600
+
+    MQTT_HOST: str = "localhost"
+    MQTT_PORT: int = 1883
+    MQTT_USERNAME: str | None = "farmpulse"
+    MQTT_PASSWORD: str | None = "change-me"
+    SERPAPI_API_KEY: str | None = None
+
+    ESP32_OFFLINE_TIMEOUT_SECONDS: int = 120
+    RASPBERRY_OFFLINE_TIMEOUT_SECONDS: int = 180
+    LORA_NODE_OFFLINE_TIMEOUT_SECONDS: int = 300
+
+    POOR_RSSI_THRESHOLD: int = -110
+    POOR_SNR_THRESHOLD: int = -10
+    ROUTE_SWITCH_ALERT_THRESHOLD: int = 20
+    ROUTE_SWITCH_WINDOW_MINUTES: int = 10
+
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:5173"]
+    )
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

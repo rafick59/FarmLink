@@ -1,0 +1,160 @@
+import { createTheme } from "@mui/material/styles";
+
+declare module "@mui/material/styles" {
+  interface Palette {
+    farm: {
+      sidebar: string;
+      earth: string;
+      warm: string;
+    };
+  }
+
+  interface PaletteOptions {
+    farm?: {
+      sidebar?: string;
+      earth?: string;
+      warm?: string;
+    };
+  }
+}
+
+export const theme = createTheme({
+  palette: {
+    primary: {
+      main: "#2f6f4f",
+      light: "#5b9971",
+      dark: "#173e2b",
+      contrastText: "#FFFFFF",
+    },
+    secondary: {
+      main: "#b7834c",
+      contrastText: "#FFFFFF",
+    },
+    background: {
+      default: "#edf1e7",
+      paper: "#fffdf8",
+    },
+    success: {
+      main: "#22C55E",
+    },
+    warning: {
+      main: "#F59E0B",
+    },
+    error: {
+      main: "#DC2626",
+    },
+    info: {
+      main: "#3B82F6",
+    },
+    farm: {
+      sidebar: "#173e2b",
+      earth: "#b7834c",
+      warm: "#f4ead8",
+    },
+  },
+  shape: {
+    borderRadius: 14,
+  },
+  typography: {
+    fontFamily:
+      'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    h4: {
+      fontWeight: 700,
+      letterSpacing: 0,
+    },
+    h5: {
+      fontWeight: 700,
+      letterSpacing: 0,
+    },
+    h6: {
+      fontWeight: 700,
+      letterSpacing: 0,
+    },
+    button: {
+      textTransform: "none",
+      fontWeight: 700,
+      letterSpacing: 0,
+    },
+  },
+  components: {
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          borderRadius: 14,
+        },
+      },
+    },
+    MuiButton: {
+      defaultProps: {
+        disableElevation: true,
+      },
+      styleOverrides: {
+        root: {
+          borderRadius: 10,
+          minHeight: 40,
+          minWidth: 128,
+          padding: "8px 16px",
+          flexShrink: 0,
+          whiteSpace: "normal",
+          textAlign: "center",
+          boxShadow: "none",
+          lineHeight: 1.25,
+          transition: "background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease",
+          "&:active": {
+            transform: "translateY(1px)",
+          },
+          "&.Mui-disabled": {
+            opacity: 0.58,
+          },
+        },
+        contained: {
+          boxShadow: "0 4px 10px rgb(23 62 43 / 18%)",
+          "&:hover": {
+            boxShadow: "0 6px 14px rgb(23 62 43 / 24%)",
+          },
+        },
+        outlined: {
+          borderWidth: 1.5,
+          backgroundColor: "rgb(255 253 248 / 70%)",
+          "&:hover": {
+            borderWidth: 1.5,
+          },
+        },
+        text: {
+          minWidth: "auto",
+          paddingInline: 10,
+        },
+        sizeSmall: {
+          minHeight: 34,
+          minWidth: 88,
+          padding: "6px 12px",
+          borderRadius: 9,
+        },
+        sizeLarge: {
+          minHeight: 48,
+          padding: "12px 22px",
+          borderRadius: 11,
+        },
+        startIcon: {
+          marginRight: 7,
+        },
+        endIcon: {
+          marginLeft: 7,
+        },
+      },
+    },
+    MuiIconButton: {
+      styleOverrides: {
+        root: {
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          transition: "background-color 140ms ease, transform 140ms ease",
+          "&:active": {
+            transform: "translateY(1px)",
+          },
+        },
+      },
+    },
+  },
+});

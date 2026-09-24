@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" fill="#e8efe4"/>
+  <path d="M0 64h256M0 128h256M0 192h256M64 0v256M128 0v256M192 0v256"
+        stroke="#c8d6c1" stroke-width="1"/>
+  <path d="M0 220 72 150l48 35 58-82 78 71v82H0Z" fill="#d5e3cf"/>
+  <circle cx="196" cy="58" r="24" fill="#f0df9a"/>
+  <text x="128" y="238" text-anchor="middle" fill="#45604c"
+        font-family="Arial, sans-serif" font-size="13">Offline farm map</text>
+</svg>

@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.permissions import SYSTEM_ADMIN, has_global_role
+from app.core.security import decode_token, oauth2_scheme
+from app.database.session import async_session
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
+
+
+async def get_async_session():
+    async with async_session() as session:
+        yield session
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+) -> User:
+    payload = decode_token(token)
+    if payload.get("type") != "access":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+        )
+    subject = payload.get("sub")
+    if not subject:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+        )
+
+    repository = UserRepository(session)
+    user = await repository.get_by_id(UUID(subject))
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+        )
+    return user
+
+
+async def require_system_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if current_user.is_superuser or has_global_role(current_user, SYSTEM_ADMIN):
+        return current_user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="System administrator role required",
+    )

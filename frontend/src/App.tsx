@@ -1,0 +1,130 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+
+import { LoginPage } from "./features/authentication/LoginPage";
+import { InternalLayout } from "./layouts/InternalLayout";
+import { DashboardPage } from "./pages/DashboardPage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AnimalsPage } from "./pages/AnimalsPage";
+import { AnimalDetailPage } from "./pages/AnimalDetailPage";
+import { RecordsPage } from "./pages/RecordsPage";
+import { FarmDetailPage } from "./pages/FarmDetailPage";
+import { FarmCreatePage } from "./pages/FarmCreatePage";
+import { OperationsSectionPage } from "./pages/OperationsSectionPage";
+import { UserManagementPage } from "./pages/UserManagementPage";
+import { ProtectedRoute } from "./routes/ProtectedRoute";
+import { useAuthStore } from "./store/authStore";
+
+export default function App() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />}
+      />
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <DashboardPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farms"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <OperationsSectionPage section="farms" />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/animals"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <AnimalsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/animals/:animalId"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <AnimalDetailPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/records"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <RecordsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farms/new"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <FarmCreatePage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/farms/:farmId"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <FarmDetailPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/infrastructure"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <OperationsSectionPage section="infrastructure" />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/users"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <UserManagementPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/alerts"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <AlertsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

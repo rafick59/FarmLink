@@ -1,0 +1,49 @@
+from app.database.base import Base
+from app.models.animal import Animal, Esp32Device
+from app.models.audit_log import AuditLog
+from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
+from app.models.farm import Farm, UserFarmPermission
+from app.models.infrastructure import InfrastructureDevice, LoRaGateway
+from app.models.site import FarmSite
+from app.models.sync import CloudSyncEvent, SyncOutbox
+from app.models.telemetry import (
+    AnimalLocationHistory,
+    CurrentAnimalLocation,
+    DeviceRouteHistory,
+    GatewayReception,
+    ProcessedIoTMessage,
+    SensorMeasurement,
+    ZoneEvent,
+)
+from app.models.user import Role, User, user_roles
+from app.models.zone import FarmZone
+
+__all__ = [
+    "Alert",
+    "Animal",
+    "AnimalLocationHistory",
+    "AnimalWeight",
+    "AuditLog",
+    "Base",
+    "CurrentAnimalLocation",
+    "CloudSyncEvent",
+    "DeviceRouteHistory",
+    "Esp32Device",
+    "Farm",
+    "FarmSite",
+    "FarmZone",
+    "GatewayReception",
+    "HealthRecord",
+    "InfrastructureDevice",
+    "LoRaGateway",
+    "MilkProduction",
+    "ProcessedIoTMessage",
+    "ReproductionEvent",
+    "Role",
+    "SensorMeasurement",
+    "SyncOutbox",
+    "User",
+    "UserFarmPermission",
+    "user_roles",
+    "ZoneEvent",
+]

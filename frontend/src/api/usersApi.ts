@@ -1,0 +1,27 @@
+import { axiosClient } from "./axiosClient";
+import type { User } from "../types/auth";
+
+export type UserCreatePayload = {
+  email: string;
+  full_name: string;
+  password: string;
+  role_names: string[];
+};
+
+export async function getUsers(): Promise<User[]> {
+  const { data } = await axiosClient.get<User[]>("/users");
+  return data;
+}
+
+export async function createUser(payload: UserCreatePayload): Promise<User> {
+  const { data } = await axiosClient.post<User>("/users", payload);
+  return data;
+}
+
+export async function changeUserPassword(userId: string, password: string): Promise<void> {
+  await axiosClient.patch(`/users/${userId}/password`, { password });
+}
+
+export async function deleteUser(userId: string): Promise<void> {
+  await axiosClient.delete(`/users/${userId}`);
+}

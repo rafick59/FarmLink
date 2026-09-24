@@ -1,0 +1,67 @@
+.farm-map-vertex {
+  background: transparent;
+  border: 0;
+}
+
+.farm-map-vertex span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #075e35;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  cursor: grab;
+}
+
+.farm-map-vertex span:active {
+  cursor: grabbing;
+}
+
+.farm-map-midpoint {
+  background: transparent;
+  border: 0;
+}
+
+.farm-map-midpoint span {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 2px solid #075e35;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #075e35;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  cursor: copy;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.farm-map-midpoint span:hover {
+  background: #e8f3ec;
+  transform: scale(1.2);
+}
+
+.farm-map-lora {
+  background: transparent;
+  border: 0;
+}
+
+.farm-map-lora span {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  cursor: grab;
+}
