@@ -28,6 +28,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { brandColors } from "../components/brand/brandColors";
+import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
@@ -60,9 +62,11 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const navigationContent = (afterNavigate?: () => void) => (
     <>
       <Toolbar sx={{ gap: 1.5 }}>
-        <SensorsIcon />
+        <FarmPulseMark size={40} tone="dark" />
         <Box>
-          <Typography variant="h6">FarmPulse</Typography>
+          <Typography variant="h6" sx={{ fontFamily: "'Bricolage Grotesque', system-ui, sans-serif", fontWeight: 800, letterSpacing: "-0.02em" }} dir="ltr">
+            Farm<Box component="span" sx={{ color: brandColors.meadowLight }}>Pulse</Box>
+          </Typography>
           <Typography variant="caption" sx={(theme) => ({ color: alpha(theme.palette.common.white, 0.72) })}>
             {user?.full_name ?? t("nav.internalAccess")}
           </Typography>

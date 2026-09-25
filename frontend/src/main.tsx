@@ -1,3 +1,4 @@
+import "@fontsource/bricolage-grotesque/latin-800.css";
 import "@fontsource/noto-sans-arabic/arabic-400.css";
 import "@fontsource/noto-sans-arabic/arabic-700.css";
 

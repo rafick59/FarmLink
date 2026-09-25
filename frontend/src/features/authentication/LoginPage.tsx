@@ -1,17 +1,25 @@
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
+import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import LoginIcon from "@mui/icons-material/Login";
+import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
+import MonitorHeartOutlinedIcon from "@mui/icons-material/MonitorHeartOutlined";
+import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import SensorsIcon from "@mui/icons-material/Sensors";
-import AgricultureIcon from "@mui/icons-material/Agriculture";
+import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import {
   Alert,
   Box,
   Button,
   Container,
+  Link,
   Paper,
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { alpha, type Theme } from "@mui/material/styles";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
@@ -21,8 +29,11 @@ import { z } from "zod";
 
 import { login } from "../../api/authApi";
 import loginBackdrop from "../../assets/farmpulse-login-pasture.png";
+import { brandColors } from "../../components/brand/brandColors";
+import { FarmPulseLogo } from "../../components/brand/FarmPulseLogo";
 import { ColorModeSwitcher } from "../../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
+import { company, hasCompanyContact, hasCompanyLocation } from "../../config/company";
 import { useAuthStore } from "../../store/authStore";
 
 const loginSchema = z.object({
@@ -37,6 +48,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+  const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -55,108 +67,237 @@ export function LoginPage() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  const translucent = (opacity: number) => (theme: Theme) => alpha(theme.palette.common.white, opacity);
+  const features = [
+    { icon: <SensorsIcon />, title: t("auth.featureCollars"), text: t("auth.featureCollarsText") },
+    { icon: <VideocamOutlinedIcon />, title: t("auth.featureCameras"), text: t("auth.featureCamerasText") },
+    { icon: <MonitorHeartOutlinedIcon />, title: t("auth.featureAlerts"), text: t("auth.featureAlertsText") },
+  ];
+  const iconTile = {
+    flexShrink: 0,
+    width: 44,
+    height: 44,
+    borderRadius: 2,
+    display: "grid",
+    placeItems: "center",
+    bgcolor: translucent(0.12),
+    border: 1,
+    borderColor: translucent(0.24),
+    color: brandColors.amber,
+  } as const;
+
   return (
     <Box
       sx={{
         minHeight: "100vh",
-        backgroundImage: (theme) => `linear-gradient(${theme.direction === "rtl" ? "270deg" : "90deg"}, ${alpha(theme.palette.farm.sidebar, 0.95)} 0%, ${alpha(theme.palette.farm.sidebar, 0.74)} 48%, ${alpha(theme.palette.farm.sidebar, 0.16)} 100%), url(${loginBackdrop})`,
+        backgroundImage: (theme) =>
+          `linear-gradient(${theme.direction === "rtl" ? "270deg" : "90deg"}, ${alpha(theme.palette.farm.sidebar, 0.96)} 0%, ${alpha(theme.palette.farm.sidebar, 0.88)} 55%, ${alpha(theme.palette.farm.sidebar, 0.6)} 100%), url(${loginBackdrop})`,
         backgroundPosition: "center",
         backgroundSize: "cover",
+        color: "common.white",
         display: "flex",
-        alignItems: "center",
-        py: 4,
+        flexDirection: "column",
       }}
     >
-      <Container maxWidth="sm">
-        <Stack spacing={3} sx={{ width: "100%", maxWidth: 460, mx: "auto", color: "common.white" }}>
-          <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={1}>
+      <Container maxWidth="lg" sx={{ flexGrow: 1, py: { xs: 3, md: 5 } }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: { xs: 4, md: 6 } }}>
+          <FarmPulseLogo size={compact ? 38 : 48} tone="dark" component="h1" />
+          <Stack direction="row" alignItems="center" spacing={1}>
             <LanguageSwitcher onDark />
             <ColorModeSwitcher onDark />
           </Stack>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                borderRadius: 2,
-                bgcolor: (theme) => alpha(theme.palette.common.white, 0.16),
-                color: "common.white",
-                border: 1,
-                borderColor: (theme) => alpha(theme.palette.common.white, 0.36),
-                display: "grid",
-                placeItems: "center",
-              }}
-            >
-              <SensorsIcon aria-hidden />
-            </Box>
-            <Box>
-              <Typography variant="h4" component="h1" sx={{ lineHeight: 1 }}>
-                FarmPulse
-              </Typography>
-              <Typography sx={{ color: (theme) => alpha(theme.palette.common.white, 0.78), mt: 0.5 }}>{t("auth.tagline")}</Typography>
-            </Box>
-          </Stack>
-
-          <Box><Stack direction="row" spacing={1} alignItems="center"><AgricultureIcon fontSize="small" /><Typography variant="body2" sx={{ fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{t("auth.platform")}</Typography></Stack></Box>
-          <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, border: 1, borderColor: (theme) => alpha(theme.palette.common.white, 0.45), bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), boxShadow: 12 }}>
-            <Stack
-              component="form"
-              spacing={2.5}
-              onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
-            >
-              <Typography variant="h5" component="h2">
-                {t("auth.signIn")}
-              </Typography>
-
-              {mutation.isError ? (
-                <Alert severity="error">{t("auth.invalidCredentials")}</Alert>
-              ) : null}
-
-              <Controller
-                name="email"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <TextField
-                    {...field}
-                    label={t("common.email")}
-                    type="email"
-                    autoComplete="email"
-                    error={Boolean(fieldState.error)}
-                    helperText={fieldState.error ? t("auth.invalidEmail") : undefined}
-                    fullWidth
-                  />
-                )}
-              />
-
-              <Controller
-                name="password"
-                control={form.control}
-                render={({ field, fieldState }) => (
-                  <TextField
-                    {...field}
-                    label={t("auth.password")}
-                    type="password"
-                    autoComplete="current-password"
-                    error={Boolean(fieldState.error)}
-                    helperText={fieldState.error ? t("auth.passwordTooShort") : undefined}
-                    fullWidth
-                  />
-                )}
-              />
-
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                startIcon={<LoginIcon />}
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending ? t("auth.signingIn") : t("auth.submit")}
-              </Button>
-            </Stack>
-          </Paper>
         </Stack>
+
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, gap: { xs: 5, md: 8 }, alignItems: "start" }}>
+          <Box sx={{ order: { xs: 2, md: 1 } }}>
+            <Stack spacing={4}>
+              <Box>
+                <Typography variant="overline" sx={{ color: translucent(0.72), letterSpacing: "0.12em", fontWeight: 700 }}>
+                  {t("auth.platform")}
+                </Typography>
+                <Typography variant="h3" component="h2" sx={{ fontWeight: 800, mt: 1, fontSize: { xs: "1.9rem", md: "2.5rem" }, lineHeight: 1.15 }}>
+                  {t("auth.aboutTitle")}
+                </Typography>
+                <Typography sx={{ mt: 2, color: translucent(0.86), fontSize: "1.05rem", lineHeight: 1.7 }}>{t("auth.aboutText")}</Typography>
+              </Box>
+
+              <Stack spacing={2.5} component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>
+                {features.map((feature) => (
+                  <Stack key={feature.title} component="li" direction="row" spacing={2} alignItems="flex-start">
+                    <Box aria-hidden sx={iconTile}>
+                      {feature.icon}
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontWeight: 700 }}>{feature.title}</Typography>
+                      <Typography variant="body2" sx={{ color: translucent(0.8), mt: 0.25 }}>
+                        {feature.text}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                ))}
+              </Stack>
+
+              {hasCompanyLocation || hasCompanyContact ? (
+                <Paper
+                  elevation={0}
+                  component="section"
+                  aria-labelledby="login-contact-title"
+                  sx={{ p: 3, borderRadius: 3, bgcolor: translucent(0.08), border: 1, borderColor: translucent(0.2), color: "inherit" }}
+                >
+                  <Typography id="login-contact-title" variant="h6" component="h2" sx={{ fontWeight: 700 }}>
+                    {t("auth.contactTitle")}
+                  </Typography>
+                  <Stack spacing={2} sx={{ mt: 2 }}>
+                    {hasCompanyLocation ? (
+                      <Stack direction="row" spacing={2} alignItems="flex-start">
+                        <Box aria-hidden sx={iconTile}>
+                          <LocationOnOutlinedIcon />
+                        </Box>
+                        <Box>
+                          <Typography sx={{ fontWeight: 700 }}>
+                            {t("auth.officeTitle")} · {company.name}
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: translucent(0.78) }}>
+                            {t("auth.officeSubtitle")}
+                          </Typography>
+                          <Typography sx={{ mt: 0.5 }}>
+                            {company.addressLine}
+                            {company.country ? `, ${company.country}` : ""}
+                          </Typography>
+                          {company.mapUrl ? (
+                            <Button
+                              href={company.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              variant="contained"
+                              disableElevation
+                              startIcon={<MapOutlinedIcon />}
+                              sx={{
+                                mt: 1.5,
+                                minHeight: 44,
+                                bgcolor: brandColors.amber,
+                                color: brandColors.night,
+                                fontWeight: 700,
+                                "&:hover": { bgcolor: "#F0B558" },
+                              }}
+                            >
+                              {t("auth.viewOnMap")}
+                            </Button>
+                          ) : null}
+                        </Box>
+                      </Stack>
+                    ) : null}
+                    {company.phone ? (
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Box sx={iconTile}>
+                          <PhoneOutlinedIcon aria-label={t("auth.phone")} />
+                        </Box>
+                        <Link href={`tel:${company.phone.replace(/\s+/g, "")}`} color="inherit" underline="hover" dir="ltr">
+                          {company.phone}
+                        </Link>
+                      </Stack>
+                    ) : null}
+                    {company.email ? (
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Box sx={iconTile}>
+                          <EmailOutlinedIcon aria-label={t("auth.email")} />
+                        </Box>
+                        <Link href={`mailto:${company.email}`} color="inherit" underline="hover" dir="ltr">
+                          {company.email}
+                        </Link>
+                      </Stack>
+                    ) : null}
+                    {company.hours ? (
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Box sx={iconTile}>
+                          <AccessTimeIcon aria-label={t("auth.hours")} />
+                        </Box>
+                        <Typography>{company.hours}</Typography>
+                      </Stack>
+                    ) : null}
+                  </Stack>
+                </Paper>
+              ) : null}
+            </Stack>
+          </Box>
+
+          <Box sx={{ order: { xs: 1, md: 2 }, display: "flex", justifyContent: { md: "flex-end" } }}>
+            <Box sx={{ width: "100%", maxWidth: 460, mx: { xs: "auto", md: 0 } }}>
+                <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, border: 1, borderColor: (theme) => alpha(theme.palette.common.white, 0.45), bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), boxShadow: 12 }}>
+                  <Stack
+                    component="form"
+                    spacing={2.5}
+                    onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+                  >
+                    <Typography variant="h5" component="h2">
+                      {t("auth.signIn")}
+                    </Typography>
+
+                    {mutation.isError ? (
+                      <Alert severity="error">{t("auth.invalidCredentials")}</Alert>
+                    ) : null}
+
+                    <Controller
+                      name="email"
+                      control={form.control}
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          {...field}
+                          label={t("common.email")}
+                          type="email"
+                          autoComplete="email"
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error ? t("auth.invalidEmail") : undefined}
+                          fullWidth
+                        />
+                      )}
+                    />
+
+                    <Controller
+                      name="password"
+                      control={form.control}
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          {...field}
+                          label={t("auth.password")}
+                          type="password"
+                          autoComplete="current-password"
+                          error={Boolean(fieldState.error)}
+                          helperText={fieldState.error ? t("auth.passwordTooShort") : undefined}
+                          fullWidth
+                        />
+                      )}
+                    />
+
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      size="large"
+                      startIcon={<LoginIcon />}
+                      disabled={mutation.isPending}
+                    >
+                      {mutation.isPending ? t("auth.signingIn") : t("auth.submit")}
+                    </Button>
+                  </Stack>
+                </Paper>
+            </Box>
+          </Box>
+        </Box>
       </Container>
+
+      <Box component="footer" sx={{ borderTop: 1, borderColor: translucent(0.16), py: 2.5 }}>
+        <Container maxWidth="lg">
+          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ color: translucent(0.72) }}>
+            <Typography variant="body2">
+              © {new Date().getFullYear()} {company.name}. {t("auth.rights")}
+            </Typography>
+            <Typography variant="body2">
+              {t("auth.madeBy", { company: company.name })}
+              {company.addressLine ? ` · ${company.addressLine}` : ""}
+            </Typography>
+          </Stack>
+        </Container>
+      </Box>
     </Box>
   );
 }
