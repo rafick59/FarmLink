@@ -1,25 +1,45 @@
-import { render, screen } from "@testing-library/react";
-import { ThemeProvider } from "@mui/material";
+import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
 import App from "./App";
-import { theme } from "./theme/theme";
+import i18n, { changeLanguage } from "./i18n";
+import { AppThemeProvider } from "./theme/AppThemeProvider";
 
-test("renders login as the first unauthenticated screen", () => {
+function renderApp() {
   const queryClient = new QueryClient();
 
   render(
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
+      <AppThemeProvider>
         <MemoryRouter initialEntries={["/"]}>
           <App />
         </MemoryRouter>
-      </ThemeProvider>
+      </AppThemeProvider>
     </QueryClientProvider>,
   );
+}
 
+afterEach(() => {
+  act(() => changeLanguage("fr"));
+});
+
+test("renders login in French as the first unauthenticated screen", () => {
+  renderApp();
+
+  expect(i18n.language).toBe("fr");
   expect(screen.getByRole("heading", { name: "FarmPulse" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+  expect(document.documentElement.dir).toBe("ltr");
+});
+
+test("switches the login screen to Arabic and right-to-left", () => {
+  renderApp();
+
+  act(() => changeLanguage("ar"));
+
+  expect(screen.getByRole("heading", { name: "تسجيل الدخول" })).toBeInTheDocument();
+  expect(document.documentElement.dir).toBe("rtl");
+  expect(document.documentElement.lang).toBe("ar");
 });

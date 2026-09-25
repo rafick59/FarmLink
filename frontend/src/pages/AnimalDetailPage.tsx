@@ -1,15 +1,19 @@
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import RouteIcon from "@mui/icons-material/Route";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, Chip, CircularProgress, Container, Grid, Paper, Stack, Typography } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { getAnimal, getAnimalLocationHistory, getAnimalMeasurements, getAnimalRouteHistory, getCurrentAnimalLocation, getDeviceReceptions } from "../api/livestockApi";
+import { BackIcon } from "../components/BackIcon";
 import { AnimalTrackingMap } from "../components/map/AnimalTrackingMap";
+import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
 export function AnimalDetailPage() {
+  const { t } = useTranslation();
+  const { formatDateTime, enumLabel } = useFormatters();
   const { animalId } = useParams<{ animalId: string }>();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -22,8 +26,8 @@ export function AnimalDetailPage() {
   const deviceId = animalQuery.data?.esp32_device?.id;
   const receptionsQuery = useQuery({ queryKey: ["device-receptions", deviceId], queryFn: () => getDeviceReceptions(deviceId ?? ""), enabled: Boolean(administrator && deviceId) });
 
-  if (animalQuery.isPending) return <Container sx={{ py: 8 }}><CircularProgress aria-label="Loading animal" /></Container>;
-  if (animalQuery.isError || !animalQuery.data) return <Container sx={{ py: 8 }}><Stack spacing={2}><Alert severity="error">You cannot access this animal, or it no longer exists.</Alert><Button variant="text" onClick={() => navigate("/animals")}>Back to animals</Button></Stack></Container>;
+  if (animalQuery.isPending) return <Container sx={{ py: 8 }}><CircularProgress aria-label={t("animalDetail.loading")} /></Container>;
+  if (animalQuery.isError || !animalQuery.data) return <Container sx={{ py: 8 }}><Stack spacing={2}><Alert severity="error">{t("animalDetail.notFound")}</Alert><Button variant="text" onClick={() => navigate("/animals")}>{t("common.backToAnimals")}</Button></Stack></Container>;
 
   const animal = animalQuery.data;
   const history = historyQuery.data ?? [];
@@ -32,19 +36,19 @@ export function AnimalDetailPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Stack spacing={3}>
-        <Box><Button variant="text" startIcon={<ArrowBackIcon />} onClick={() => navigate("/animals")}>Back to animals</Button><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ mt: 1 }}><Box><Typography variant="h4">{animal.name ?? animal.ear_tag}</Typography><Typography color="text.secondary">{animal.ear_tag} · {animal.species} {animal.breed ? `· ${animal.breed}` : ""}</Typography></Box><Chip label={animal.status} color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack></Box>
-        <Grid container spacing={2}><Grid item xs={12} md={4}><Stat label="ESP32" value={animal.esp32_device?.device_identifier ?? "Not assigned"} /></Grid><Grid item xs={12} md={4}><Stat label="Battery" value={animal.esp32_device?.battery_level == null ? "No telemetry" : `${animal.esp32_device.battery_level}%`} /></Grid><Grid item xs={12} md={4}><Stat label="Last device contact" value={animal.esp32_device?.last_seen_at ? new Date(animal.esp32_device.last_seen_at).toLocaleString() : "Never"} /></Grid></Grid>
+        <Box><Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/animals")}>{t("common.backToAnimals")}</Button><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ mt: 1 }}><Box><Typography variant="h4">{animal.name ?? animal.ear_tag}</Typography><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)} {animal.breed ? `· ${animal.breed}` : ""}</Typography></Box><Chip label={enumLabel("animalStatus", animal.status)} color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack></Box>
+        <Grid container spacing={2}><Grid item xs={12} md={4}><Stat label={t("animalDetail.esp32")} value={animal.esp32_device?.device_identifier ?? t("common.notAssigned")} /></Grid><Grid item xs={12} md={4}><Stat label={t("animalDetail.battery")} value={animal.esp32_device?.battery_level == null ? t("animalDetail.noTelemetry") : t("common.percent", { value: animal.esp32_device.battery_level })} /></Grid><Grid item xs={12} md={4}><Stat label={t("animalDetail.lastContact")} value={animal.esp32_device?.last_seen_at ? formatDateTime(animal.esp32_device.last_seen_at) : t("common.never")} /></Grid></Grid>
         <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><AnimalTrackingMap currentLocation={location} history={history} /></Paper>
-        {location ? <Typography color="text.secondary">Latest position: {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)} · measured {new Date(location.measured_at).toLocaleString()}</Typography> : <Alert severity="info">No location packet has been received for this animal yet.</Alert>}
-        <Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="primary" /><Typography variant="h5">Latest sensor readings</Typography></Stack>
-        {measurementsQuery.isError ? <Alert severity="error">Unable to load sensor readings.</Alert> : null}
-        <Grid container spacing={2}>{(measurementsQuery.data ?? []).slice(0, 8).map((measurement) => <Grid item xs={12} sm={6} md={3} key={measurement.id}><Paper elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Typography color="text.secondary" variant="body2">{measurement.measurement_type.replace(/_/g, " ")}</Typography><Typography variant="h6" sx={{ mt: 0.75 }}>{measurement.numeric_value ?? measurement.text_value ?? "—"} {measurement.unit ?? ""}</Typography><Typography variant="caption" color="text.secondary">{new Date(measurement.measured_at).toLocaleString()}</Typography></Paper></Grid>)}</Grid>
-        {(measurementsQuery.data ?? []).length === 0 && !measurementsQuery.isPending ? <Typography color="text.secondary">No sensor measurements have been received yet.</Typography> : null}
-        <Stack direction="row" spacing={1} alignItems="center"><RouteIcon color="primary" /><Typography variant="h5">Network route history</Typography></Stack>
-        {routesQuery.isError ? <Alert severity="error">Unable to load the device route history.</Alert> : null}
-        {(routesQuery.data ?? []).map((route) => <Paper key={route.id} elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{route.is_current ? "Current route" : "Previous route"}</Typography><Typography variant="body2" color="text.secondary">LoRa gateway {route.lora_gateway_id.slice(0, 8)}</Typography></Box><Typography variant="body2" color="text.secondary">{route.message_count} packets · RSSI {route.average_rssi ?? "—"} · SNR {route.average_snr ?? "—"}</Typography></Stack></Paper>)}
-        {(routesQuery.data ?? []).length === 0 ? <Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="disabled" /><Typography color="text.secondary">No network route has been established yet.</Typography></Stack> : null}
-        {administrator ? <><Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="primary" /><Typography variant="h5">Technical packet log</Typography></Stack>{receptionsQuery.isError ? <Alert severity="error">Unable to load packet reception logs.</Alert> : null}{(receptionsQuery.data ?? []).slice(0, 20).map((reception) => <Paper key={reception.id} elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{reception.message_type} · {reception.message_identifier}</Typography><Typography variant="body2" color="text.secondary">LoRa gateway {reception.lora_gateway_id.slice(0, 8)}</Typography></Box><Typography variant="body2" color="text.secondary">RSSI {reception.signal_strength ?? "—"} · SNR {reception.signal_to_noise_ratio ?? "—"} · {new Date(reception.received_at).toLocaleString()}</Typography></Stack></Paper>)}{(receptionsQuery.data ?? []).length === 0 && !receptionsQuery.isPending ? <Typography color="text.secondary">No packet reception logs have been recorded for this device.</Typography> : null}</> : null}
+        {location ? <Typography color="text.secondary">{t("animalDetail.latestPosition", { lat: location.latitude.toFixed(6), lon: location.longitude.toFixed(6), date: formatDateTime(location.measured_at) })}</Typography> : <Alert severity="info">{t("animalDetail.noLocation")}</Alert>}
+        <Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="primary" /><Typography variant="h5">{t("animalDetail.sensorReadings")}</Typography></Stack>
+        {measurementsQuery.isError ? <Alert severity="error">{t("animalDetail.sensorError")}</Alert> : null}
+        <Grid container spacing={2}>{(measurementsQuery.data ?? []).slice(0, 8).map((measurement) => <Grid item xs={12} sm={6} md={3} key={measurement.id}><Paper elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Typography color="text.secondary" variant="body2">{enumLabel("measurementType", measurement.measurement_type)}</Typography><Typography variant="h6" sx={{ mt: 0.75 }}>{measurement.numeric_value ?? measurement.text_value ?? "—"} {measurement.unit ?? ""}</Typography><Typography variant="caption" color="text.secondary">{formatDateTime(measurement.measured_at)}</Typography></Paper></Grid>)}</Grid>
+        {(measurementsQuery.data ?? []).length === 0 && !measurementsQuery.isPending ? <Typography color="text.secondary">{t("animalDetail.noMeasurements")}</Typography> : null}
+        <Stack direction="row" spacing={1} alignItems="center"><RouteIcon color="primary" /><Typography variant="h5">{t("animalDetail.routeHistory")}</Typography></Stack>
+        {routesQuery.isError ? <Alert severity="error">{t("animalDetail.routeError")}</Alert> : null}
+        {(routesQuery.data ?? []).map((route) => <Paper key={route.id} elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{route.is_current ? t("animalDetail.currentRoute") : t("animalDetail.previousRoute")}</Typography><Typography variant="body2" color="text.secondary">{t("common.loraGatewayShort", { id: route.lora_gateway_id.slice(0, 8) })}</Typography></Box><Typography variant="body2" color="text.secondary">{t("animalDetail.routeStats", { packets: route.message_count, rssi: route.average_rssi ?? "—", snr: route.average_snr ?? "—" })}</Typography></Stack></Paper>)}
+        {(routesQuery.data ?? []).length === 0 ? <Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="disabled" /><Typography color="text.secondary">{t("animalDetail.noRoute")}</Typography></Stack> : null}
+        {administrator ? <><Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="primary" /><Typography variant="h5">{t("animalDetail.packetLog")}</Typography></Stack>{receptionsQuery.isError ? <Alert severity="error">{t("animalDetail.packetError")}</Alert> : null}{(receptionsQuery.data ?? []).slice(0, 20).map((reception) => <Paper key={reception.id} elevation={0} sx={{ p: 2, border: 1, borderColor: "divider" }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{reception.message_type} · {reception.message_identifier}</Typography><Typography variant="body2" color="text.secondary">{t("common.loraGatewayShort", { id: reception.lora_gateway_id.slice(0, 8) })}</Typography></Box><Typography variant="body2" color="text.secondary">{t("animalDetail.packetStats", { rssi: reception.signal_strength ?? "—", snr: reception.signal_to_noise_ratio ?? "—", date: formatDateTime(reception.received_at) })}</Typography></Stack></Paper>)}{(receptionsQuery.data ?? []).length === 0 && !receptionsQuery.isPending ? <Typography color="text.secondary">{t("animalDetail.noPackets")}</Typography> : null}</> : null}
       </Stack>
     </Container>
   );

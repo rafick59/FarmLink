@@ -24,7 +24,7 @@ describe("farm drawing validation", () => {
         [[10, 36], [10.02, 36.02], [10, 36.02], [10.02, 36]],
         [{ name: "Zone 1", points: [[10.002, 36.002], [10.009, 36.002], [10.009, 36.009]] }],
       ),
-    ).toContain("crosses itself");
+    ).toEqual({ code: "farmSelfIntersection" });
   });
 
   it("rejects a zone outside the farm", () => {
@@ -32,7 +32,7 @@ describe("farm drawing validation", () => {
       validateFarmDrawing(farm, [
         { name: "Outside", points: [[10.03, 36.03], [10.04, 36.03], [10.04, 36.04]] },
       ]),
-    ).toContain("outside");
+    ).toEqual({ code: "zoneOutsideFarm", zoneIndex: 0 });
   });
 
   it("rejects overlapping zones", () => {
@@ -41,6 +41,6 @@ describe("farm drawing validation", () => {
         { name: "Zone A", points: [[10.002, 36.002], [10.012, 36.002], [10.012, 36.012], [10.002, 36.012]] },
         { name: "Zone B", points: [[10.008, 36.008], [10.016, 36.008], [10.016, 36.016], [10.008, 36.016]] },
       ]),
-    ).toContain("overlaps");
+    ).toEqual({ code: "zonesOverlap", zoneIndex: 0, otherIndex: 1 });
   });
 });

@@ -1,8 +1,10 @@
 import { divIcon } from "leaflet";
 import { useEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { GeoJSON, MapContainer, Marker, Polygon, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { Feature, Polygon as GeoJsonPolygon } from "geojson";
 
+import { useFormatters } from "../../i18n/format";
 import { draftPathStyle, farmPathStyle, zonePathStyle } from "../../theme/mapStyles";
 import type { FarmTopology, FarmZone, PolygonGeometry } from "../../types/operations";
 import { SatelliteMapLayers } from "./SatelliteMapLayers";
@@ -45,12 +47,14 @@ export function FarmZoneMap({ farm, zones, draftPoints, editable, drawing, onDra
   drawing: boolean;
   onDraftPointsChange: (points: [number, number][]) => void;
 }) {
+  const { t } = useTranslation();
+  const { formatDateTime, enumLabel } = useFormatters();
   const draftPositions = draftPoints.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
   return <MapContainer center={geometryToPositions(farm.boundary)[0]} zoom={14} style={{ height: mapHeight, width: "100%" }}>
     <SatelliteMapLayers />
     <FitBoundary boundary={farm.boundary} />
     <GeoJSON data={feature(farm.boundary, farm.name)} style={farmPathStyle} />
-    {zones.map((zone, index) => <GeoJSON key={zone.id} data={feature(zone.boundary, zone.name)} style={zonePathStyle(index)} onEachFeature={(_, layer) => layer.bindTooltip(`${zone.name} · ${zone.zone_type.replace(/_/g, " ")}`)} />)}
+    {zones.map((zone, index) => <GeoJSON key={zone.id} data={feature(zone.boundary, zone.name)} style={zonePathStyle(index)} onEachFeature={(_, layer) => layer.bindTooltip(`${zone.name} · ${enumLabel("zoneType", zone.zone_type)}`)} />)}
     {farm.lora_gateways.filter((gateway) => gateway.latitude != null && gateway.longitude != null).map((gateway) => (
       <Marker
         key={gateway.id}
@@ -62,16 +66,16 @@ export function FarmZoneMap({ farm, zones, draftPoints, editable, drawing, onDra
         <Tooltip direction="top" offset={[0, -15]} opacity={1}>
           <strong>{gateway.name}</strong>
           <br />
-          Gateway ID: {gateway.hardware_id}
+          {t("common.gatewayId", { value: gateway.hardware_id })}
           <br />
-          MQTT client: {gateway.network_address ?? "Not set"}
+          {t("common.mqttClient", { value: gateway.network_address ?? t("common.notSet") })}
           <br />
-          Radio: {gateway.frequency_band}
+          {t("map.radio", { value: gateway.frequency_band })}
           <br />
-          Status: {gateway.status}
+          {t("map.status", { value: enumLabel("deviceStatus", gateway.status) })}
           <br />
-          Position: {(gateway.latitude as number).toFixed(5)}, {(gateway.longitude as number).toFixed(5)}
-          {gateway.last_seen_at ? <><br />Last seen: {new Date(gateway.last_seen_at).toLocaleString()}</> : null}
+          {t("map.position", { lat: (gateway.latitude as number).toFixed(5), lon: (gateway.longitude as number).toFixed(5) })}
+          {gateway.last_seen_at ? <><br />{t("map.lastSeen", { date: formatDateTime(gateway.last_seen_at) })}</> : null}
         </Tooltip>
       </Marker>
     ))}

@@ -1,4 +1,4 @@
-import { createTheme } from "@mui/material/styles";
+import { createTheme, type Direction } from "@mui/material/styles";
 
 declare module "@mui/material/styles" {
   interface Palette {
@@ -18,7 +18,12 @@ declare module "@mui/material/styles" {
   }
 }
 
-export const theme = createTheme({
+const latinFontStack =
+  'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const arabicFontStack = `"Noto Sans Arabic", ${latinFontStack}`;
+
+export const createAppTheme = (direction: Direction) => createTheme({
+  direction,
   palette: {
     primary: {
       main: "#2f6f4f",
@@ -56,8 +61,7 @@ export const theme = createTheme({
     borderRadius: 14,
   },
   typography: {
-    fontFamily:
-      'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: direction === "rtl" ? arabicFontStack : latinFontStack,
     h4: {
       fontWeight: 700,
       letterSpacing: 0,

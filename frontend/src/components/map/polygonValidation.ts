@@ -70,20 +70,26 @@ function pointInPolygon(point: Point, polygon: Point[], includeBoundary: boolean
   return inside;
 }
 
+/** Erreur de tracé sous forme de code : le texte est traduit par l'écran qui l'affiche. */
+export type DrawingError =
+  | { code: "farmSelfIntersection" }
+  | { code: "zoneSelfIntersection" | "zoneOutsideFarm" | "zoneCrossesFarm"; zoneIndex: number }
+  | { code: "zonesOverlap"; zoneIndex: number; otherIndex: number };
+
 export function validateFarmDrawing(
   farmPoints: Point[],
   zones: Array<{ name: string; points: Point[] }>,
-): string | null {
+): DrawingError | null {
   if (hasSelfIntersection(farmPoints)) {
-    return "The farm boundary crosses itself. Drag the highlighted points until no edges cross.";
+    return { code: "farmSelfIntersection" };
   }
   for (let index = 0; index < zones.length; index += 1) {
     const zone = zones[index];
     if (hasSelfIntersection(zone.points)) {
-      return `${zone.name || `Zone ${index + 1}`} crosses itself. Adjust its boundary before saving.`;
+      return { code: "zoneSelfIntersection", zoneIndex: index };
     }
     if (!zone.points.every((point) => pointInPolygon(point, farmPoints, true))) {
-      return `${zone.name || `Zone ${index + 1}`} has a point outside the farm boundary.`;
+      return { code: "zoneOutsideFarm", zoneIndex: index };
     }
     const crossesFarmEdge = edges(zone.points).some(([start, end]) =>
       edges(farmPoints).some(([farmStart, farmEnd]) =>
@@ -91,7 +97,7 @@ export function validateFarmDrawing(
       ),
     );
     if (crossesFarmEdge) {
-      return `${zone.name || `Zone ${index + 1}`} crosses the farm boundary.`;
+      return { code: "zoneCrossesFarm", zoneIndex: index };
     }
   }
   for (let first = 0; first < zones.length; first += 1) {
@@ -107,7 +113,7 @@ export function validateFarmDrawing(
         pointInPolygon(firstZone.points[0], secondZone.points, false) ||
         pointInPolygon(secondZone.points[0], firstZone.points, false);
       if (edgesOverlap || contained) {
-        return `${firstZone.name} overlaps ${secondZone.name}.`;
+        return { code: "zonesOverlap", zoneIndex: first, otherIndex: second };
       }
     }
   }

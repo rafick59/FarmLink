@@ -23,13 +23,16 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { useState, type PropsWithChildren } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
 
 export function InternalLayout({ children }: PropsWithChildren) {
+  const { t } = useTranslation();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const clearSession = useAuthStore((state) => state.clearSession);
   const user = useAuthStore((state) => state.user);
@@ -42,14 +45,14 @@ export function InternalLayout({ children }: PropsWithChildren) {
     user?.roles.some((role) => role.name === "FARM_MANAGER" || role.name === "FARM_OWNER"),
   );
   const navigation = [
-    { label: "Dashboard", path: "/dashboard", icon: <DashboardIcon /> },
-    { label: "Farms", path: "/farms", icon: <MapIcon /> },
-    { label: "Animals", path: "/animals", icon: <PetsIcon /> },
-    { label: "Animal records", path: "/records", icon: <AssignmentIcon /> },
-    { label: "Infrastructure", path: "/infrastructure", icon: <SensorsIcon /> },
-    { label: "Alerts", path: "/alerts", icon: <WarningAmberIcon /> },
+    { label: t("nav.dashboard"), path: "/dashboard", icon: <DashboardIcon /> },
+    { label: t("nav.farms"), path: "/farms", icon: <MapIcon /> },
+    { label: t("nav.animals"), path: "/animals", icon: <PetsIcon /> },
+    { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
+    { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
+    { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
     ...(canManageUsers ? [
-      { label: "User management", path: "/users", icon: <PeopleIcon /> },
+      { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },
     ] : []),
   ];
   const activeItem = navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
@@ -60,7 +63,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
         <Box>
           <Typography variant="h6">FarmPulse</Typography>
           <Typography variant="caption" sx={(theme) => ({ color: alpha(theme.palette.common.white, 0.72) })}>
-            {user?.full_name ?? "Internal access"}
+            {user?.full_name ?? t("nav.internalAccess")}
           </Typography>
         </Box>
       </Toolbar>
@@ -98,22 +101,39 @@ export function InternalLayout({ children }: PropsWithChildren) {
         }}
       >
         <Toolbar sx={{ justifyContent: "space-between" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
             <IconButton
-              aria-label="Open navigation"
+              aria-label={t("nav.openNavigation")}
               color="inherit"
               onClick={() => setMobileNavigationOpen(true)}
               sx={{ display: { xs: "inline-flex", md: "none" } }}
             >
               <MenuIcon />
             </IconButton>
-            <Typography variant="h6" component="p">
+            <Typography variant="h6" component="p" noWrap>
               {activeItem.label}
             </Typography>
           </Box>
-          <Button variant="text" startIcon={<LogoutIcon />} color="inherit" onClick={clearSession}>
-            Sign out
-          </Button>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+            <LanguageSwitcher />
+            <Button
+              variant="text"
+              startIcon={<LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />}
+              color="inherit"
+              onClick={clearSession}
+              sx={{ display: { xs: "none", sm: "inline-flex" } }}
+            >
+              {t("nav.signOut")}
+            </Button>
+            <IconButton
+              aria-label={t("nav.signOut")}
+              color="inherit"
+              onClick={clearSession}
+              sx={{ display: { xs: "inline-flex", sm: "none" } }}
+            >
+              <LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />
+            </IconButton>
+          </Box>
         </Toolbar>
       </AppBar>
 

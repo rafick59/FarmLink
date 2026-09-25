@@ -3,11 +3,13 @@ import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, Chip, Container, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { getFarm } from "../api/farmApi";
 import { createAnimal, createEsp32Device, getAnimals } from "../api/livestockApi";
 import { getFarms } from "../api/operationsApi";
+import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
 function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]) {
@@ -15,6 +17,8 @@ function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]
 }
 
 export function AnimalsPage() {
+  const { t } = useTranslation();
+  const { enumLabel } = useFormatters();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -95,45 +99,45 @@ export function AnimalsPage() {
   const creationError = isAxiosError(createMutation.error) ? (createMutation.error.response?.data?.detail as string | undefined) : undefined;
 
   return <Container maxWidth="xl" sx={{ py: 4 }}><Stack spacing={3}>
-    <Box><Stack direction="row" spacing={1} alignItems="center"><PetsIcon color="primary" /><Typography variant="h4">Animals</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>Keep track of your animals, their devices, and their current status.</Typography></Box>
+    <Box><Stack direction="row" spacing={1} alignItems="center"><PetsIcon color="primary" /><Typography variant="h4">{t("animals.title")}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("animals.subtitle")}</Typography></Box>
     {canManage ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); createMutation.mutate(); }}><Stack spacing={2}>
-      <Box><Typography variant="h6">Add animal and ESP32</Typography><Typography variant="body2" color="text.secondary">Every animal is registered together with its own ESP32. Use the identifier sent by the physical device so nearby LoRa gateways can recognize it.</Typography></Box>
-      <Typography fontWeight={700}>Animal details</Typography>
+      <Box><Typography variant="h6">{t("animals.addTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("animals.addDescription")}</Typography></Box>
+      <Typography fontWeight={700}>{t("animals.animalDetails")}</Typography>
       <Grid container spacing={1.5}>
-        <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="animal-farm">Farm</InputLabel><Select labelId="animal-farm" label="Farm" value={farmId} onChange={(event) => { setFarmId(event.target.value); createMutation.reset(); }}>{(farms.data ?? []).map((farm) => <MenuItem key={farm.id} value={farm.id}>{farm.name}</MenuItem>)}</Select></FormControl></Grid>
-        <Grid item xs={12} md={4}><TextField label="Ear tag" value={earTag} onChange={(event) => setEarTag(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} fullWidth /></Grid>
-        <Grid item xs={12} md={4}><FormControl fullWidth><InputLabel id="animal-species">Species</InputLabel><Select labelId="animal-species" label="Species" value={species} onChange={(event) => setSpecies(event.target.value as typeof species)}><MenuItem value="COW">Cattle</MenuItem><MenuItem value="SHEEP">Sheep</MenuItem><MenuItem value="GOAT">Goat</MenuItem></Select></FormControl></Grid>
-        <Grid item xs={12} md={4}><TextField label="Age when added (months)" type="number" value={ageMonths} onChange={(event) => setAgeMonths(event.target.value)} inputProps={{ min: 0, step: 1 }} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Starting weight (kg)" type="number" value={weight} onChange={(event) => setWeight(event.target.value)} inputProps={{ min: 0.1, step: 0.1 }} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="animal-farm">{t("common.farm")}</InputLabel><Select labelId="animal-farm" label={t("common.farm")} value={farmId} onChange={(event) => { setFarmId(event.target.value); createMutation.reset(); }}>{(farms.data ?? []).map((farm) => <MenuItem key={farm.id} value={farm.id}>{farm.name}</MenuItem>)}</Select></FormControl></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("animals.earTag")} value={earTag} onChange={(event) => setEarTag(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("animals.name")} value={name} onChange={(event) => setName(event.target.value)} fullWidth /></Grid>
+        <Grid item xs={12} md={4}><FormControl fullWidth><InputLabel id="animal-species">{t("animals.species")}</InputLabel><Select labelId="animal-species" label={t("animals.species")} value={species} onChange={(event) => setSpecies(event.target.value as typeof species)}>{(["COW", "SHEEP", "GOAT"] as const).map((value) => <MenuItem key={value} value={value}>{enumLabel("species", value)}</MenuItem>)}</Select></FormControl></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("animals.ageWhenAdded")} type="number" value={ageMonths} onChange={(event) => setAgeMonths(event.target.value)} inputProps={{ min: 0, step: 1 }} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("animals.startingWeight")} type="number" value={weight} onChange={(event) => setWeight(event.target.value)} inputProps={{ min: 0.1, step: 0.1 }} required fullWidth /></Grid>
       </Grid>
-      <Typography fontWeight={700}>ESP32 details</Typography>
+      <Typography fontWeight={700}>{t("animals.esp32Details")}</Typography>
       <Grid container spacing={1.5}>
-        <Grid item xs={12} md={4}><TextField label="ESP32 device ID / LoRa DevEUI" value={deviceIdentifier} onChange={(event) => setDeviceIdentifier(event.target.value)} helperText="The unique identifier transmitted by this device" required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Serial number" value={deviceSerialNumber} onChange={(event) => setDeviceSerialNumber(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Device model" value={deviceModel} onChange={(event) => setDeviceModel(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Firmware version" value={deviceFirmware} onChange={(event) => setDeviceFirmware(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="MAC address (optional)" value={deviceMacAddress} onChange={(event) => setDeviceMacAddress(event.target.value)} fullWidth /></Grid>
-        <Grid item xs={12} md={4}><Button type="submit" variant="contained" fullWidth disabled={!farmId || !earTag.trim() || ageMonths === "" || Number(ageMonths) < 0 || Number(weight) <= 0 || !deviceIdentifier.trim() || !deviceSerialNumber.trim() || !deviceModel.trim() || !deviceFirmware.trim() || !canCreateForSelectedFarm || createMutation.isPending}>Add animal and ESP32</Button></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.esp32DeviceId")} value={deviceIdentifier} onChange={(event) => setDeviceIdentifier(event.target.value)} helperText={t("animals.deviceIdHelper")} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.serialNumber")} value={deviceSerialNumber} onChange={(event) => setDeviceSerialNumber(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.deviceModel")} value={deviceModel} onChange={(event) => setDeviceModel(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.firmwareVersion")} value={deviceFirmware} onChange={(event) => setDeviceFirmware(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.macAddressOptional")} value={deviceMacAddress} onChange={(event) => setDeviceMacAddress(event.target.value)} fullWidth /></Grid>
+        <Grid item xs={12} md={4}><Button type="submit" variant="contained" fullWidth disabled={!farmId || !earTag.trim() || ageMonths === "" || Number(ageMonths) < 0 || Number(weight) <= 0 || !deviceIdentifier.trim() || !deviceSerialNumber.trim() || !deviceModel.trim() || !deviceFirmware.trim() || !canCreateForSelectedFarm || createMutation.isPending}>{t("animals.addButton")}</Button></Grid>
       </Grid>
-      {farmId && selectedFarm.data && !canCreateForSelectedFarm ? <Alert severity="warning">You can view this farm but do not have permission to add animals to it. Ask an administrator to assign you as its owner or manager.</Alert> : null}
-      {createMutation.isError ? <Alert severity="error">{creationError ?? "Unable to add the animal. Check the farm permission and ear tag."}</Alert> : null}
+      {farmId && selectedFarm.data && !canCreateForSelectedFarm ? <Alert severity="warning">{t("animals.noPermission")}</Alert> : null}
+      {createMutation.isError ? <Alert severity="error">{creationError ?? t("animals.addError")}</Alert> : null}
     </Stack></Paper> : null}
     {canManage && animalsMissingEsp32.length > 0 ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); repairDeviceMutation.mutate(); }}><Stack spacing={2}>
-      <Box><Typography variant="h6">Attach ESP32 to an existing animal</Typography><Typography variant="body2" color="text.secondary">These older animal records were created before ESP32 registration became mandatory. Enter the information from the physical device to complete them safely.</Typography></Box>
+      <Box><Typography variant="h6">{t("animals.attachTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("animals.attachDescription")}</Typography></Box>
       <Grid container spacing={1.5}>
-        <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="repair-animal">Animal</InputLabel><Select labelId="repair-animal" label="Animal" value={repairAnimalId} onChange={(event) => setRepairAnimalId(event.target.value)}>{animalsMissingEsp32.map((animal) => <MenuItem key={animal.id} value={animal.id}>{animal.name ?? animal.ear_tag} ({animal.ear_tag})</MenuItem>)}</Select></FormControl></Grid>
-        <Grid item xs={12} md={4}><TextField label="ESP32 device ID / LoRa DevEUI" value={repairDeviceIdentifier} onChange={(event) => setRepairDeviceIdentifier(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Serial number" value={repairSerialNumber} onChange={(event) => setRepairSerialNumber(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Device model" value={repairDeviceModel} onChange={(event) => setRepairDeviceModel(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="Firmware version" value={repairFirmware} onChange={(event) => setRepairFirmware(event.target.value)} required fullWidth /></Grid>
-        <Grid item xs={12} md={4}><TextField label="MAC address (optional)" value={repairMacAddress} onChange={(event) => setRepairMacAddress(event.target.value)} fullWidth /></Grid>
-        <Grid item xs={12}><Button type="submit" variant="contained" disabled={!repairAnimalId || !repairDeviceIdentifier.trim() || !repairSerialNumber.trim() || !repairDeviceModel.trim() || !repairFirmware.trim() || repairDeviceMutation.isPending}>Attach ESP32</Button></Grid>
+        <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="repair-animal">{t("common.animal")}</InputLabel><Select labelId="repair-animal" label={t("common.animal")} value={repairAnimalId} onChange={(event) => setRepairAnimalId(event.target.value)}>{animalsMissingEsp32.map((animal) => <MenuItem key={animal.id} value={animal.id}>{animal.name ?? animal.ear_tag} ({animal.ear_tag})</MenuItem>)}</Select></FormControl></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.esp32DeviceId")} value={repairDeviceIdentifier} onChange={(event) => setRepairDeviceIdentifier(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.serialNumber")} value={repairSerialNumber} onChange={(event) => setRepairSerialNumber(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.deviceModel")} value={repairDeviceModel} onChange={(event) => setRepairDeviceModel(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.firmwareVersion")} value={repairFirmware} onChange={(event) => setRepairFirmware(event.target.value)} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("common.macAddressOptional")} value={repairMacAddress} onChange={(event) => setRepairMacAddress(event.target.value)} fullWidth /></Grid>
+        <Grid item xs={12}><Button type="submit" variant="contained" disabled={!repairAnimalId || !repairDeviceIdentifier.trim() || !repairSerialNumber.trim() || !repairDeviceModel.trim() || !repairFirmware.trim() || repairDeviceMutation.isPending}>{t("animals.attachButton")}</Button></Grid>
       </Grid>
-      {repairDeviceMutation.isError ? <Alert severity="error">The ESP32 could not be attached. Check that its device ID is unique and that the selected animal does not already have an active ESP32.</Alert> : null}
+      {repairDeviceMutation.isError ? <Alert severity="error">{t("animals.attachError")}</Alert> : null}
     </Stack></Paper> : null}
-    {animals.isError ? <Alert severity="error">Unable to load animals.</Alert> : null}
-    <Grid container spacing={2}>{(animals.data ?? []).map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", cursor: "pointer" }} onClick={() => navigate(`/animals/${animal.id}`)}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={animal.status} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {animal.species}{animal.breed ? ` · ${animal.breed}` : ""}</Typography><Typography variant="body2">Age: {animal.age_months == null ? "Not recorded" : `${animal.age_months} months`} · Weight: {animal.weight == null ? "Not recorded" : `${animal.weight} kg`}</Typography><Typography variant="body2">ESP32: {animal.esp32_device?.device_identifier ?? "Not assigned"}</Typography><Typography variant="body2">Battery: {animal.esp32_device?.battery_level == null ? "—" : `${animal.esp32_device.battery_level}%`}</Typography></Stack></Paper></Grid>)}</Grid>
-    {animals.data?.length === 0 ? <Alert severity="info">No animals are recorded for your assigned farms yet.</Alert> : null}
+    {animals.isError ? <Alert severity="error">{t("animals.loadError")}</Alert> : null}
+    <Grid container spacing={2}>{(animals.data ?? []).map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", cursor: "pointer" }} onClick={() => navigate(`/animals/${animal.id}`)}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={enumLabel("animalStatus", animal.status)} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)}{animal.breed ? ` · ${animal.breed}` : ""}</Typography><Typography variant="body2">{t("animals.age", { value: animal.age_months == null ? t("common.notRecorded") : t("common.months", { value: animal.age_months }) })} · {t("animals.weight", { value: animal.weight == null ? t("common.notRecorded") : t("common.kilograms", { value: animal.weight }) })}</Typography><Typography variant="body2">{t("animals.esp32", { value: animal.esp32_device?.device_identifier ?? t("common.notAssigned") })}</Typography><Typography variant="body2">{t("animals.battery", { value: animal.esp32_device?.battery_level == null ? "—" : t("common.percent", { value: animal.esp32_device.battery_level }) })}</Typography></Stack></Paper></Grid>)}</Grid>
+    {animals.data?.length === 0 ? <Alert severity="info">{t("animals.empty")}</Alert> : null}
   </Stack></Container>;
 }

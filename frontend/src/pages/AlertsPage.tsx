@@ -1,8 +1,10 @@
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import { useTranslation } from "react-i18next";
 
 import { getAlerts, updateAlert } from "../api/livestockApi";
+import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
 function canUpdateAlerts(user: ReturnType<typeof useAuthStore.getState>["user"]) {
@@ -10,6 +12,8 @@ function canUpdateAlerts(user: ReturnType<typeof useAuthStore.getState>["user"])
 }
 
 export function AlertsPage() {
+  const { t } = useTranslation();
+  const { formatDateTime, enumLabel } = useFormatters();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const canUpdate = canUpdateAlerts(user);
@@ -22,17 +26,17 @@ export function AlertsPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Stack spacing={3}>
-        <Box><Stack direction="row" spacing={1} alignItems="center"><WarningAmberIcon color="primary" /><Typography variant="h4">Alerts</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>Farm-scoped operational alerts from animal, location, device and network events.</Typography></Box>
-        {alerts.isError ? <Alert severity="error">Unable to load alerts.</Alert> : null}
+        <Box><Stack direction="row" spacing={1} alignItems="center"><WarningAmberIcon color="primary" /><Typography variant="h4">{t("alerts.title")}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("alerts.subtitle")}</Typography></Box>
+        {alerts.isError ? <Alert severity="error">{t("alerts.loadError")}</Alert> : null}
         {(alerts.data ?? []).map((alertItem) => (
           <Paper key={alertItem.id} elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
-              <Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="h6">{alertItem.title}</Typography><Chip size="small" label={alertItem.severity} color={alertItem.severity === "CRITICAL" ? "error" : "warning"} /></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{alertItem.message}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{new Date(alertItem.occurred_at).toLocaleString()} · {alertItem.alert_type.replace(/_/g, " ")}</Typography></Box>
-              {canUpdate && !["RESOLVED", "DISMISSED"].includes(alertItem.status) ? <Stack direction="row" spacing={1} alignItems="start"><Button size="small" variant="outlined" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "READ" })}>Mark read</Button><Button size="small" variant="contained" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "RESOLVED" })}>Resolve</Button></Stack> : <Chip label={alertItem.status} size="small" variant="outlined" />}
+              <Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="h6">{alertItem.title}</Typography><Chip size="small" label={enumLabel("alertSeverity", alertItem.severity)} color={alertItem.severity === "CRITICAL" ? "error" : "warning"} /></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{alertItem.message}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{formatDateTime(alertItem.occurred_at)} · {enumLabel("alertType", alertItem.alert_type)}</Typography></Box>
+              {canUpdate && !["RESOLVED", "DISMISSED"].includes(alertItem.status) ? <Stack direction="row" spacing={1} alignItems="start"><Button size="small" variant="outlined" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "READ" })}>{t("alerts.markRead")}</Button><Button size="small" variant="contained" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "RESOLVED" })}>{t("alerts.resolve")}</Button></Stack> : <Chip label={enumLabel("alertStatus", alertItem.status)} size="small" variant="outlined" />}
             </Stack>
           </Paper>
         ))}
-        {alerts.data?.length === 0 ? <Alert severity="success">No current alerts for your assigned farms.</Alert> : null}
+        {alerts.data?.length === 0 ? <Alert severity="success">{t("alerts.empty")}</Alert> : null}
       </Stack>
     </Container>
   );

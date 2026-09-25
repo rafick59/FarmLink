@@ -15,13 +15,18 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
 
 import { getDashboardSummary, getFarms } from "../api/operationsApi";
 import { getFarmSiteStatus, setFarmSite } from "../api/siteApi";
 import { getSyncStatus } from "../api/syncApi";
+import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
+import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
 export function DashboardPage() {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatters();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const [selectedFarmId, setSelectedFarmId] = useState("");
@@ -68,27 +73,27 @@ export function DashboardPage() {
       <Stack spacing={3}>
         <Box>
           <Typography variant="h4" component="h1">
-            Operations overview
+            {t("dashboard.title")}
           </Typography>
           <Typography color="text.secondary">
-            A clear view of your farms, animals, and current activity.
+            {t("dashboard.subtitle")}
           </Typography>
         </Box>
-        {dashboard.isPending ? <CircularProgress aria-label="Loading operational data" /> : null}
-        {dashboard.isError ? <Alert severity="error">Unable to load operational data.</Alert> : null}
+        {dashboard.isPending ? <CircularProgress aria-label={t("dashboard.loading")} /> : null}
+        {dashboard.isError ? <Alert severity="error">{t("dashboard.loadError")}</Alert> : null}
         {dashboard.data ? (
           <Grid container spacing={2}>
             {dashboard.data.metrics.map((metric) => (
               <Grid item xs={12} sm={6} lg={3} key={metric.label}>
                 <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
                   <Typography color="text.secondary" variant="body2">
-                    {metric.label}
+                    {translateMetricLabel(t, metric.label)}
                   </Typography>
                   <Typography variant="h4" sx={{ mt: 1 }}>
                     {metric.value}
                   </Typography>
                   <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
-                    {metric.detail}
+                    {translateMetricDetail(t, metric.detail)}
                   </Typography>
                 </Paper>
               </Grid>
@@ -99,28 +104,26 @@ export function DashboardPage() {
           <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack spacing={2}>
               <Box>
-                <Typography variant="h6">This farm server</Typography>
+                <Typography variant="h6">{t("dashboard.siteTitle")}</Typography>
                 <Typography color="text.secondary" variant="body2">
-                  Choose the farm where this physical server is installed. Each owner, manager,
-                  veterinarian, or employee sees the one farm assigned to their account.
+                  {t("dashboard.siteDescription")}
                 </Typography>
               </Box>
               {!siteStatus.data.configured ? (
                 <Alert severity="warning">
-                  Select this server&apos;s physical location for local device and synchronization
-                  settings.
+                  {t("dashboard.siteNotConfigured")}
                 </Alert>
               ) : (
                 <Alert severity="success">
-                  This server is assigned to {siteStatus.data.farm_name}.
+                  {t("dashboard.siteAssigned", { farm: siteStatus.data.farm_name })}
                 </Alert>
               )}
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems="stretch">
                 <FormControl size="small" fullWidth>
-                  <InputLabel id="farm-site-label">Farm at this location</InputLabel>
+                  <InputLabel id="farm-site-label">{t("dashboard.farmAtLocation")}</InputLabel>
                   <Select
                     labelId="farm-site-label"
-                    label="Farm at this location"
+                    label={t("dashboard.farmAtLocation")}
                     value={selectedFarmId}
                     onChange={(event) => setSelectedFarmId(event.target.value)}
                   >
@@ -137,11 +140,11 @@ export function DashboardPage() {
                   onClick={() => saveSite.mutate(selectedFarmId)}
                   sx={{ minWidth: 150 }}
                 >
-                  Save farm
+                  {t("dashboard.saveFarm")}
                 </Button>
               </Stack>
               {saveSite.isError ? (
-                <Alert severity="error">This farm could not be assigned to the server.</Alert>
+                <Alert severity="error">{t("dashboard.siteSaveError")}</Alert>
               ) : null}
             </Stack>
           </Paper>
@@ -150,23 +153,23 @@ export function DashboardPage() {
           <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={1}>
               <Box>
-                <Typography variant="h6">Farm server and cloud</Typography>
+                <Typography variant="h6">{t("dashboard.cloudTitle")}</Typography>
                 <Typography color="text.secondary" variant="body2">
-                  This farm server keeps working locally when the internet is unavailable.
+                  {t("dashboard.cloudDescription")}
                 </Typography>
               </Box>
               <Box>
                 <Typography fontWeight={700}>
                   {syncStatus.data.cloud_configured
-                    ? `${syncStatus.data.pending_events} updates waiting`
-                    : "Local operation ready"}
+                    ? t("dashboard.updatesWaiting", { value: syncStatus.data.pending_events })
+                    : t("dashboard.localReady")}
                 </Typography>
                 <Typography color="text.secondary" variant="body2">
                   {syncStatus.data.cloud_configured
                     ? syncStatus.data.last_synced_at
-                      ? `Last cloud update ${new Date(syncStatus.data.last_synced_at).toLocaleString()}`
-                      : "Waiting for the first cloud connection"
-                    : "Cloud connection can be configured without affecting local work"}
+                      ? t("dashboard.lastCloudUpdate", { date: formatDateTime(syncStatus.data.last_synced_at) })
+                      : t("dashboard.waitingFirstCloud")
+                    : t("dashboard.cloudOptional")}
                 </Typography>
               </Box>
             </Stack>

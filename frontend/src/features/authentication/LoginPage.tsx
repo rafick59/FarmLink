@@ -15,11 +15,13 @@ import { alpha } from "@mui/material/styles";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { login } from "../../api/authApi";
 import loginBackdrop from "../../assets/farmpulse-login-pasture.png";
+import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { useAuthStore } from "../../store/authStore";
 
 const loginSchema = z.object({
@@ -30,6 +32,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
@@ -55,7 +58,7 @@ export function LoginPage() {
     <Box
       sx={{
         minHeight: "100vh",
-        backgroundImage: (theme) => `linear-gradient(90deg, ${alpha(theme.palette.farm.sidebar, 0.95)} 0%, ${alpha(theme.palette.farm.sidebar, 0.74)} 48%, ${alpha(theme.palette.farm.sidebar, 0.16)} 100%), url(${loginBackdrop})`,
+        backgroundImage: (theme) => `linear-gradient(${theme.direction === "rtl" ? "270deg" : "90deg"}, ${alpha(theme.palette.farm.sidebar, 0.95)} 0%, ${alpha(theme.palette.farm.sidebar, 0.74)} 48%, ${alpha(theme.palette.farm.sidebar, 0.16)} 100%), url(${loginBackdrop})`,
         backgroundPosition: "center",
         backgroundSize: "cover",
         display: "flex",
@@ -65,6 +68,9 @@ export function LoginPage() {
     >
       <Container maxWidth="sm">
         <Stack spacing={3} sx={{ width: "100%", maxWidth: 460, mx: "auto", color: "common.white" }}>
+          <Stack direction="row" justifyContent="flex-end">
+            <LanguageSwitcher onDark />
+          </Stack>
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Box
               sx={{
@@ -85,11 +91,11 @@ export function LoginPage() {
               <Typography variant="h4" component="h1" sx={{ lineHeight: 1 }}>
                 FarmPulse
               </Typography>
-              <Typography sx={{ color: (theme) => alpha(theme.palette.common.white, 0.78), mt: 0.5 }}>Smarter farm operations, in one place</Typography>
+              <Typography sx={{ color: (theme) => alpha(theme.palette.common.white, 0.78), mt: 0.5 }}>{t("auth.tagline")}</Typography>
             </Box>
           </Stack>
 
-          <Box><Stack direction="row" spacing={1} alignItems="center"><AgricultureIcon fontSize="small" /><Typography variant="body2" sx={{ fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Farm intelligence platform</Typography></Stack></Box>
+          <Box><Stack direction="row" spacing={1} alignItems="center"><AgricultureIcon fontSize="small" /><Typography variant="body2" sx={{ fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{t("auth.platform")}</Typography></Stack></Box>
           <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, border: 1, borderColor: (theme) => alpha(theme.palette.common.white, 0.45), bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), boxShadow: 12 }}>
             <Stack
               component="form"
@@ -97,11 +103,11 @@ export function LoginPage() {
               onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             >
               <Typography variant="h5" component="h2">
-                Sign in
+                {t("auth.signIn")}
               </Typography>
 
               {mutation.isError ? (
-                <Alert severity="error">Unable to sign in with those credentials.</Alert>
+                <Alert severity="error">{t("auth.invalidCredentials")}</Alert>
               ) : null}
 
               <Controller
@@ -110,11 +116,11 @@ export function LoginPage() {
                 render={({ field, fieldState }) => (
                   <TextField
                     {...field}
-                    label="Email"
+                    label={t("common.email")}
                     type="email"
                     autoComplete="email"
                     error={Boolean(fieldState.error)}
-                    helperText={fieldState.error?.message}
+                    helperText={fieldState.error ? t("auth.invalidEmail") : undefined}
                     fullWidth
                   />
                 )}
@@ -126,11 +132,11 @@ export function LoginPage() {
                 render={({ field, fieldState }) => (
                   <TextField
                     {...field}
-                    label="Password"
+                    label={t("auth.password")}
                     type="password"
                     autoComplete="current-password"
                     error={Boolean(fieldState.error)}
-                    helperText={fieldState.error?.message}
+                    helperText={fieldState.error ? t("auth.passwordTooShort") : undefined}
                     fullWidth
                   />
                 )}
@@ -143,7 +149,7 @@ export function LoginPage() {
                 startIcon={<LoginIcon />}
                 disabled={mutation.isPending}
               >
-                {mutation.isPending ? "Signing in" : "Sign in"}
+                {mutation.isPending ? t("auth.signingIn") : t("auth.submit")}
               </Button>
             </Stack>
           </Paper>
