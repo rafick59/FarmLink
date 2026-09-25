@@ -56,7 +56,6 @@ class Animal(Base, TimestampMixin):
     breed: Mapped[str | None] = mapped_column(String(120), nullable=True)
     sex: Mapped[str | None] = mapped_column(String(20), nullable=True)
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    age_months: Mapped[int | None] = mapped_column(nullable=True)
     weight: Mapped[float | None] = mapped_column(Float, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[str] = mapped_column(

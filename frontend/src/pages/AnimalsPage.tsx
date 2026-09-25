@@ -18,7 +18,7 @@ function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]
 
 export function AnimalsPage() {
   const { t } = useTranslation();
-  const { enumLabel } = useFormatters();
+  const { enumLabel, formatDate, formatAge, todayIsoDate } = useFormatters();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -29,7 +29,7 @@ export function AnimalsPage() {
   const [earTag, setEarTag] = useState("");
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<"COW" | "SHEEP" | "GOAT">("COW");
-  const [ageMonths, setAgeMonths] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [weight, setWeight] = useState("");
   const [deviceIdentifier, setDeviceIdentifier] = useState("");
   const [deviceSerialNumber, setDeviceSerialNumber] = useState("");
@@ -50,7 +50,7 @@ export function AnimalsPage() {
       ear_tag: earTag.trim(),
       name: name.trim() || undefined,
       species,
-      age_months: Number(ageMonths),
+      birth_date: birthDate,
       weight: Number(weight),
       esp32: {
         device_identifier: deviceIdentifier.trim(),
@@ -63,7 +63,7 @@ export function AnimalsPage() {
     onSuccess: () => {
       setEarTag("");
       setName("");
-      setAgeMonths("");
+      setBirthDate("");
       setWeight("");
       setDeviceIdentifier("");
       setDeviceSerialNumber("");
@@ -108,7 +108,7 @@ export function AnimalsPage() {
         <Grid item xs={12} md={4}><TextField label={t("animals.earTag")} value={earTag} onChange={(event) => setEarTag(event.target.value)} required fullWidth /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("animals.name")} value={name} onChange={(event) => setName(event.target.value)} fullWidth /></Grid>
         <Grid item xs={12} md={4}><FormControl fullWidth><InputLabel id="animal-species">{t("animals.species")}</InputLabel><Select labelId="animal-species" label={t("animals.species")} value={species} onChange={(event) => setSpecies(event.target.value as typeof species)}>{(["COW", "SHEEP", "GOAT"] as const).map((value) => <MenuItem key={value} value={value}>{enumLabel("species", value)}</MenuItem>)}</Select></FormControl></Grid>
-        <Grid item xs={12} md={4}><TextField label={t("animals.ageWhenAdded")} type="number" value={ageMonths} onChange={(event) => setAgeMonths(event.target.value)} inputProps={{ min: 0, step: 1 }} required fullWidth /></Grid>
+        <Grid item xs={12} md={4}><TextField label={t("animals.birthDate")} type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: todayIsoDate() }} required fullWidth /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("animals.startingWeight")} type="number" value={weight} onChange={(event) => setWeight(event.target.value)} inputProps={{ min: 0.1, step: 0.1 }} required fullWidth /></Grid>
       </Grid>
       <Typography fontWeight={700}>{t("animals.esp32Details")}</Typography>
@@ -118,7 +118,7 @@ export function AnimalsPage() {
         <Grid item xs={12} md={4}><TextField label={t("common.deviceModel")} value={deviceModel} onChange={(event) => setDeviceModel(event.target.value)} required fullWidth /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("common.firmwareVersion")} value={deviceFirmware} onChange={(event) => setDeviceFirmware(event.target.value)} required fullWidth /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("common.macAddressOptional")} value={deviceMacAddress} onChange={(event) => setDeviceMacAddress(event.target.value)} fullWidth /></Grid>
-        <Grid item xs={12} md={4}><Button type="submit" variant="contained" fullWidth disabled={!farmId || !earTag.trim() || ageMonths === "" || Number(ageMonths) < 0 || Number(weight) <= 0 || !deviceIdentifier.trim() || !deviceSerialNumber.trim() || !deviceModel.trim() || !deviceFirmware.trim() || !canCreateForSelectedFarm || createMutation.isPending}>{t("animals.addButton")}</Button></Grid>
+        <Grid item xs={12} md={4}><Button type="submit" variant="contained" fullWidth disabled={!farmId || !earTag.trim() || !birthDate || birthDate > todayIsoDate() || Number(weight) <= 0 || !deviceIdentifier.trim() || !deviceSerialNumber.trim() || !deviceModel.trim() || !deviceFirmware.trim() || !canCreateForSelectedFarm || createMutation.isPending}>{t("animals.addButton")}</Button></Grid>
       </Grid>
       {farmId && selectedFarm.data && !canCreateForSelectedFarm ? <Alert severity="warning">{t("animals.noPermission")}</Alert> : null}
       {createMutation.isError ? <Alert severity="error">{creationError ?? t("animals.addError")}</Alert> : null}
@@ -137,7 +137,7 @@ export function AnimalsPage() {
       {repairDeviceMutation.isError ? <Alert severity="error">{t("animals.attachError")}</Alert> : null}
     </Stack></Paper> : null}
     {animals.isError ? <Alert severity="error">{t("animals.loadError")}</Alert> : null}
-    <Grid container spacing={2}>{(animals.data ?? []).map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", cursor: "pointer" }} onClick={() => navigate(`/animals/${animal.id}`)}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={enumLabel("animalStatus", animal.status)} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)}{animal.breed ? ` · ${animal.breed}` : ""}</Typography><Typography variant="body2">{t("animals.age", { value: animal.age_months == null ? t("common.notRecorded") : t("common.months", { value: animal.age_months }) })} · {t("animals.weight", { value: animal.weight == null ? t("common.notRecorded") : t("common.kilograms", { value: animal.weight }) })}</Typography><Typography variant="body2">{t("animals.esp32", { value: animal.esp32_device?.device_identifier ?? t("common.notAssigned") })}</Typography><Typography variant="body2">{t("animals.battery", { value: animal.esp32_device?.battery_level == null ? "—" : t("common.percent", { value: animal.esp32_device.battery_level }) })}</Typography></Stack></Paper></Grid>)}</Grid>
+    <Grid container spacing={2}>{(animals.data ?? []).map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", cursor: "pointer" }} onClick={() => navigate(`/animals/${animal.id}`)}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={enumLabel("animalStatus", animal.status)} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)}{animal.breed ? ` · ${animal.breed}` : ""}</Typography><Typography variant="body2">{animal.birth_date ? t("animals.born", { date: formatDate(animal.birth_date), age: formatAge(animal.birth_date) }) : t("common.birthDateUnknown")}</Typography><Typography variant="body2">{t("animals.weight", { value: animal.weight == null ? t("common.notRecorded") : t("common.kilograms", { value: animal.weight }) })}</Typography><Typography variant="body2">{t("animals.esp32", { value: animal.esp32_device?.device_identifier ?? t("common.notAssigned") })}</Typography><Typography variant="body2">{t("animals.battery", { value: animal.esp32_device?.battery_level == null ? "—" : t("common.percent", { value: animal.esp32_device.battery_level }) })}</Typography></Stack></Paper></Grid>)}</Grid>
     {animals.data?.length === 0 ? <Alert severity="info">{t("animals.empty")}</Alert> : null}
   </Stack></Container>;
 }

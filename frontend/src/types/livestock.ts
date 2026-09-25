@@ -7,7 +7,6 @@ export type Animal = {
   breed: string | null;
   sex: string | null;
   birth_date: string | null;
-  age_months: number | null;
   weight: number | null;
   photo_url: string | null;
   status: string;

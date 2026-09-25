@@ -104,7 +104,6 @@ class LivestockService:
                         "birth_date": (
                             None if animal.birth_date is None else animal.birth_date.isoformat()
                         ),
-                        "age_months": animal.age_months,
                         "weight": animal.weight,
                         "photo_url": animal.photo_url,
                         "status": animal.status,
@@ -398,7 +397,6 @@ class LivestockService:
             breed=animal.breed,
             sex=animal.sex,
             birth_date=animal.birth_date,
-            age_months=animal.age_months,
             weight=animal.weight,
             photo_url=animal.photo_url,
             status=animal.status,

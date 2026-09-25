@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,6 +11,26 @@ AnimalSpecies = Literal["COW", "SHEEP", "GOAT"]
 AnimalStatus = Literal[
     "ACTIVE", "SICK", "PREGNANT", "LACTATING", "QUARANTINED", "SOLD", "DECEASED", "MISSING"
 ]
+
+MAX_ANIMAL_AGE_YEARS = 40
+
+
+def _farm_today() -> date:
+    try:
+        return datetime.now(ZoneInfo("Africa/Tunis")).date()
+    except ZoneInfoNotFoundError:
+        return datetime.now(UTC).date()
+
+
+def _check_birth_date(value: date | None) -> date | None:
+    if value is None:
+        return value
+    today = _farm_today()
+    if value > today:
+        raise ValueError("The birth date cannot be in the future")
+    if value.year < today.year - MAX_ANIMAL_AGE_YEARS:
+        raise ValueError(f"The birth date cannot be more than {MAX_ANIMAL_AGE_YEARS} years ago")
+    return value
 
 
 class AnimalEsp32Registration(BaseModel):
@@ -41,14 +62,15 @@ class AnimalCreate(BaseModel):
     species: AnimalSpecies
     breed: str | None = Field(default=None, max_length=120)
     sex: Literal["FEMALE", "MALE", "UNKNOWN"] | None = None
-    birth_date: date | None = None
-    age_months: int = Field(ge=0, le=600, description="Age when the animal joined the farm")
+    birth_date: date = Field(description="Date of birth; the age is always computed from it")
     weight: float = Field(gt=0, description="Starting weight in kilograms")
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus = "ACTIVE"
     mother_id: UUID | None = None
     father_id: UUID | None = None
     esp32: AnimalEsp32Registration
+
+    _validate_birth_date = field_validator("birth_date")(_check_birth_date)
 
 
 class AnimalUpdate(BaseModel):
@@ -58,12 +80,13 @@ class AnimalUpdate(BaseModel):
     breed: str | None = Field(default=None, max_length=120)
     sex: Literal["FEMALE", "MALE", "UNKNOWN"] | None = None
     birth_date: date | None = None
-    age_months: int | None = Field(default=None, ge=0, le=600)
     weight: float | None = Field(default=None, ge=0)
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus | None = None
     mother_id: UUID | None = None
     father_id: UUID | None = None
+
+    _validate_birth_date = field_validator("birth_date")(_check_birth_date)
 
 
 class Esp32Read(BaseModel):
@@ -91,7 +114,6 @@ class AnimalRead(BaseModel):
     breed: str | None
     sex: str | None
     birth_date: date | None
-    age_months: int | None
     weight: float | None
     photo_url: str | None
     status: str

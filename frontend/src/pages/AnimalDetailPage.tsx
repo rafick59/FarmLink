@@ -13,7 +13,7 @@ import { useAuthStore } from "../store/authStore";
 
 export function AnimalDetailPage() {
   const { t } = useTranslation();
-  const { formatDateTime, enumLabel } = useFormatters();
+  const { formatDateTime, formatDate, formatAge, enumLabel } = useFormatters();
   const { animalId } = useParams<{ animalId: string }>();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -37,7 +37,7 @@ export function AnimalDetailPage() {
     <Container maxWidth="xl" sx={{ py: 4 }}>
       <Stack spacing={3}>
         <Box><Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/animals")}>{t("common.backToAnimals")}</Button><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ mt: 1 }}><Box><Typography variant="h4">{animal.name ?? animal.ear_tag}</Typography><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)} {animal.breed ? `· ${animal.breed}` : ""}</Typography></Box><Chip label={enumLabel("animalStatus", animal.status)} color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack></Box>
-        <Grid container spacing={2}><Grid item xs={12} md={4}><Stat label={t("animalDetail.esp32")} value={animal.esp32_device?.device_identifier ?? t("common.notAssigned")} /></Grid><Grid item xs={12} md={4}><Stat label={t("animalDetail.battery")} value={animal.esp32_device?.battery_level == null ? t("animalDetail.noTelemetry") : t("common.percent", { value: animal.esp32_device.battery_level })} /></Grid><Grid item xs={12} md={4}><Stat label={t("animalDetail.lastContact")} value={animal.esp32_device?.last_seen_at ? formatDateTime(animal.esp32_device.last_seen_at) : t("common.never")} /></Grid></Grid>
+        <Grid container spacing={2}><Grid item xs={12} sm={6} md={3}><Stat label={t("animals.birthDate")} value={animal.birth_date ? `${formatDate(animal.birth_date)} · ${formatAge(animal.birth_date)}` : t("common.birthDateUnknown")} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.esp32")} value={animal.esp32_device?.device_identifier ?? t("common.notAssigned")} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.battery")} value={animal.esp32_device?.battery_level == null ? t("animalDetail.noTelemetry") : t("common.percent", { value: animal.esp32_device.battery_level })} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.lastContact")} value={animal.esp32_device?.last_seen_at ? formatDateTime(animal.esp32_device.last_seen_at) : t("common.never")} /></Grid></Grid>
         <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><AnimalTrackingMap currentLocation={location} history={history} /></Paper>
         {location ? <Typography color="text.secondary">{t("animalDetail.latestPosition", { lat: location.latitude.toFixed(6), lon: location.longitude.toFixed(6), date: formatDateTime(location.measured_at) })}</Typography> : <Alert severity="info">{t("animalDetail.noLocation")}</Alert>}
         <Stack direction="row" spacing={1} alignItems="center"><SensorsIcon color="primary" /><Typography variant="h5">{t("animalDetail.sensorReadings")}</Typography></Stack>

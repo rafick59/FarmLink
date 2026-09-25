@@ -11,7 +11,7 @@ export async function createAnimal(payload: {
   ear_tag: string;
   name?: string;
   species: "COW" | "SHEEP" | "GOAT";
-  age_months: number;
+  birth_date: string;
   weight: number;
   breed?: string;
   sex?: "FEMALE" | "MALE" | "UNKNOWN";

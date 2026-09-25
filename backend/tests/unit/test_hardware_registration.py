@@ -32,7 +32,7 @@ def test_animal_cannot_be_registered_without_its_esp32() -> None:
                 "farm_id": str(uuid4()),
                 "ear_tag": "COW-001",
                 "species": "COW",
-                "age_months": 18,
+                "birth_date": "2024-03-12",
                 "weight": 320,
             }
         )

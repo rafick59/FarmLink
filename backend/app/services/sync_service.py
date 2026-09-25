@@ -196,7 +196,6 @@ class SyncService:
             "species",
             "breed",
             "sex",
-            "age_months",
             "weight",
             "photo_url",
             "status",
