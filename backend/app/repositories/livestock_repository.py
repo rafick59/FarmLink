@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.animal import Animal, Esp32Device
+from app.models.animal import Animal, AnimalOrigin, Esp32Device
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.farm import Farm
 from app.models.telemetry import (
@@ -31,7 +32,10 @@ class LivestockRepository:
         return await self.session.get(Farm, farm_id)
 
     async def list_animals(
-        self, farm_ids: set[UUID] | None, farm_id: UUID | None = None
+        self,
+        farm_ids: set[UUID] | None,
+        farm_id: UUID | None = None,
+        include_ancestors: bool = False,
     ) -> list[Animal]:
         statement = (
             select(Animal).options(selectinload(Animal.esp32_devices)).order_by(Animal.ear_tag)
@@ -39,7 +43,82 @@ class LivestockRepository:
         statement = self._farm_filter(statement, farm_ids, Animal.farm_id)
         if farm_id is not None:
             statement = statement.where(Animal.farm_id == farm_id)
+        if not include_ancestors:
+            # Pedigree-only ancestors are not part of the herd.
+            statement = statement.where(Animal.origin != AnimalOrigin.ANCESTOR.value)
         return list(await self.session.scalars(statement))
+
+    # Recursive lineage queries. UNION (not UNION ALL) removes duplicates, so even
+    # inconsistent data containing a loop cannot make the recursion run forever.
+    _ANCESTORS = text(
+        """
+        WITH RECURSIVE ancestors(id) AS (
+            SELECT parent.id FROM animals a
+            CROSS JOIN LATERAL (VALUES (a.mother_id), (a.father_id)) AS parent(id)
+            WHERE a.id = :animal_id AND parent.id IS NOT NULL
+            UNION
+            SELECT parent.id FROM animals a
+            JOIN ancestors ON a.id = ancestors.id
+            CROSS JOIN LATERAL (VALUES (a.mother_id), (a.father_id)) AS parent(id)
+            WHERE parent.id IS NOT NULL
+        )
+        SELECT id FROM ancestors
+        """
+    )
+    _DESCENDANTS = text(
+        """
+        WITH RECURSIVE descendants(id) AS (
+            SELECT id FROM animals WHERE mother_id = :animal_id OR father_id = :animal_id
+            UNION
+            SELECT a.id FROM animals a
+            JOIN descendants ON a.mother_id = descendants.id OR a.father_id = descendants.id
+        )
+        SELECT id FROM descendants
+        """
+    )
+
+    async def ancestor_ids(self, animal_id: UUID) -> set[UUID]:
+        result = await self.session.execute(self._ANCESTORS, {"animal_id": animal_id})
+        return {row[0] for row in result}
+
+    async def descendant_ids(self, animal_id: UUID) -> set[UUID]:
+        result = await self.session.execute(self._DESCENDANTS, {"animal_id": animal_id})
+        return {row[0] for row in result}
+
+    async def sibling_ids(self, animal: Animal) -> set[UUID]:
+        parents = [
+            column == parent_id
+            for column, parent_id in (
+                (Animal.mother_id, animal.mother_id),
+                (Animal.father_id, animal.father_id),
+            )
+            if parent_id is not None
+        ]
+        if not parents:
+            return set()
+        statement = select(Animal.id).where(or_(*parents), Animal.id != animal.id)
+        return set(await self.session.scalars(statement))
+
+    async def animals_by_ids(self, animal_ids: Iterable[UUID]) -> list[Animal]:
+        ids = list(animal_ids)
+        if not ids:
+            return []
+        return list(await self.session.scalars(select(Animal).where(Animal.id.in_(ids))))
+
+    async def earliest_child_birth_date(self, animal_id: UUID) -> date | None:
+        return await self.session.scalar(
+            select(func.min(Animal.birth_date)).where(
+                or_(Animal.mother_id == animal_id, Animal.father_id == animal_id)
+            )
+        )
+
+    async def has_children_as(self, animal_id: UUID, role: str) -> bool:
+        column = Animal.mother_id if role == "mother" else Animal.father_id
+        return bool(
+            await self.session.scalar(
+                select(func.count()).select_from(Animal).where(column == animal_id)
+            )
+        )
 
     async def get_animal(self, animal_id: UUID) -> Animal | None:
         statement = (

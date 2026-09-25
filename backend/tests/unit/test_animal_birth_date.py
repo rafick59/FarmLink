@@ -15,6 +15,8 @@ def animal_payload(**overrides: Any) -> dict[str, Any]:
         "farm_id": str(uuid4()),
         "ear_tag": "COW-001",
         "species": "COW",
+        "breed": "HOLSTEIN",
+        "sex": "FEMALE",
         "birth_date": "2024-03-12",
         "weight": 320,
         "esp32": {

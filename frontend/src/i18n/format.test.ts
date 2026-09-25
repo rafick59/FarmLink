@@ -40,6 +40,7 @@ describe("age and birth date formatting", () => {
     expect(formatAge("2024-03-12")).toBe("2 ans et 6 mois");
     expect(formatAge("2025-09-25")).toBe("1 an");
     expect(formatAge("2026-09-20")).toBe("5 jours");
+    expect(formatAge("2026-09-25")).toBe("nouveau-né");
   });
 
   it("uses the Arabic plural forms", () => {

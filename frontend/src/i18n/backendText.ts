@@ -28,6 +28,39 @@ const metricDetails = {
   "Global role definitions": "metrics.globalRoles",
 } as const;
 
+// Messages de validation de l'API sur les animaux et leur famille (anglais côté backend).
+const apiErrors: Array<[RegExp, string]> = [
+  [/mother must be a female/i, "apiErrors.motherFemale"],
+  [/father must be a male/i, "apiErrors.fatherMale"],
+  [/same species/i, "apiErrors.sameSpecies"],
+  [/same farm/i, "apiErrors.sameFarm"],
+  [/parent must be born before/i, "apiErrors.bornBefore"],
+  [/born after its parents/i, "apiErrors.bornAfterParents"],
+  [/born before its offspring/i, "apiErrors.bornBeforeOffspring"],
+  [/own ancestor/i, "apiErrors.ownAncestor"],
+  [/must be a farm animal/i, "apiErrors.farmMother"],
+  [/must stay female/i, "apiErrors.stayFemale"],
+  [/must stay male/i, "apiErrors.stayMale"],
+  [/species cannot change/i, "apiErrors.speciesLocked"],
+  [/already in use|already uses this ear tag/i, "apiErrors.duplicate"],
+  [/cannot be in the future/i, "apiErrors.futureBirth"],
+];
+
+/** Traduit une erreur de l'API (texte ou liste de validation) ; `fallback` si elle est inconnue. */
+export function translateApiError(t: TFunction, error: unknown, fallback: string) {
+  const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  const messages = typeof detail === "string"
+    ? [detail]
+    : Array.isArray(detail)
+      ? detail.map((item) => String((item as { msg?: string }).msg ?? ""))
+      : [];
+  for (const message of messages) {
+    const match = apiErrors.find(([pattern]) => pattern.test(message));
+    if (match) return (t as unknown as (key: string) => string)(match[1]);
+  }
+  return fallback;
+}
+
 export function translateMetricLabel(t: TFunction, label: string) {
   const key = metricLabels[label as keyof typeof metricLabels];
   return key ? t(key) : label;

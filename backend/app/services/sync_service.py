@@ -206,10 +206,17 @@ class SyncService:
             if animal_data.get("birth_date")
             else None
         )
+        animal.origin = animal_data.get("origin") or "ACQUIRED"
+        for parent_field in ("mother_id", "father_id"):
+            parent_id = animal_data.get(parent_field)
+            setattr(animal, parent_field, UUID(parent_id) if parent_id else None)
         animal.created_by = None
         await self.session.flush()
 
-        device_data = payload["esp32"]
+        # Ancestors and newborns may have no collar.
+        device_data = payload.get("esp32")
+        if device_data is None:
+            return
         device_id = UUID(device_data["id"])
         device = await self.session.get(Esp32Device, device_id)
         if device is None:

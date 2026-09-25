@@ -1,8 +1,26 @@
 import { axiosClient } from "./axiosClient";
-import type { Animal, AnimalLocation, FarmAlert, GatewayReception, NetworkRoute, SensorMeasurement } from "../types/livestock";
+import type {
+  Animal,
+  AnimalFamily,
+  AnimalLocation,
+  CollarPayload,
+  FarmAlert,
+  GatewayReception,
+  NetworkRoute,
+  ParentPayload,
+  SensorMeasurement,
+  Sex,
+  Species,
+} from "../types/livestock";
 
 export async function getAnimals(): Promise<Animal[]> {
   const { data } = await axiosClient.get<Animal[]>("/animals");
+  return data;
+}
+
+/** The herd plus the pedigree-only ancestors (hors ferme), to choose parents from. */
+export async function getAnimalsWithAncestors(): Promise<Animal[]> {
+  const { data } = await axiosClient.get<Animal[]>("/animals", { params: { include_ancestors: true } });
   return data;
 }
 
@@ -10,20 +28,45 @@ export async function createAnimal(payload: {
   farm_id: string;
   ear_tag: string;
   name?: string;
-  species: "COW" | "SHEEP" | "GOAT";
+  species: Species;
   birth_date: string;
   weight: number;
-  breed?: string;
-  sex?: "FEMALE" | "MALE" | "UNKNOWN";
-  esp32: {
-    device_identifier: string;
-    serial_number: string;
-    device_model: string;
-    firmware_version: string;
-    mac_address?: string;
-  };
+  breed: string;
+  sex: Sex;
+  mother?: ParentPayload | null;
+  father?: ParentPayload | null;
+  esp32: CollarPayload;
 }): Promise<Animal> {
   const { data } = await axiosClient.post<Animal>("/animals", payload);
+  return data;
+}
+
+export async function createBirth(payload: {
+  mother_id: string;
+  father?: ParentPayload | null;
+  ear_tag: string;
+  name?: string;
+  sex: Sex;
+  breed: string;
+  birth_date: string;
+  weight?: number;
+  esp32?: CollarPayload | null;
+}): Promise<Animal> {
+  const { data } = await axiosClient.post<Animal>("/animals/births", payload);
+  return data;
+}
+
+/** Only the fields present are changed; mother/father set to null record an unknown parent. */
+export async function updateAnimal(
+  animalId: string,
+  payload: Partial<{ name: string; breed: string; sex: Sex; birth_date: string; mother: ParentPayload | null; father: ParentPayload | null }>,
+): Promise<Animal> {
+  const { data } = await axiosClient.patch<Animal>(`/animals/${animalId}`, payload);
+  return data;
+}
+
+export async function getAnimalFamily(animalId: string): Promise<AnimalFamily> {
+  const { data } = await axiosClient.get<AnimalFamily>(`/animals/${animalId}/family`);
   return data;
 }
 

@@ -1,15 +1,22 @@
+export type Species = "COW" | "SHEEP" | "GOAT";
+export type Sex = "FEMALE" | "MALE";
+export type AnimalOrigin = "ACQUIRED" | "BORN_ON_FARM" | "ANCESTOR";
+
 export type Animal = {
   id: string;
   farm_id: string;
   ear_tag: string;
   name: string | null;
-  species: "COW" | "SHEEP" | "GOAT";
+  species: Species;
   breed: string | null;
   sex: string | null;
   birth_date: string | null;
   weight: number | null;
   photo_url: string | null;
   status: string;
+  origin: AnimalOrigin;
+  mother_id: string | null;
+  father_id: string | null;
   current_zone_id: string | null;
   created_by_id: string | null;
   esp32_device: Esp32Device | null;
@@ -85,4 +92,43 @@ export type FarmAlert = {
   message: string | null;
   occurred_at: string;
   resolved_at: string | null;
+};
+
+/** A parent is an animal already recorded, or a new ancestor (with its own parents, if known). */
+export type ParentPayload = { existing_id: string } | { new: AncestorPayload };
+
+export type AncestorPayload = {
+  ear_tag?: string;
+  name?: string;
+  breed?: string;
+  birth_date?: string;
+  mother?: ParentPayload | null;
+  father?: ParentPayload | null;
+};
+
+export type CollarPayload = {
+  device_identifier: string;
+  serial_number: string;
+  device_model: string;
+  firmware_version: string;
+  mac_address?: string;
+};
+
+export type FamilyMember = {
+  id: string;
+  ear_tag: string;
+  name: string | null;
+  species: Species;
+  breed: string | null;
+  sex: string | null;
+  birth_date: string | null;
+  status: string;
+  origin: AnimalOrigin;
+  mother_id: string | null;
+  father_id: string | null;
+};
+
+export type AnimalFamily = {
+  animal_id: string;
+  members: FamilyMember[];
 };

@@ -85,6 +85,7 @@ export function useFormatters() {
     }
     if (years > 0) return unit("years", years);
     if (months > 0) return unit("months", months);
+    if (days === 0) return translate("common.age.newborn");
     return unit("days", days);
   };
 
@@ -92,5 +93,8 @@ export function useFormatters() {
   const enumLabel = (group: EnumGroup, value: string) =>
     translate(`enums.${group}.${value}`, { defaultValue: humanize(value) });
 
-  return { formatDateTime, formatDate, formatAge, todayIsoDate, enumLabel };
+  /** Race : libellé traduit pour un code de la liste, nom saisi tel quel sinon. */
+  const breedLabel = (breed: string) => translate(`enums.breed.${breed}`, { defaultValue: breed });
+
+  return { formatDateTime, formatDate, formatAge, todayIsoDate, enumLabel, breedLabel };
 }

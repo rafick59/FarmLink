@@ -5,9 +5,11 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 AnimalSpecies = Literal["COW", "SHEEP", "GOAT"]
+AnimalSex = Literal["FEMALE", "MALE"]
+AnimalOrigin = Literal["ACQUIRED", "BORN_ON_FARM", "ANCESTOR"]
 AnimalStatus = Literal[
     "ACTIVE", "SICK", "PREGNANT", "LACTATING", "QUARANTINED", "SOLD", "DECEASED", "MISSING"
 ]
@@ -55,20 +57,82 @@ class AnimalEsp32Registration(BaseModel):
         return value.strip() if value is not None else None
 
 
+class AncestorCreate(BaseModel):
+    """An ancestor that never lived on the farm, recorded only for the family tree.
+
+    Its sex follows its role (mother or father) and its species follows the child's.
+    Its own parents can be given too, as many generations back as they are known.
+    """
+
+    ear_tag: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=160)
+    breed: str | None = Field(default=None, max_length=120)
+    birth_date: date | None = None
+    mother: ParentInput | None = None
+    father: ParentInput | None = None
+
+    _validate_birth_date = field_validator("birth_date")(_check_birth_date)
+
+    @field_validator("ear_tag", "name", "breed")
+    @classmethod
+    def blank_to_none(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+    @model_validator(mode="after")
+    def identified(self) -> AncestorCreate:
+        if self.ear_tag is None and self.name is None:
+            raise ValueError("An ancestor needs at least a name or an ear tag")
+        return self
+
+
+class ParentInput(BaseModel):
+    """A parent is either an animal already recorded, or a new ancestor to record."""
+
+    existing_id: UUID | None = None
+    new: AncestorCreate | None = None
+
+    @model_validator(mode="after")
+    def exactly_one(self) -> ParentInput:
+        if (self.existing_id is None) == (self.new is None):
+            raise ValueError("Give either an existing animal or a new ancestor, not both")
+        return self
+
+
+AncestorCreate.model_rebuild()
+
+
 class AnimalCreate(BaseModel):
     farm_id: UUID
     ear_tag: str = Field(min_length=1, max_length=80)
     name: str | None = Field(default=None, max_length=160)
     species: AnimalSpecies
-    breed: str | None = Field(default=None, max_length=120)
-    sex: Literal["FEMALE", "MALE", "UNKNOWN"] | None = None
+    breed: str = Field(min_length=1, max_length=120)
+    sex: AnimalSex
     birth_date: date = Field(description="Date of birth; the age is always computed from it")
     weight: float = Field(gt=0, description="Starting weight in kilograms")
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus = "ACTIVE"
-    mother_id: UUID | None = None
-    father_id: UUID | None = None
+    mother: ParentInput | None = None
+    father: ParentInput | None = None
     esp32: AnimalEsp32Registration
+
+    _validate_birth_date = field_validator("birth_date")(_check_birth_date)
+
+
+class BirthCreate(BaseModel):
+    """A birth on the farm: the mother is a farm animal; farm and species follow her."""
+
+    mother_id: UUID
+    father: ParentInput | None = None
+    ear_tag: str = Field(min_length=1, max_length=80)
+    name: str | None = Field(default=None, max_length=160)
+    sex: AnimalSex
+    breed: str = Field(min_length=1, max_length=120)
+    birth_date: date
+    weight: float | None = Field(default=None, gt=0, description="Birth weight in kilograms")
+    esp32: AnimalEsp32Registration | None = Field(
+        default=None, description="Optional: a newborn usually gets its collar later"
+    )
 
     _validate_birth_date = field_validator("birth_date")(_check_birth_date)
 
@@ -78,13 +142,14 @@ class AnimalUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=160)
     species: AnimalSpecies | None = None
     breed: str | None = Field(default=None, max_length=120)
-    sex: Literal["FEMALE", "MALE", "UNKNOWN"] | None = None
+    sex: AnimalSex | None = None
     birth_date: date | None = None
     weight: float | None = Field(default=None, ge=0)
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus | None = None
-    mother_id: UUID | None = None
-    father_id: UUID | None = None
+    # Sent explicitly as null to record the parent as unknown.
+    mother: ParentInput | None = None
+    father: ParentInput | None = None
 
     _validate_birth_date = field_validator("birth_date")(_check_birth_date)
 
@@ -117,9 +182,36 @@ class AnimalRead(BaseModel):
     weight: float | None
     photo_url: str | None
     status: str
+    origin: str
+    mother_id: UUID | None
+    father_id: UUID | None
     current_zone_id: UUID | None
     created_by_id: UUID | None
     esp32_device: Esp32Read | None = None
+
+
+class FamilyMember(BaseModel):
+    id: UUID
+    ear_tag: str
+    name: str | None
+    species: str
+    breed: str | None
+    sex: str | None
+    birth_date: date | None
+    status: str
+    origin: str
+    mother_id: UUID | None
+    father_id: UUID | None
+
+
+class AnimalFamily(BaseModel):
+    """The whole known lineage of an animal: every ancestor, every descendant, its siblings.
+
+    The tree is rebuilt on the client from each member's mother_id and father_id.
+    """
+
+    animal_id: UUID
+    members: list[FamilyMember]
 
 
 class Esp32Create(BaseModel):

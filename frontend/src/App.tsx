@@ -6,6 +6,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AnimalsPage } from "./pages/AnimalsPage";
 import { AnimalDetailPage } from "./pages/AnimalDetailPage";
+import { BirthPage } from "./pages/BirthPage";
 import { RecordsPage } from "./pages/RecordsPage";
 import { FarmDetailPage } from "./pages/FarmDetailPage";
 import { FarmCreatePage } from "./pages/FarmCreatePage";
@@ -50,6 +51,16 @@ export default function App() {
           <ProtectedRoute>
             <InternalLayout>
               <AnimalsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/animals/births/new"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <BirthPage />
             </InternalLayout>
           </ProtectedRoute>
         }

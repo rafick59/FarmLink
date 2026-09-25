@@ -7,7 +7,7 @@ from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.animal import Animal
+from app.models.animal import Animal, AnimalOrigin
 from app.models.business import Alert
 from app.models.farm import Farm, UserFarmPermission
 from app.models.infrastructure import InfrastructureDevice, LoRaGateway
@@ -74,7 +74,11 @@ class OperationsRepository:
     async def count_animals(
         self, farm_ids: Collection[UUID] | None = None, species: str | None = None
     ) -> int:
-        statement = select(func.count()).select_from(Animal)
+        statement = (
+            select(func.count())
+            .select_from(Animal)
+            .where(Animal.origin != AnimalOrigin.ANCESTOR.value)
+        )
         if farm_ids is not None:
             statement = statement.where(Animal.farm_id.in_(farm_ids))
         if species is not None:

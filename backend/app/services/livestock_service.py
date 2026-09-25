@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from uuid import UUID
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
+from datetime import date, datetime, timezone
+from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +16,7 @@ from app.core.permissions import (
     can_record_animal_data,
     is_system_administrator,
 )
-from app.models.animal import Animal, Esp32Device
+from app.models.animal import Animal, AnimalOrigin, Esp32Device
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.telemetry import (
     AnimalLocationHistory,
@@ -34,18 +36,40 @@ from app.schemas.business import (
 )
 from app.schemas.livestock import (
     AnimalCreate,
+    AnimalEsp32Registration,
+    AnimalFamily,
     AnimalRead,
     AnimalUpdate,
+    BirthCreate,
     Esp32Assignment,
     Esp32Create,
     Esp32Read,
     Esp32Update,
+    FamilyMember,
     GatewayReceptionRead,
     LocationRead,
+    ParentInput,
     RouteRead,
     SensorMeasurementRead,
 )
 from app.services.sync_service import SyncService
+
+# Upper bound on ancestors recorded in a single request (a pedigree of ~7 full generations).
+MAX_NEW_ANCESTORS = 250
+
+
+@dataclass
+class _Lineage:
+    """Context shared while resolving an animal's parents, recursively."""
+
+    farm_id: UUID
+    species: str
+    user_id: UUID
+    # Animals that may not become ancestors (the animal itself and its descendants).
+    forbidden: set[UUID] = dataclass_field(default_factory=set)
+    # New ancestors, in creation order: parents always come before their children.
+    created: list[Animal] = dataclass_field(default_factory=list)
+    count: int = 0
 
 
 class LivestockService:
@@ -54,14 +78,46 @@ class LivestockService:
         self.repository = LivestockRepository(session)
         self.permissions = FarmPermissionRepository(session)
 
-    async def list_animals(self, user: User, farm_id: UUID | None = None) -> list[AnimalRead]:
+    async def list_animals(
+        self, user: User, farm_id: UUID | None = None, include_ancestors: bool = False
+    ) -> list[AnimalRead]:
         farm_ids = await self._accessible_farm_ids(user)
         if farm_id is not None:
             await self._farm_permission(farm_id, user)
         return [
             self._animal_read(animal)
-            for animal in await self.repository.list_animals(farm_ids, farm_id)
+            for animal in await self.repository.list_animals(farm_ids, farm_id, include_ancestors)
         ]
+
+    async def get_family(self, animal_id: UUID, user: User) -> AnimalFamily:
+        animal = await self._animal_or_not_found(animal_id)
+        await self._farm_permission(animal.farm_id, user)
+        related = (
+            await self.repository.ancestor_ids(animal.id)
+            | await self.repository.descendant_ids(animal.id)
+            | await self.repository.sibling_ids(animal)
+        )
+        members = [animal, *await self.repository.animals_by_ids(related - {animal.id})]
+        return AnimalFamily(
+            animal_id=animal.id,
+            members=[
+                FamilyMember(
+                    id=member.id,
+                    ear_tag=member.ear_tag,
+                    name=member.name,
+                    species=member.species,
+                    breed=member.breed,
+                    sex=member.sex,
+                    birth_date=member.birth_date,
+                    status=member.status,
+                    origin=member.origin,
+                    mother_id=member.mother_id,
+                    father_id=member.father_id,
+                )
+                for member in members
+                if member.farm_id == animal.farm_id
+            ],
+        )
 
     async def get_animal(self, animal_id: UUID, user: User) -> AnimalRead:
         animal = await self._animal_or_not_found(animal_id)
@@ -72,70 +128,84 @@ class LivestockService:
         permission = await self._farm_permission(data.farm_id, user)
         if not can_manage_animals(user, permission):
             raise PermissionDenied("You cannot create animals for this farm")
-        for parent_id in (data.mother_id, data.father_id):
-            if parent_id is not None:
-                parent = await self._animal_or_not_found(parent_id)
-                if parent.farm_id != data.farm_id:
-                    raise SpatialRuleViolation("Animal parents must belong to the same farm")
-        animal_data = data.model_dump(exclude={"esp32"})
-        animal = Animal(**animal_data, created_by=user.id)
+        lineage = _Lineage(farm_id=data.farm_id, species=data.species, user_id=user.id)
+        animal = Animal(
+            **data.model_dump(exclude={"esp32", "mother", "father"}),
+            origin=AnimalOrigin.ACQUIRED.value,
+            created_by=user.id,
+        )
+        return await self._register(animal, data.mother, data.father, lineage, data.esp32, user)
+
+    async def create_birth(self, data: BirthCreate, user: User) -> AnimalRead:
+        mother = await self._animal_or_not_found(data.mother_id)
+        permission = await self._farm_permission(mother.farm_id, user)
+        if not can_manage_animals(user, permission):
+            raise PermissionDenied("You cannot record births for this farm")
+        if mother.origin == AnimalOrigin.ANCESTOR.value:
+            raise SpatialRuleViolation("The mother of a birth on the farm must be a farm animal")
+        lineage = _Lineage(farm_id=mother.farm_id, species=mother.species, user_id=user.id)
+        animal = Animal(
+            **data.model_dump(exclude={"esp32", "mother_id", "father"}),
+            farm_id=mother.farm_id,
+            species=mother.species,
+            status="ACTIVE",
+            origin=AnimalOrigin.BORN_ON_FARM.value,
+            created_by=user.id,
+        )
+        return await self._register(
+            animal, ParentInput(existing_id=mother.id), data.father, lineage, data.esp32, user
+        )
+
+    async def _register(
+        self,
+        animal: Animal,
+        mother: ParentInput | None,
+        father: ParentInput | None,
+        lineage: _Lineage,
+        esp32: AnimalEsp32Registration | None,
+        user: User,
+    ) -> AnimalRead:
         try:
+            animal.mother_id = await self._resolve_parent(
+                "mother", mother, animal.birth_date, lineage
+            )
+            animal.father_id = await self._resolve_parent(
+                "father", father, animal.birth_date, lineage
+            )
             await self.repository.add(animal)
-            device = await self.repository.add(
-                Esp32Device(
-                    farm_id=animal.farm_id,
-                    animal_id=animal.id,
-                    status="OFFLINE",
-                    is_active=True,
-                    **data.esp32.model_dump(),
+            device = None
+            if esp32 is not None:
+                device = await self.repository.add(
+                    Esp32Device(
+                        farm_id=animal.farm_id,
+                        animal_id=animal.id,
+                        status="OFFLINE",
+                        is_active=True,
+                        **esp32.model_dump(),
+                    )
                 )
-            )
-            await SyncService(self.session).enqueue(
-                "animal.snapshot",
-                {
-                    "animal": {
-                        "id": str(animal.id),
-                        "farm_id": str(animal.farm_id),
-                        "ear_tag": animal.ear_tag,
-                        "name": animal.name,
-                        "species": animal.species,
-                        "breed": animal.breed,
-                        "sex": animal.sex,
-                        "birth_date": (
-                            None if animal.birth_date is None else animal.birth_date.isoformat()
-                        ),
-                        "weight": animal.weight,
-                        "photo_url": animal.photo_url,
-                        "status": animal.status,
-                    },
-                    "esp32": {
-                        "id": str(device.id),
-                        "device_identifier": device.device_identifier,
-                        "serial_number": device.serial_number,
-                        "mac_address": device.mac_address,
-                        "device_model": device.device_model,
-                        "firmware_version": device.firmware_version,
-                        "battery_level": device.battery_level,
-                        "status": device.status,
-                        "is_active": device.is_active,
-                    },
-                },
-                farm_id=animal.farm_id,
-            )
-            await self.repository.add(
-                AnimalWeight(
-                    animal_id=animal.id,
-                    weight_kg=data.weight,
-                    measured_at=datetime.now(timezone.utc),
-                    recorded_by=user.id,
+            # Parents are queued before their children so a cloud replica can link them.
+            for ancestor in lineage.created:
+                await self._enqueue_animal(ancestor, None)
+            await self._enqueue_animal(animal, device)
+            if animal.weight is not None:
+                await self.repository.add(
+                    AnimalWeight(
+                        animal_id=animal.id,
+                        weight_kg=animal.weight,
+                        measured_at=datetime.now(timezone.utc),
+                        recorded_by=user.id,
+                    )
                 )
-            )
             await self.session.commit()
+        except SpatialRuleViolation:
+            await self.session.rollback()
+            raise
         except IntegrityError as error:
             await self.session.rollback()
             raise SpatialRuleViolation(
-                "The ear tag or ESP32 device identifier is already in use, or the "
-                "animal already has an active ESP32."
+                "The ear tag or collar identifier is already in use, or the "
+                "animal already has an active collar."
             ) from error
         # The newly created model does not have its relationship collection loaded.
         # Reload it with the repository's select-in options before building the API view.
@@ -147,15 +217,176 @@ class LivestockService:
         permission = await self._farm_permission(animal.farm_id, user)
         if not can_manage_animals(user, permission):
             raise PermissionDenied("You cannot modify animals for this farm")
-        for field, value in data.model_dump(exclude_unset=True).items():
-            setattr(animal, field, value)
+        changes = data.model_dump(exclude_unset=True, exclude={"mother", "father"})
         try:
+            await self._check_own_changes(animal, changes)
+            for field, value in changes.items():
+                setattr(animal, field, value)
+            if {"mother", "father"} & data.model_fields_set:
+                # The animal itself and all its descendants can never become its ancestors.
+                lineage = _Lineage(
+                    farm_id=animal.farm_id,
+                    species=animal.species,
+                    user_id=user.id,
+                    forbidden={animal.id} | await self.repository.descendant_ids(animal.id),
+                )
+                if "mother" in data.model_fields_set:
+                    animal.mother_id = await self._resolve_parent(
+                        "mother", data.mother, animal.birth_date, lineage
+                    )
+                if "father" in data.model_fields_set:
+                    animal.father_id = await self._resolve_parent(
+                        "father", data.father, animal.birth_date, lineage
+                    )
+                for ancestor in lineage.created:
+                    await self._enqueue_animal(ancestor, None)
+            await self._check_parents_born_before(animal)
+            await self._enqueue_animal(animal, None)
             await self.session.commit()
+        except SpatialRuleViolation:
+            await self.session.rollback()
+            raise
         except IntegrityError as error:
             await self.session.rollback()
             raise SpatialRuleViolation("An animal already uses this ear tag in the farm") from error
         updated = await self._animal_or_not_found(animal.id)
         return self._animal_read(updated)
+
+    async def _check_own_changes(self, animal: Animal, changes: dict) -> None:
+        """Keep the animal consistent with the family it already has."""
+        if "species" in changes and changes["species"] != animal.species:
+            if (
+                animal.mother_id is not None
+                or animal.father_id is not None
+                or await self.repository.descendant_ids(animal.id)
+            ):
+                raise SpatialRuleViolation(
+                    "The species cannot change for an animal that has recorded relatives"
+                )
+        if changes.get("sex") == "MALE" and await self.repository.has_children_as(
+            animal.id, "mother"
+        ):
+            raise SpatialRuleViolation("This animal is recorded as a mother and must stay female")
+        if changes.get("sex") == "FEMALE" and await self.repository.has_children_as(
+            animal.id, "father"
+        ):
+            raise SpatialRuleViolation("This animal is recorded as a father and must stay male")
+        new_birth = changes.get("birth_date")
+        if new_birth is not None:
+            first_child = await self.repository.earliest_child_birth_date(animal.id)
+            if first_child is not None and new_birth >= first_child:
+                raise SpatialRuleViolation("An animal must be born before its offspring")
+
+    async def _check_parents_born_before(self, animal: Animal) -> None:
+        for parent_id in (animal.mother_id, animal.father_id):
+            if parent_id is None or animal.birth_date is None:
+                continue
+            parent = await self._animal_or_not_found(parent_id)
+            if parent.birth_date is not None and parent.birth_date >= animal.birth_date:
+                raise SpatialRuleViolation("An animal must be born after its parents")
+
+    async def _resolve_parent(
+        self, role: str, parent: ParentInput | None, child_birth: date | None, lineage: _Lineage
+    ) -> UUID | None:
+        """Validate an existing parent, or record a new ancestor and, recursively, its parents."""
+        if parent is None:
+            return None
+        expected_sex = "FEMALE" if role == "mother" else "MALE"
+        if parent.existing_id is not None:
+            existing = await self.repository.get_animal(parent.existing_id)
+            if existing is None:
+                raise ResourceNotFound("Parent animal not found")
+            if existing.id in lineage.forbidden:
+                raise SpatialRuleViolation(
+                    "An animal cannot be its own ancestor: this parent is the animal itself "
+                    "or one of its descendants"
+                )
+            if existing.farm_id != lineage.farm_id:
+                raise SpatialRuleViolation("Animal parents must belong to the same farm")
+            if existing.species != lineage.species:
+                raise SpatialRuleViolation("Parents must be of the same species as the animal")
+            if existing.sex != expected_sex:
+                raise SpatialRuleViolation(
+                    "The mother must be a female"
+                    if role == "mother"
+                    else "The father must be a male"
+                )
+            self._check_born_before(existing.birth_date, child_birth)
+            return existing.id
+
+        new = parent.new
+        assert new is not None  # guaranteed by ParentInput
+        lineage.count += 1
+        if lineage.count > MAX_NEW_ANCESTORS:
+            raise SpatialRuleViolation(
+                f"At most {MAX_NEW_ANCESTORS} ancestors can be added at once"
+            )
+        self._check_born_before(new.birth_date, child_birth)
+        ancestor = Animal(
+            farm_id=lineage.farm_id,
+            species=lineage.species,
+            sex=expected_sex,
+            ear_tag=new.ear_tag or f"ANC-{uuid4().hex[:8].upper()}",
+            name=new.name,
+            breed=new.breed,
+            birth_date=new.birth_date,
+            status="ACTIVE",
+            origin=AnimalOrigin.ANCESTOR.value,
+            created_by=lineage.user_id,
+        )
+        ancestor.mother_id = await self._resolve_parent(
+            "mother", new.mother, new.birth_date, lineage
+        )
+        ancestor.father_id = await self._resolve_parent(
+            "father", new.father, new.birth_date, lineage
+        )
+        await self.repository.add(ancestor)
+        lineage.created.append(ancestor)
+        return ancestor.id
+
+    @staticmethod
+    def _check_born_before(parent_birth: date | None, child_birth: date | None) -> None:
+        if parent_birth is not None and child_birth is not None and parent_birth >= child_birth:
+            raise SpatialRuleViolation("A parent must be born before its offspring")
+
+    async def _enqueue_animal(self, animal: Animal, device: Esp32Device | None) -> None:
+        await SyncService(self.session).enqueue(
+            "animal.snapshot",
+            {
+                "animal": {
+                    "id": str(animal.id),
+                    "farm_id": str(animal.farm_id),
+                    "ear_tag": animal.ear_tag,
+                    "name": animal.name,
+                    "species": animal.species,
+                    "breed": animal.breed,
+                    "sex": animal.sex,
+                    "birth_date": (
+                        None if animal.birth_date is None else animal.birth_date.isoformat()
+                    ),
+                    "weight": animal.weight,
+                    "photo_url": animal.photo_url,
+                    "status": animal.status,
+                    "origin": animal.origin,
+                    "mother_id": None if animal.mother_id is None else str(animal.mother_id),
+                    "father_id": None if animal.father_id is None else str(animal.father_id),
+                },
+                "esp32": None
+                if device is None
+                else {
+                    "id": str(device.id),
+                    "device_identifier": device.device_identifier,
+                    "serial_number": device.serial_number,
+                    "mac_address": device.mac_address,
+                    "device_model": device.device_model,
+                    "firmware_version": device.firmware_version,
+                    "battery_level": device.battery_level,
+                    "status": device.status,
+                    "is_active": device.is_active,
+                },
+            },
+            farm_id=animal.farm_id,
+        )
 
     async def list_devices(self, user: User) -> list[Esp32Read]:
         farm_ids = await self._accessible_farm_ids(user)
@@ -400,6 +631,9 @@ class LivestockService:
             weight=animal.weight,
             photo_url=animal.photo_url,
             status=animal.status,
+            origin=animal.origin,
+            mother_id=animal.mother_id,
+            father_id=animal.father_id,
             current_zone_id=animal.current_zone_id,
             created_by_id=animal.created_by,
             esp32_device=None if active_device is None else cls._device_read(active_device),

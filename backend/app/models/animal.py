@@ -42,6 +42,13 @@ class AnimalStatus(str, Enum):
     MISSING = "MISSING"
 
 
+class AnimalOrigin(str, Enum):
+    ACQUIRED = "ACQUIRED"
+    BORN_ON_FARM = "BORN_ON_FARM"
+    # Recorded only for the family tree: never lived on the farm, never part of the herd.
+    ANCESTOR = "ANCESTOR"
+
+
 class Animal(Base, TimestampMixin):
     __tablename__ = "animals"
     __table_args__ = (UniqueConstraint("farm_id", "ear_tag", name="uq_animals_farm_ear_tag"),)
@@ -60,6 +67,12 @@ class Animal(Base, TimestampMixin):
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[str] = mapped_column(
         String(30), default=AnimalStatus.ACTIVE.value, nullable=False
+    )
+    origin: Mapped[str] = mapped_column(
+        String(20),
+        default=AnimalOrigin.ACQUIRED.value,
+        server_default=AnimalOrigin.ACQUIRED.value,
+        nullable=False,
     )
     mother_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("animals.id", ondelete="SET NULL"), nullable=True

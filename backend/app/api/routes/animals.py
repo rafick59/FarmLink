@@ -11,8 +11,10 @@ from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleV
 from app.models.user import User
 from app.schemas.livestock import (
     AnimalCreate,
+    AnimalFamily,
     AnimalRead,
     AnimalUpdate,
+    BirthCreate,
     Esp32Assignment,
     Esp32Create,
     Esp32Read,
@@ -40,10 +42,26 @@ async def list_animals(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     current_user: Annotated[User, Depends(get_current_user)],
     farm_id: UUID | None = None,
+    include_ancestors: bool = False,
 ) -> list[AnimalRead]:
+    """The herd; with include_ancestors, also the pedigree-only ancestors (for parent pickers)."""
     try:
-        return await LivestockService(session).list_animals(current_user, farm_id)
+        return await LivestockService(session).list_animals(
+            current_user, farm_id, include_ancestors
+        )
     except (PermissionDenied, ResourceNotFound) as error:
+        raise _http_error(error) from error
+
+
+@router.post("/births", response_model=AnimalRead, status_code=status.HTTP_201_CREATED)
+async def create_birth(
+    data: BirthCreate,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> AnimalRead:
+    try:
+        return await LivestockService(session).create_birth(data, current_user)
+    except (PermissionDenied, ResourceNotFound, SpatialRuleViolation) as error:
         raise _http_error(error) from error
 
 
@@ -83,6 +101,18 @@ async def get_animal(
 ) -> AnimalRead:
     try:
         return await LivestockService(session).get_animal(animal_id, current_user)
+    except (PermissionDenied, ResourceNotFound) as error:
+        raise _http_error(error) from error
+
+
+@router.get("/{animal_id}/family", response_model=AnimalFamily)
+async def get_family(
+    animal_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> AnimalFamily:
+    try:
+        return await LivestockService(session).get_family(animal_id, current_user)
     except (PermissionDenied, ResourceNotFound) as error:
         raise _http_error(error) from error
 
