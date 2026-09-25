@@ -1,4 +1,4 @@
-import { createTheme, type Direction } from "@mui/material/styles";
+import { alpha, createTheme, type Direction, type PaletteMode, type PaletteOptions } from "@mui/material/styles";
 
 declare module "@mui/material/styles" {
   interface Palette {
@@ -22,9 +22,11 @@ const latinFontStack =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const arabicFontStack = `"Noto Sans Arabic", ${latinFontStack}`;
 
-export const createAppTheme = (direction: Direction) => createTheme({
-  direction,
-  palette: {
+// Palettes des deux modes. Le sombre garde l'identité verte, avec des couleurs
+// éclaircies pour rester lisibles (contraste WCAG AA) sur fond foncé.
+const palettes: Record<PaletteMode, PaletteOptions> = {
+  light: {
+    mode: "light",
     primary: {
       main: "#2f6f4f",
       light: "#5b9971",
@@ -57,6 +59,50 @@ export const createAppTheme = (direction: Direction) => createTheme({
       warm: "#f4ead8",
     },
   },
+  dark: {
+    mode: "dark",
+    primary: {
+      main: "#7cc49a",
+      light: "#a3dbb9",
+      dark: "#1f4a34",
+      contrastText: "#0d2418",
+    },
+    secondary: {
+      main: "#dcaa72",
+      contrastText: "#2a1a08",
+    },
+    background: {
+      default: "#0f1511",
+      paper: "#18211c",
+    },
+    text: {
+      primary: "#e8efe9",
+      secondary: "#a9b8ad",
+    },
+    divider: "rgba(232, 239, 233, 0.14)",
+    success: {
+      main: "#4ade80",
+    },
+    warning: {
+      main: "#fbbf24",
+    },
+    error: {
+      main: "#f87171",
+    },
+    info: {
+      main: "#60a5fa",
+    },
+    farm: {
+      sidebar: "#0c1a12",
+      earth: "#dcaa72",
+      warm: "#2a2419",
+    },
+  },
+};
+
+export const createAppTheme = (direction: Direction, mode: PaletteMode = "light") => createTheme({
+  direction,
+  palette: palettes[mode],
   shape: {
     borderRadius: 14,
   },
@@ -111,19 +157,23 @@ export const createAppTheme = (direction: Direction) => createTheme({
             opacity: 0.58,
           },
         },
-        contained: {
-          boxShadow: "0 4px 10px rgb(23 62 43 / 18%)",
-          "&:hover": {
-            boxShadow: "0 6px 14px rgb(23 62 43 / 24%)",
-          },
+        contained: ({ theme }) => {
+          const dark = theme.palette.mode === "dark";
+          const shadow = dark ? theme.palette.common.black : theme.palette.farm.sidebar;
+          return {
+            boxShadow: `0 4px 10px ${alpha(shadow, dark ? 0.4 : 0.18)}`,
+            "&:hover": {
+              boxShadow: `0 6px 14px ${alpha(shadow, dark ? 0.5 : 0.24)}`,
+            },
+          };
         },
-        outlined: {
+        outlined: ({ theme }) => ({
           borderWidth: 1.5,
-          backgroundColor: "rgb(255 253 248 / 70%)",
+          backgroundColor: alpha(theme.palette.background.paper, 0.7),
           "&:hover": {
             borderWidth: 1.5,
           },
-        },
+        }),
         text: {
           minWidth: "auto",
           paddingInline: 10,

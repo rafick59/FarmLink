@@ -21,6 +21,7 @@ import { z } from "zod";
 
 import { login } from "../../api/authApi";
 import loginBackdrop from "../../assets/farmpulse-login-pasture.png";
+import { ColorModeSwitcher } from "../../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { useAuthStore } from "../../store/authStore";
 
@@ -68,8 +69,9 @@ export function LoginPage() {
     >
       <Container maxWidth="sm">
         <Stack spacing={3} sx={{ width: "100%", maxWidth: 460, mx: "auto", color: "common.white" }}>
-          <Stack direction="row" justifyContent="flex-end">
+          <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={1}>
             <LanguageSwitcher onDark />
+            <ColorModeSwitcher onDark />
           </Stack>
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Box

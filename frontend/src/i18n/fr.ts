@@ -55,6 +55,12 @@ export const fr = {
     frShort: "FR",
     arShort: "ع",
   },
+  colorMode: {
+    current: "Apparence : {{mode}}",
+    light: "Clair",
+    dark: "Sombre",
+    system: "Automatique (selon l'appareil)",
+  },
   nav: {
     dashboard: "Tableau de bord",
     farms: "Fermes",

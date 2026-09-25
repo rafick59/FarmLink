@@ -56,6 +56,12 @@ export const ar: Messages = {
     frShort: "FR",
     arShort: "ع",
   },
+  colorMode: {
+    current: "المظهر: {{mode}}",
+    light: "فاتح",
+    dark: "داكن",
+    system: "تلقائي (حسب الجهاز)",
+  },
   nav: {
     dashboard: "لوحة التحكم",
     farms: "المزارع",

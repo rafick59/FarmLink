@@ -26,6 +26,7 @@ import { useState, type PropsWithChildren } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { useAuthStore } from "../store/authStore";
 
@@ -116,6 +117,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
             <LanguageSwitcher />
+            <ColorModeSwitcher />
             <Button
               variant="text"
               startIcon={<LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />}
