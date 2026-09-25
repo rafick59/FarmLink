@@ -73,6 +73,10 @@ export function LoginPage() {
     { icon: <VideocamOutlinedIcon />, title: t("auth.featureCameras"), text: t("auth.featureCamerasText") },
     { icon: <MonitorHeartOutlinedIcon />, title: t("auth.featureAlerts"), text: t("auth.featureAlertsText") },
   ];
+  const largeField = {
+    "& .MuiInputBase-root": { minHeight: 60, fontSize: "1.1rem", borderRadius: 3 },
+    "& .MuiInputLabel-root:not(.MuiInputLabel-shrink)": { fontSize: "1.1rem", top: 2 },
+  } as const;
   const iconTile = {
     flexShrink: 0,
     width: 44,
@@ -222,16 +226,21 @@ export function LoginPage() {
           </Box>
 
           <Box sx={{ order: { xs: 1, md: 2 }, display: "flex", justifyContent: { md: "flex-end" } }}>
-            <Box sx={{ width: "100%", maxWidth: 460, mx: { xs: "auto", md: 0 } }}>
-                <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, border: 1, borderColor: (theme) => alpha(theme.palette.common.white, 0.45), bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), boxShadow: 12 }}>
+            <Box sx={{ width: "100%", maxWidth: 540, mx: { xs: "auto", md: 0 } }}>
+                <Paper elevation={0} sx={{ p: { xs: 3, sm: 5, md: 6 }, borderRadius: 4, border: 1, borderColor: (theme) => alpha(theme.palette.common.white, 0.45), bgcolor: (theme) => alpha(theme.palette.background.paper, 0.95), boxShadow: 12 }}>
                   <Stack
                     component="form"
-                    spacing={2.5}
+                    spacing={3}
                     onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
                   >
-                    <Typography variant="h5" component="h2">
-                      {t("auth.signIn")}
-                    </Typography>
+                    <Box>
+                      <Typography variant="h4" component="h2" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", sm: "2.125rem" } }}>
+                        {t("auth.signIn")}
+                      </Typography>
+                      <Typography color="text.secondary" sx={{ mt: 1, fontSize: "1.05rem" }}>
+                        {t("auth.signInSubtitle")}
+                      </Typography>
+                    </Box>
 
                     {mutation.isError ? (
                       <Alert severity="error">{t("auth.invalidCredentials")}</Alert>
@@ -246,6 +255,7 @@ export function LoginPage() {
                           label={t("common.email")}
                           type="email"
                           autoComplete="email"
+                          sx={largeField}
                           error={Boolean(fieldState.error)}
                           helperText={fieldState.error ? t("auth.invalidEmail") : undefined}
                           fullWidth
@@ -262,6 +272,7 @@ export function LoginPage() {
                           label={t("auth.password")}
                           type="password"
                           autoComplete="current-password"
+                          sx={largeField}
                           error={Boolean(fieldState.error)}
                           helperText={fieldState.error ? t("auth.passwordTooShort") : undefined}
                           fullWidth
@@ -275,6 +286,7 @@ export function LoginPage() {
                       size="large"
                       startIcon={<LoginIcon />}
                       disabled={mutation.isPending}
+                      sx={{ minHeight: 60, fontSize: "1.1rem", borderRadius: 3, mt: 1 }}
                     >
                       {mutation.isPending ? t("auth.signingIn") : t("auth.submit")}
                     </Button>

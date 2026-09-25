@@ -106,6 +106,7 @@ export const ar: Messages = {
     tagline: "كل مزرعتك في مكان واحد",
     platform: "منصة متابعة الماشية",
     signIn: "تسجيل الدخول",
+    signInSubtitle: "ادخل إلى متابعة قطيعك.",
     signingIn: "جارٍ تسجيل الدخول…",
     submit: "دخول",
     password: "كلمة المرور",

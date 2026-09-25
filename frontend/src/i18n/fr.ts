@@ -105,6 +105,7 @@ export const fr = {
     tagline: "Toute votre exploitation, au même endroit",
     platform: "Plateforme de suivi d'élevage",
     signIn: "Connexion",
+    signInSubtitle: "Accédez au suivi de votre troupeau.",
     signingIn: "Connexion en cours…",
     submit: "Se connecter",
     password: "Mot de passe",
