@@ -38,6 +38,7 @@ from app.schemas.veterinary import (
     WithdrawalRead,
 )
 from app.services.audit import changes_between, record_action, snapshot
+from app.services.notification_service import notify_vet_act, publish
 
 OPEN_BEFORE_DIAGNOSIS = {"ACTIVE", "READ"}
 # Roles that may note a treatment themselves; it stays « not verified » until a vet checks it.
@@ -85,7 +86,9 @@ class VeterinaryService:
         diagnosis = self._new_diagnosis(alert.farm_id, alert.animal_id, alert.id, data, user)
         self.session.add(diagnosis)
         self._apply_verdict(alert, diagnosis, user)
+        notes = await self._notify_diagnosis(diagnosis, user)
         await self.session.commit()
+        await publish(notes)
         return diagnosis
 
     async def add_diagnosis(
@@ -110,7 +113,9 @@ class VeterinaryService:
         self.session.add(diagnosis)
         if alert is not None:
             self._apply_verdict(alert, diagnosis, user)
+        notes = await self._notify_diagnosis(diagnosis, user)
         await self.session.commit()
+        await publish(notes)
         return diagnosis
 
     async def update_diagnosis(
@@ -174,7 +179,23 @@ class VeterinaryService:
         self._sign(treatment, user, verified)
         self._compute_withdrawals(treatment)
         self.session.add(treatment)
+        notes = []
+        if verified:  # a prescription by the veterinarian
+            notes = await notify_vet_act(
+                self.session,
+                vet=user,
+                farm_id=animal.farm_id,
+                kind="VET_TREATMENT",
+                animal_id=animal.id,
+                animal_label=animal.name or animal.ear_tag,
+                data={
+                    "product": treatment.product,
+                    "milk_free_on": treatment.milk_free_on,
+                    "meat_free_on": treatment.meat_free_on,
+                },
+            )
         await self.session.commit()
+        await publish(notes)
         return treatment
 
     async def update_treatment(
@@ -397,12 +418,25 @@ class VeterinaryService:
             await self._check_farm_veterinarian(farm_id, changes["vet_id"])
         animal_ids = changes.pop("animal_ids", None)
         animals = None if animal_ids is None else await self._farm_animals(farm_id, animal_ids)
+        closing = visit.done_at is None and changes.get("done_at") is not None
         for field, value in changes.items():
             if value is not None or field in {"notes", "done_at"}:
                 setattr(visit, field, value)
         if animals is not None:
             visit.animals = animals
+        notes = []
+        if closing:
+            notes = await notify_vet_act(
+                self.session,
+                vet=user,
+                farm_id=farm_id,
+                kind="VET_VISIT_DONE",
+                animal_id=None,
+                animal_label=None,
+                data={"reason": visit.reason, "animals": len(visit.animals)},
+            )
         await self.session.commit()
+        await publish(notes)
         return await self.visit_read(visit)
 
     async def _farm_animals(self, farm_id: UUID, animal_ids: list[UUID]) -> list[Animal]:
@@ -441,6 +475,22 @@ class VeterinaryService:
         )
 
     # --- helpers -------------------------------------------------------------------
+
+    async def _notify_diagnosis(self, diagnosis: Diagnosis, user: User) -> list:
+        animal = await self.get_animal(diagnosis.animal_id)
+        return await notify_vet_act(
+            self.session,
+            vet=user,
+            farm_id=diagnosis.farm_id,
+            kind="VET_DIAGNOSIS",
+            animal_id=animal.id,
+            animal_label=animal.name or animal.ear_tag,
+            data={
+                "diagnosis": diagnosis.diagnosis,
+                "other_label": diagnosis.other_label,
+                "severity": diagnosis.severity,
+            },
+        )
 
     @staticmethod
     def _new_diagnosis(

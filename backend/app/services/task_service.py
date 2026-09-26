@@ -38,6 +38,7 @@ from app.schemas.task import (
     TaskUpdate,
 )
 from app.services.audit import changes_between, record_action, snapshot
+from app.services.notification_service import notify, publish
 from app.services.veterinary_service import VeterinaryService
 
 TASK_ROLES = {SYSTEM_ADMIN, FARM_OWNER, FARM_MANAGER, FARM_WORKER}
@@ -142,7 +143,9 @@ class TaskService:
             resource_id=task.id,
             details={"title": task.title, "assigned_to": task.assigned_to},
         )
+        notes = await self._notify(task, [task.assigned_to], "TASK_ASSIGNED", user)
         await self.session.commit()
+        await publish(notes)
         return task
 
     async def update(self, task_id: UUID, data: TaskUpdate, user: User) -> FarmTask:
@@ -153,6 +156,7 @@ class TaskService:
         if changes.get("assigned_to") and changes["assigned_to"] != task.assigned_to:
             await self._check_assignee(task.farm_id, role, changes["assigned_to"])
         before = snapshot(task, changes.keys())
+        reassigned = changes.get("assigned_to") not in (None, task.assigned_to)
         for field, value in changes.items():
             if value is not None or field in {"description", "due_time"}:
                 setattr(task, field, value)
@@ -168,7 +172,11 @@ class TaskService:
             changes=changes_between(before, changes),
             details={"title": task.title},
         )
+        notes = []
+        if reassigned:
+            notes = await self._notify(task, [task.assigned_to], "TASK_ASSIGNED", user)
         await self.session.commit()
+        await publish(notes)
         return task
 
     async def start(self, task_id: UUID, user: User) -> FarmTask:
@@ -232,7 +240,11 @@ class TaskService:
             resource_id=task.id,
             details={"title": task.title, "comment": data.comment},
         )
+        notes = await self._notify(
+            task, [task.assigned_by], "TASK_DONE", user, comment=data.comment
+        )
         await self.session.commit()
+        await publish(notes)
         return task, following
 
     async def reopen(self, task_id: UUID, data: TaskReopen, user: User) -> FarmTask:
@@ -252,7 +264,11 @@ class TaskService:
             resource_id=task.id,
             details={"title": task.title, "comment": data.comment},
         )
+        notes = await self._notify(
+            task, [task.assigned_to], "TASK_REOPENED", user, comment=data.comment
+        )
         await self.session.commit()
+        await publish(notes)
         return task
 
     async def delete(self, task_id: UUID, user: User) -> FarmTask:
@@ -306,6 +322,32 @@ class TaskService:
             completion_comment=task.completion_comment,
             completion_document_id=task.completion_document_id,
             created_at=task.created_at,
+        )
+
+    async def _notify(
+        self,
+        task: FarmTask,
+        user_ids: list,
+        kind: str,
+        actor: User | None,
+        comment: str | None = None,
+    ) -> list:
+        return await notify(
+            self.session,
+            farm_id=task.farm_id,
+            user_ids=user_ids,
+            kind=kind,
+            data={
+                "task_id": task.id,
+                "title": task.title,
+                "due_date": task.due_date,
+                "due_time": task.due_time,
+                "priority": task.priority,
+                "by": actor.full_name if actor else None,
+                "comment": comment,
+            },
+            link=f"/tasks?task={task.id}",
+            exclude=actor.id if actor else None,
         )
 
     # --- rules --------------------------------------------------------------------------

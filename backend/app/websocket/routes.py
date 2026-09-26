@@ -36,7 +36,7 @@ async def websocket_events(websocket: WebSocket) -> None:
     except Exception:
         await websocket.close(code=1008)
         return
-    await manager.connect(websocket, farm_ids)
+    await manager.connect(websocket, farm_ids, user.id)
     try:
         while True:
             await websocket.receive_text()

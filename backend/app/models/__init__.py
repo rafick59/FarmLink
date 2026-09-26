@@ -14,6 +14,7 @@ from app.models.health_records import (
 )
 from app.models.infrastructure import InfrastructureDevice, LoRaGateway
 from app.models.invitation import FarmInvitation
+from app.models.notification import Notification
 from app.models.site import FarmSite
 from app.models.sync import CloudSyncEvent, SyncOutbox
 from app.models.task import FarmTask, task_animals
@@ -38,6 +39,7 @@ from app.models.veterinary import (
 from app.models.zone import FarmZone
 
 __all__ = [
+    "Notification",
     "FarmTask",
     "task_animals",
     "Document",
