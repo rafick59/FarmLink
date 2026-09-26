@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -61,6 +61,8 @@ class ReproductionEvent(Base, TimestampMixin):
     )
     expected_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     outcome: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Bull or semen straw used for an insemination / a mating.
+    sire_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
     details: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -79,6 +81,8 @@ class MilkProduction(Base, TimestampMixin):
     )
     quantity_litres: Mapped[float] = mapped_column(Float, nullable=False)
     milking_session: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Somatic cell count (CCS), in thousands of cells per mL.
+    somatic_cell_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     quality_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
