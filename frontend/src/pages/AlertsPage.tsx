@@ -5,10 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import { getAlerts, updateAlert } from "../api/livestockApi";
 import { useFormatters } from "../i18n/format";
+import { isAdministrator, isReadOnly } from "../features/authentication/access";
 import { useAuthStore } from "../store/authStore";
 
+/** Same rule as the server: every role except read-only acknowledges alerts (vet and worker included). */
 function canUpdateAlerts(user: ReturnType<typeof useAuthStore.getState>["user"]) {
-  return Boolean(user?.is_superuser || user?.roles.some((role) => ["SYSTEM_ADMIN", "FARM_OWNER", "FARM_MANAGER"].includes(role.name)));
+  return Boolean(user && user.roles.length > 0 && !isReadOnly(user)) || isAdministrator(user);
 }
 
 export function AlertsPage() {
