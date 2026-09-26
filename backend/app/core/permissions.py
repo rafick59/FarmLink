@@ -132,6 +132,18 @@ def can_invite_farm_member(actor_role: str, target_role: str) -> bool:
     }
 
 
+# Who gives work to whom: the owner to the manager or a worker, the manager to a worker.
+# (System administrators may give a task to any member.)
+TASK_ASSIGNMENTS = {
+    FARM_OWNER: {FARM_MANAGER, FARM_WORKER},
+    FARM_MANAGER: {FARM_WORKER},
+}
+
+
+def can_assign_task(actor_role: str, target_role: str) -> bool:
+    return target_role in TASK_ASSIGNMENTS.get(actor_role, set())
+
+
 def apply_role_profile(member: object, profile: FarmRoleProfile) -> None:
     """Copy a role's capabilities onto a farm membership."""
     for field in FarmRoleProfile.__dataclass_fields__:
