@@ -64,10 +64,10 @@ async def revoke_invitation(
     farm_id: UUID,
     invitation_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    _access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
+    access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
 ) -> Response:
     try:
-        await InvitationService(session).revoke(farm_id, invitation_id)
+        await InvitationService(session).revoke(farm_id, invitation_id, access.user)
     except FarmPulseError as error:
         raise http_error(error) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)

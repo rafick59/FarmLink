@@ -59,6 +59,7 @@ from app.schemas.livestock import (
     RouteRead,
     SensorMeasurementRead,
 )
+from app.services.audit import changes_between, record_action, snapshot
 from app.services.sync_service import SyncService
 
 # Not part of an animal's record: its collar (detached) and its weights (counted apart).
@@ -238,6 +239,7 @@ class LivestockService:
         if not can_manage_animals(user, permission):
             raise PermissionDenied("You cannot modify animals for this farm")
         changes = data.model_dump(exclude_unset=True, exclude={"mother", "father"})
+        before = snapshot(animal, [*changes, "mother_id", "father_id"])
         try:
             await self._check_own_changes(animal, changes)
             for field, value in changes.items():
@@ -268,6 +270,18 @@ class LivestockService:
             ):
                 raise SpatialRuleViolation("An animal cannot enter the farm before it is born")
             await self._enqueue_animal(animal, None)
+            audit = changes_between(before, snapshot(animal, [*changes, "mother_id", "father_id"]))
+            if audit:
+                await record_action(
+                    self.session,
+                    actor=user,
+                    farm_id=animal.farm_id,
+                    action="animal.updated",
+                    resource_type="animal",
+                    resource_id=animal.id,
+                    changes=audit,
+                    details={"animal": animal.name or animal.ear_tag},
+                )
             await self.session.commit()
         except SpatialRuleViolation:
             await self.session.rollback()
@@ -527,6 +541,15 @@ class LivestockService:
         )
         await self.session.execute(delete(AnimalWeight).where(AnimalWeight.animal_id == animal.id))
         farm_id = animal.farm_id
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=farm_id,
+            action="animal.deleted",
+            resource_type="animal",
+            resource_id=animal.id,
+            details={"animal": animal.name or animal.ear_tag, "ear_tag": animal.ear_tag},
+        )
         # Plain SQL delete: the ORM cascade would also delete the collar just freed.
         self.session.expunge(animal)
         await self.session.execute(delete(Animal).where(Animal.id == animal_id))

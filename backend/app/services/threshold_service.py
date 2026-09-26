@@ -12,6 +12,7 @@ from app.models.animal import Animal
 from app.models.user import User
 from app.models.veterinary import HealthThreshold
 from app.schemas.veterinary import ThresholdRead
+from app.services.audit import record_action
 from app.services.veterinary_service import VeterinaryService
 
 # « Régler les seuils d'alerte santé »: farm owner and veterinarians.
@@ -99,6 +100,7 @@ class ThresholdService:
 
         # Thresholds as they will be after this change, to check they stay consistent.
         farm_rows, animal_rows = await _stored(self.session, farm_id, animal_id)
+        future_before = dict(animal_rows if animal_id is not None else farm_rows)
         future = {key: rule.default for key, rule in RULES.items()}
         future.update(farm_rows)
         future.update(animal_rows)
@@ -123,6 +125,18 @@ class ThresholdService:
             delete(HealthThreshold).where(
                 HealthThreshold.farm_id == farm_id, scope, HealthThreshold.rule.in_(list(values))
             )
+        )
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=farm_id,
+            action="thresholds.updated",
+            resource_type="thresholds",
+            resource_id=animal_id or farm_id,
+            changes={
+                key: {"from": future_before.get(key), "to": value} for key, value in values.items()
+            },
+            details={"animal_id": animal_id},
         )
         for key, value in values.items():
             if value is not None:
