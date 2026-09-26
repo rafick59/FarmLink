@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.animal import Animal, AnimalOrigin, Esp32Device
+from app.models.animal import Animal, AnimalOrigin, Esp32Device, Movement
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.farm import Farm
 from app.models.telemetry import (
@@ -180,6 +180,14 @@ class LivestockRepository:
     async def list_alerts(self, farm_ids: set[UUID] | None) -> list[Alert]:
         statement = select(Alert).order_by(Alert.occurred_at.desc()).limit(200)
         statement = self._farm_filter(statement, farm_ids, Alert.farm_id)
+        return list(await self.session.scalars(statement))
+
+    async def list_movements(self, animal_id: UUID) -> list[Movement]:
+        statement = (
+            select(Movement)
+            .where(Movement.animal_id == animal_id)
+            .order_by(Movement.occurred_on.desc(), Movement.created_at.desc())
+        )
         return list(await self.session.scalars(statement))
 
     async def get_alert(self, alert_id: UUID) -> Alert | None:

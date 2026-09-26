@@ -13,7 +13,9 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -51,7 +53,16 @@ class AnimalOrigin(str, Enum):
 
 class Animal(Base, TimestampMixin):
     __tablename__ = "animals"
-    __table_args__ = (UniqueConstraint("farm_id", "ear_tag", name="uq_animals_farm_ear_tag"),)
+    __table_args__ = (
+        UniqueConstraint("farm_id", "ear_tag", name="uq_animals_farm_ear_tag"),
+        Index(
+            "uq_animals_farm_work_number",
+            "farm_id",
+            "work_number",
+            unique=True,
+            postgresql_where=text("work_number IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     farm_id: Mapped[uuid.UUID] = mapped_column(
@@ -65,6 +76,11 @@ class Animal(Base, TimestampMixin):
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     weight: Mapped[float | None] = mapped_column(Float, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # ear_tag is the official national number; work_number the short herd number.
+    work_number: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Sire known only by a reference (AI bull, semen straw) when not in the family tree.
+    father_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    entry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(
         String(30), default=AnimalStatus.ACTIVE.value, nullable=False
     )
@@ -128,4 +144,33 @@ class Esp32Device(Base, TimestampMixin):
 
     animal: Mapped[Animal | None] = relationship(
         back_populates="esp32_devices", foreign_keys=[animal_id]
+    )
+
+
+class MovementType(str, Enum):
+    ENTRY = "ENTRY"
+    SALE = "SALE"
+    CULL = "CULL"  # réforme
+    DEATH = "DEATH"
+
+
+class Movement(Base, TimestampMixin):
+    """An animal entering or leaving the herd; leaving movements update its status."""
+
+    __tablename__ = "movements"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    animal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("animals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    movement_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
+    cause: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    counterparty: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

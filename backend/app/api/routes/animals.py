@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_async_session, get_current_user
-from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.api.errors import http_error
+from app.core.exceptions import (
+    FarmPulseError,
+    PermissionDenied,
+    ResourceNotFound,
+    SpatialRuleViolation,
+)
 from app.models.user import User
 from app.schemas.livestock import (
     AnimalCreate,
@@ -21,6 +27,8 @@ from app.schemas.livestock import (
     Esp32Update,
     GatewayReceptionRead,
     LocationRead,
+    MovementCreate,
+    MovementRead,
     RouteRead,
     SensorMeasurementRead,
 )
@@ -280,3 +288,32 @@ async def device_receptions(
         return await LivestockService(session).receptions(device_id, current_user)
     except (PermissionDenied, ResourceNotFound) as error:
         raise _http_error(error) from error
+
+
+@router.get("/{animal_id}/movements", response_model=list[MovementRead])
+async def list_movements(
+    animal_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[MovementRead]:
+    try:
+        movements = await LivestockService(session).list_movements(animal_id, current_user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return [MovementRead.model_validate(movement) for movement in movements]
+
+
+@router.post(
+    "/{animal_id}/movements", response_model=MovementRead, status_code=status.HTTP_201_CREATED
+)
+async def add_movement(
+    animal_id: UUID,
+    data: MovementCreate,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> MovementRead:
+    try:
+        movement = await LivestockService(session).add_movement(animal_id, data, current_user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return MovementRead.model_validate(movement)

@@ -18,6 +18,16 @@ AnimalStatus = Literal[
 MAX_ANIMAL_AGE_YEARS = 40
 
 
+def _blank_to_none(value: str | None) -> str | None:
+    return (value.strip() or None) if value is not None else None
+
+
+def _check_past_date(value: date | None) -> date | None:
+    if value is not None and value > farm_today():
+        raise ValueError("This date cannot be in the future")
+    return value
+
+
 def _check_birth_date(value: date | None) -> date | None:
     if value is None:
         return value
@@ -106,11 +116,22 @@ class AnimalCreate(BaseModel):
     weight: float = Field(gt=0, description="Starting weight in kilograms")
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus = "ACTIVE"
+    work_number: str | None = Field(default=None, max_length=40)
+    father_ref: str | None = Field(default=None, max_length=120)
+    entry_date: date | None = Field(default=None, description="Arrival on the farm; today if empty")
     mother: ParentInput | None = None
     father: ParentInput | None = None
     esp32: AnimalEsp32Registration
 
     _validate_birth_date = field_validator("birth_date")(_check_birth_date)
+    _validate_entry_date = field_validator("entry_date")(_check_past_date)
+    _blank_to_none = field_validator("work_number", "father_ref")(_blank_to_none)
+
+    @model_validator(mode="after")
+    def enters_after_birth(self) -> AnimalCreate:
+        if self.entry_date is not None and self.entry_date < self.birth_date:
+            raise ValueError("An animal cannot enter the farm before it is born")
+        return self
 
 
 class BirthCreate(BaseModel):
@@ -124,11 +145,14 @@ class BirthCreate(BaseModel):
     breed: str = Field(min_length=1, max_length=120)
     birth_date: date
     weight: float | None = Field(default=None, gt=0, description="Birth weight in kilograms")
+    work_number: str | None = Field(default=None, max_length=40)
+    father_ref: str | None = Field(default=None, max_length=120)
     esp32: AnimalEsp32Registration | None = Field(
         default=None, description="Optional: a newborn usually gets its collar later"
     )
 
     _validate_birth_date = field_validator("birth_date")(_check_birth_date)
+    _blank_to_none = field_validator("work_number", "father_ref")(_blank_to_none)
 
 
 class AnimalUpdate(BaseModel):
@@ -141,11 +165,16 @@ class AnimalUpdate(BaseModel):
     weight: float | None = Field(default=None, ge=0)
     photo_url: str | None = Field(default=None, max_length=500)
     status: AnimalStatus | None = None
+    work_number: str | None = Field(default=None, max_length=40)
+    father_ref: str | None = Field(default=None, max_length=120)
+    entry_date: date | None = None
     # Sent explicitly as null to record the parent as unknown.
     mother: ParentInput | None = None
     father: ParentInput | None = None
 
     _validate_birth_date = field_validator("birth_date")(_check_birth_date)
+    _validate_entry_date = field_validator("entry_date")(_check_past_date)
+    _blank_to_none = field_validator("work_number", "father_ref")(_blank_to_none)
 
 
 class Esp32Read(BaseModel):
@@ -177,6 +206,9 @@ class AnimalRead(BaseModel):
     photo_url: str | None
     status: str
     origin: str
+    work_number: str | None = None
+    father_ref: str | None = None
+    entry_date: date | None = None
     mother_id: UUID | None
     father_id: UUID | None
     current_zone_id: UUID | None
@@ -290,3 +322,37 @@ class GatewayReceptionRead(BaseModel):
     signal_to_noise_ratio: float | None
     received_at: datetime
     measured_at: datetime | None
+
+
+MovementKind = Literal["ENTRY", "SALE", "CULL", "DEATH"]
+
+
+class MovementCreate(BaseModel):
+    movement_type: MovementKind
+    occurred_on: date
+    cause: str | None = Field(default=None, max_length=255)
+    counterparty: str | None = Field(default=None, max_length=160, description="Buyer or seller")
+    notes: str | None = Field(default=None, max_length=4000)
+
+    _validate_occurred_on = field_validator("occurred_on")(_check_past_date)
+    _blank_to_none = field_validator("cause", "counterparty")(_blank_to_none)
+
+    @model_validator(mode="after")
+    def death_has_a_cause(self) -> MovementCreate:
+        if self.movement_type == "DEATH" and self.cause is None:
+            raise ValueError("Give the cause of death")
+        return self
+
+
+class MovementRead(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: UUID
+    farm_id: UUID
+    animal_id: UUID
+    movement_type: str
+    occurred_on: date
+    cause: str | None
+    counterparty: str | None
+    notes: str | None
+    recorded_by: UUID | None

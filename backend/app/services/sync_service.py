@@ -199,8 +199,13 @@ class SyncService:
             "weight",
             "photo_url",
             "status",
+            "work_number",
+            "father_ref",
         ):
             setattr(animal, field, animal_data.get(field))
+        animal.entry_date = (
+            date.fromisoformat(animal_data["entry_date"]) if animal_data.get("entry_date") else None
+        )
         animal.birth_date = (
             date.fromisoformat(animal_data["birth_date"])
             if animal_data.get("birth_date")

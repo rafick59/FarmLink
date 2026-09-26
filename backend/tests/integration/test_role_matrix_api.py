@@ -14,6 +14,7 @@
 | Régler les seuils d'alerte santé     | oui   | non     | non     | oui  | non     | non         |
 | Mettre sous surveillance renforcée   | non   | non     | non     | oui  | non     | non         |
 | Planifier une visite vétérinaire     | oui   | oui     | non     | oui  | non     | non         |
+| Vente, réforme, mort, entrée         | oui   | oui     | non     | non  | non     | non         |
 
 « admin » = FARM_OWNER, « éleveur » = FARM_MANAGER, « ouvrier » = FARM_WORKER (éleveur
 aux droits réduits, comportement existant conservé), « autre ferme » = vétérinaire
@@ -140,6 +141,14 @@ async def plan_visit(api: AsyncClient, s: Setting, user: User) -> Response:
     )
 
 
+async def record_movement(api: AsyncClient, s: Setting, user: User) -> Response:
+    return await api.post(
+        f"/animals/{s.animal.id}/movements",
+        json={"movement_type": "SALE", "occurred_on": date.today().isoformat()},
+        headers=auth(user),
+    )
+
+
 MATRIX: dict[str, tuple[Request, set[str]]] = {
     "voir": (view, {"admin", "eleveur", "ouvrier", "veterinaire", "lecture"}),
     "acquitter": (acknowledge, {"admin", "eleveur", "ouvrier", "veterinaire"}),
@@ -153,6 +162,7 @@ MATRIX: dict[str, tuple[Request, set[str]]] = {
     "seuils": (set_thresholds, {"admin", "veterinaire"}),
     "surveillance": (watch, {"veterinaire"}),
     "planifier_visite": (plan_visit, {"admin", "eleveur", "veterinaire"}),
+    "mouvement": (record_movement, {"admin", "eleveur"}),
 }
 # Medical acts: reserved to the farm's veterinarians, even for system administrators.
 VETERINARIAN_ONLY = {"diagnostiquer", "surveillance"}

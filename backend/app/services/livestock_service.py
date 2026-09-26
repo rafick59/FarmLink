@@ -17,7 +17,8 @@ from app.core.permissions import (
     can_record_animal_data,
     is_system_administrator,
 )
-from app.models.animal import Animal, AnimalOrigin, Esp32Device
+from app.core.time import farm_today
+from app.models.animal import Animal, AnimalOrigin, Esp32Device, Movement, MovementType
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.telemetry import (
     AnimalLocationHistory,
@@ -49,11 +50,20 @@ from app.schemas.livestock import (
     FamilyMember,
     GatewayReceptionRead,
     LocationRead,
+    MovementCreate,
     ParentInput,
     RouteRead,
     SensorMeasurementRead,
 )
 from app.services.sync_service import SyncService
+
+# An animal that left the herd; a new ENTRY movement brings it back.
+LEFT_HERD_STATUSES = {"SOLD", "DECEASED"}
+STATUS_AFTER_EXIT = {
+    MovementType.SALE.value: "SOLD",
+    MovementType.CULL.value: "SOLD",  # réforme: leaves for slaughter
+    MovementType.DEATH.value: "DECEASED",
+}
 
 # Upper bound on ancestors recorded in a single request (a pedigree of ~7 full generations).
 MAX_NEW_ANCESTORS = 250
@@ -135,6 +145,7 @@ class LivestockService:
             origin=AnimalOrigin.ACQUIRED.value,
             created_by=user.id,
         )
+        animal.entry_date = data.entry_date or farm_today()
         return await self._register(animal, data.mother, data.father, lineage, data.esp32, user)
 
     async def create_birth(self, data: BirthCreate, user: User) -> AnimalRead:
@@ -151,6 +162,7 @@ class LivestockService:
             species=mother.species,
             status="ACTIVE",
             origin=AnimalOrigin.BORN_ON_FARM.value,
+            entry_date=data.birth_date,
             created_by=user.id,
         )
         return await self._register(
@@ -205,7 +217,7 @@ class LivestockService:
         except IntegrityError as error:
             await self.session.rollback()
             raise SpatialRuleViolation(
-                "The ear tag or collar identifier is already in use, or the "
+                "The ear tag, work number or collar identifier is already in use, or the "
                 "animal already has an active collar."
             ) from error
         # The newly created model does not have its relationship collection loaded.
@@ -242,6 +254,12 @@ class LivestockService:
                 for ancestor in lineage.created:
                     await self._enqueue_animal(ancestor, None)
             await self._check_parents_born_before(animal)
+            if (
+                animal.entry_date is not None
+                and animal.birth_date is not None
+                and animal.entry_date < animal.birth_date
+            ):
+                raise SpatialRuleViolation("An animal cannot enter the farm before it is born")
             await self._enqueue_animal(animal, None)
             await self.session.commit()
         except SpatialRuleViolation:
@@ -249,7 +267,9 @@ class LivestockService:
             raise
         except IntegrityError as error:
             await self.session.rollback()
-            raise SpatialRuleViolation("An animal already uses this ear tag in the farm") from error
+            raise SpatialRuleViolation(
+                "An animal already uses this ear tag or work number in the farm"
+            ) from error
         updated = await self._animal_or_not_found(animal.id)
         return self._animal_read(updated)
 
@@ -369,6 +389,11 @@ class LivestockService:
                     "photo_url": animal.photo_url,
                     "status": animal.status,
                     "origin": animal.origin,
+                    "work_number": animal.work_number,
+                    "father_ref": animal.father_ref,
+                    "entry_date": (
+                        None if animal.entry_date is None else animal.entry_date.isoformat()
+                    ),
                     "mother_id": None if animal.mother_id is None else str(animal.mother_id),
                     "father_id": None if animal.father_id is None else str(animal.father_id),
                 },
@@ -470,6 +495,40 @@ class LivestockService:
         device.animal_id = None
         await self.session.commit()
         return self._device_read(device)
+
+    async def list_movements(self, animal_id: UUID, user: User) -> list[Movement]:
+        animal, _ = await self._animal_permission(animal_id, user)
+        return await self.repository.list_movements(animal.id)
+
+    async def add_movement(self, animal_id: UUID, data: MovementCreate, user: User) -> Movement:
+        animal, permission = await self._animal_permission(animal_id, user)
+        if not can_manage_animals(user, permission):
+            raise PermissionDenied("You cannot record movements for this farm")
+        if animal.origin == AnimalOrigin.ANCESTOR.value:
+            raise SpatialRuleViolation("An ancestor never lived on the farm")
+        if animal.birth_date is not None and data.occurred_on < animal.birth_date:
+            raise SpatialRuleViolation("A movement cannot happen before the animal is born")
+        has_left = animal.status in LEFT_HERD_STATUSES
+        if data.movement_type == MovementType.ENTRY.value:
+            if not has_left:
+                raise SpatialRuleViolation("This animal is already in the herd")
+            animal.status = "ACTIVE"
+            animal.entry_date = data.occurred_on
+        else:
+            if has_left:
+                raise SpatialRuleViolation("This animal has already left the herd")
+            animal.status = STATUS_AFTER_EXIT[data.movement_type]
+
+        movement = Movement(
+            farm_id=animal.farm_id,
+            animal_id=animal.id,
+            recorded_by=user.id,
+            **data.model_dump(),
+        )
+        self.session.add(movement)
+        await self._enqueue_animal(animal, None)
+        await self.session.commit()
+        return movement
 
     async def current_location(self, animal_id: UUID, user: User) -> LocationRead | None:
         animal = await self._animal_or_not_found(animal_id)
@@ -634,6 +693,9 @@ class LivestockService:
             photo_url=animal.photo_url,
             status=animal.status,
             origin=animal.origin,
+            work_number=animal.work_number,
+            father_ref=animal.father_ref,
+            entry_date=animal.entry_date,
             mother_id=animal.mother_id,
             father_id=animal.father_id,
             current_zone_id=animal.current_zone_id,
