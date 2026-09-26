@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_async_session, get_current_user
@@ -17,6 +18,7 @@ from app.schemas.production import (
     ReproductionIndicatorsRead,
     ReproductionRead,
 )
+from app.services.medical_record_service import MedicalRecordService, TimelineItem
 from app.services.production_service import ProductionService
 
 router = APIRouter()
@@ -83,3 +85,21 @@ async def add_milk(
     except FarmPulseError as error:
         raise http_error(error) from error
     return MilkRead.model_validate(record)
+
+
+@router.get("/animals/{animal_id}/medical-record", response_model=list[TimelineItem])
+async def medical_record(
+    animal_id: UUID,
+    session: Session,
+    user: CurrentUser,
+    types: Annotated[list[str] | None, Query(description="e.g. DIAGNOSIS, TREATMENT")] = None,
+    since: date | None = None,
+    until: date | None = None,
+) -> list[TimelineItem]:
+    """One timeline of the animal's health, reproduction and herd events, newest first."""
+    try:
+        return await MedicalRecordService(session).timeline(
+            animal_id, user, set(types) if types else None, since, until
+        )
+    except FarmPulseError as error:
+        raise http_error(error) from error

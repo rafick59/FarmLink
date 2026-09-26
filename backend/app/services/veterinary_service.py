@@ -318,7 +318,7 @@ class VeterinaryService:
             )
         else:
             statement = statement.order_by(VetVisit.planned_for.desc())
-        return [await self._visit_read(visit) for visit in await self.session.scalars(statement)]
+        return [await self.visit_read(visit) for visit in await self.session.scalars(statement)]
 
     async def plan_visit(self, farm_id: UUID, data: VisitCreate, user: User) -> VisitRead:
         role = await self.member_role(farm_id, user)
@@ -336,7 +336,7 @@ class VeterinaryService:
         )
         self.session.add(visit)
         await self.session.commit()
-        return await self._visit_read(visit)
+        return await self.visit_read(visit)
 
     async def update_visit(
         self, farm_id: UUID, visit_id: UUID, data: VisitUpdate, user: User
@@ -355,7 +355,7 @@ class VeterinaryService:
         if animals is not None:
             visit.animals = animals
         await self.session.commit()
-        return await self._visit_read(visit)
+        return await self.visit_read(visit)
 
     async def _farm_animals(self, farm_id: UUID, animal_ids: list[UUID]) -> list[Animal]:
         if not animal_ids:
@@ -375,7 +375,7 @@ class VeterinaryService:
         if member is None or not member.active or member.role_name != VETERINARIAN:
             raise SpatialRuleViolation("The visit's veterinarian must be one of this farm's")
 
-    async def _visit_read(self, visit: VetVisit) -> VisitRead:
+    async def visit_read(self, visit: VetVisit) -> VisitRead:
         vet = await self.session.get(User, visit.vet_id) if visit.vet_id else None
         return VisitRead(
             id=visit.id,
