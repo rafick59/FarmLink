@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, Float, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, UniqueConstraint, func, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,11 +63,10 @@ class Farm(Base, TimestampMixin):
 
 
 class UserFarmPermission(Base, TimestampMixin):
-    __tablename__ = "user_farms"
-    __table_args__ = (
-        UniqueConstraint("user_id", "farm_id", name="uq_user_farms_user_farm"),
-        UniqueConstraint("user_id", name="uq_user_farms_user"),
-    )
+    """Membership of an account in a farm; an account may belong to several farms."""
+
+    __tablename__ = "farm_members"
+    __table_args__ = (UniqueConstraint("user_id", "farm_id", name="uq_farm_members_user_farm"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -84,6 +84,15 @@ class UserFarmPermission(Base, TimestampMixin):
     can_manage_animals: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     can_record_animal_data: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     can_manage_health: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
 
-    user: Mapped[User] = relationship(back_populates="farm_permissions")
+    user: Mapped[User] = relationship(back_populates="farm_permissions", foreign_keys=[user_id])
     farm: Mapped[Farm] = relationship(back_populates="user_permissions")

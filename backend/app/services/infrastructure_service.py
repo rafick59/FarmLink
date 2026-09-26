@@ -6,7 +6,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
-from app.core.permissions import FarmPermissionSnapshot, is_system_administrator
+from app.core.permissions import (
+    FarmPermissionSnapshot,
+    can_manage_infrastructure,
+    is_system_administrator,
+)
 from app.models.infrastructure import LoRaGateway
 from app.models.user import User
 from app.repositories.farm_permission_repository import FarmPermissionRepository
@@ -33,8 +37,7 @@ class InfrastructureService:
         return self._lora_read(node)
 
     async def create_lora(self, data: LoRaNodeCreate, user: User) -> LoRaNodeRead:
-        self._require_system_admin(user)
-        await self._farm_permission(data.farm_id, user)
+        self._require_infrastructure(user, await self._farm_permission(data.farm_id, user))
         node = LoRaGateway(
             farm_id=data.farm_id,
             name=data.name,
@@ -63,9 +66,8 @@ class InfrastructureService:
         return await self.get_lora(node.id, user)
 
     async def update_lora(self, lora_id: UUID, data: LoRaNodeUpdate, user: User) -> LoRaNodeRead:
-        self._require_system_admin(user)
         node = await self._lora_or_not_found(lora_id)
-        await self._farm_permission(node.farm_id, user)
+        self._require_infrastructure(user, await self._farm_permission(node.farm_id, user))
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(node, field, value.strip() if isinstance(value, str) else value)
         await SyncService(self.session).enqueue(
@@ -98,9 +100,9 @@ class InfrastructureService:
         return node
 
     @staticmethod
-    def _require_system_admin(user: User) -> None:
-        if not is_system_administrator(user):
-            raise PermissionDenied("Only system administrators can modify technical infrastructure")
+    def _require_infrastructure(user: User, permission: FarmPermissionSnapshot | None) -> None:
+        if not can_manage_infrastructure(user, permission):
+            raise PermissionDenied("You cannot modify the technical infrastructure of this farm")
 
     @staticmethod
     def _lora_read(node: LoRaGateway) -> LoRaNodeRead:

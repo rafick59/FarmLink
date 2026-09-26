@@ -26,8 +26,8 @@ class FarmRoleProfile:
 
 
 FARM_ROLE_PROFILES = {
-    FARM_OWNER: FarmRoleProfile(FARM_OWNER, True, True, True, False, False, True, True, True),
-    FARM_MANAGER: FarmRoleProfile(FARM_MANAGER, True, True, True, False, False, True, True, False),
+    FARM_OWNER: FarmRoleProfile(FARM_OWNER, True, True, True, True, True, True, True, True),
+    FARM_MANAGER: FarmRoleProfile(FARM_MANAGER, True, True, True, True, True, True, True, False),
     VETERINARIAN: FarmRoleProfile(
         VETERINARIAN, True, False, False, False, False, False, True, True
     ),

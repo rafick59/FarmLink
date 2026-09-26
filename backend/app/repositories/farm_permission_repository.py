@@ -20,6 +20,7 @@ class FarmPermissionRepository:
         statement = select(UserFarmPermission).where(
             UserFarmPermission.user_id == user_id,
             UserFarmPermission.farm_id == farm_id,
+            UserFarmPermission.active.is_(True),
         )
         permission = await self.session.scalar(statement)
         if permission is None:
@@ -39,17 +40,9 @@ class FarmPermissionRepository:
         statement = select(UserFarmPermission.farm_id).where(
             UserFarmPermission.user_id == user_id,
             UserFarmPermission.can_view.is_(True),
+            UserFarmPermission.active.is_(True),
         )
         return set(await self.session.scalars(statement))
-
-    async def has_assignment_on_other_farm(
-        self, user_id: UUID, excluding_farm_id: UUID
-    ) -> bool:
-        statement = select(UserFarmPermission.id).where(
-            UserFarmPermission.user_id == user_id,
-            UserFarmPermission.farm_id != excluding_farm_id,
-        )
-        return await self.session.scalar(statement) is not None
 
     async def get_assignment(self, user_id: UUID, farm_id: UUID) -> UserFarmPermission | None:
         statement = (

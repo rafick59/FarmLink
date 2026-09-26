@@ -13,6 +13,7 @@ from app.core.permissions import (
     FarmPermissionSnapshot,
     can_manage_animals,
     can_manage_health,
+    can_manage_infrastructure,
     can_record_animal_data,
     is_system_administrator,
 )
@@ -436,9 +437,9 @@ class LivestockService:
 
     async def update_device(self, device_id: UUID, data: Esp32Update, user: User) -> Esp32Read:
         device = await self._device_or_not_found(device_id)
-        await self._farm_permission(device.farm_id, user)
-        if not is_system_administrator(user):
-            raise PermissionDenied("Only system administrators can modify ESP32 devices")
+        permission = await self._farm_permission(device.farm_id, user)
+        if not can_manage_infrastructure(user, permission):
+            raise PermissionDenied("You cannot modify collars for this farm")
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(device, field, value)
         await self.session.commit()
@@ -446,9 +447,9 @@ class LivestockService:
 
     async def assign_device(self, device_id: UUID, data: Esp32Assignment, user: User) -> Esp32Read:
         device = await self._device_or_not_found(device_id)
-        await self._farm_permission(device.farm_id, user)
-        if not is_system_administrator(user):
-            raise PermissionDenied("Only system administrators can assign ESP32 devices")
+        permission = await self._farm_permission(device.farm_id, user)
+        if not can_manage_infrastructure(user, permission):
+            raise PermissionDenied("You cannot assign collars for this farm")
         animal = await self._animal_or_not_found(data.animal_id)
         if animal.farm_id != device.farm_id:
             raise SpatialRuleViolation("The ESP32 and animal must belong to the same farm")
@@ -463,9 +464,9 @@ class LivestockService:
 
     async def unassign_device(self, device_id: UUID, user: User) -> Esp32Read:
         device = await self._device_or_not_found(device_id)
-        await self._farm_permission(device.farm_id, user)
-        if not is_system_administrator(user):
-            raise PermissionDenied("Only system administrators can unassign ESP32 devices")
+        permission = await self._farm_permission(device.farm_id, user)
+        if not can_manage_infrastructure(user, permission):
+            raise PermissionDenied("You cannot unassign collars for this farm")
         device.animal_id = None
         await self.session.commit()
         return self._device_read(device)

@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
 from app.core.permissions import (
     FARM_OWNER,
-    FARM_WORKER,
     FarmPermissionSnapshot,
     can_change_farm_member_password,
     can_create_farm_member,
+    can_create_zones,
     can_manage_farm_users,
     can_remove_farm_member,
     can_update_farm_member,
@@ -247,8 +247,7 @@ class FarmService:
         return await self.get_farm(farm.id, user)
 
     async def create_zone(self, farm_id: UUID, data: FarmZoneCreate, user: User) -> FarmZoneRead:
-        self._require_system_administrator(user)
-        await self._require_farm_access(farm_id, user)
+        self._require_zone_editor(user, await self._require_farm_access(farm_id, user))
         zone = FarmZone(
             farm_id=farm_id,
             name=data.name.strip(),
@@ -321,8 +320,7 @@ class FarmService:
         zone = await self.repository.get_zone(zone_id)
         if zone is None:
             raise ResourceNotFound("Zone not found")
-        self._require_system_administrator(user)
-        await self._require_farm_access(zone.farm_id, user)
+        self._require_zone_editor(user, await self._require_farm_access(zone.farm_id, user))
         values = data.model_dump(exclude_unset=True)
         for field, value in values.items():
             if field == "boundary" and value is not None:
@@ -349,8 +347,7 @@ class FarmService:
         zone = await self.repository.get_zone(zone_id)
         if zone is None:
             raise ResourceNotFound("Zone not found")
-        self._require_system_administrator(user)
-        await self._require_farm_access(zone.farm_id, user)
+        self._require_zone_editor(user, await self._require_farm_access(zone.farm_id, user))
         if await self.repository.count_zones(zone.farm_id) <= 1:
             raise SpatialRuleViolation("Every farm must keep at least one zone")
         await self.session.delete(zone)
@@ -382,12 +379,6 @@ class FarmService:
         user = await self.users.get_by_id(data.user_id)
         if user is None:
             raise ResourceNotFound("User not found")
-        if await self.permissions.has_assignment_on_other_farm(user.id, farm_id):
-            raise SpatialRuleViolation(
-                "This account already belongs to another farm. Remove that assignment "
-                "before assigning it here."
-            )
-
         profile = farm_role_profile(data.role_name)
         role = (await self.roles.ensure_many([profile.role_name]))[0]
         if not any(existing_role.id == role.id for existing_role in user.roles):
@@ -496,9 +487,7 @@ class FarmService:
             replacement_role = (await self.roles.ensure_many([data.role_name]))[0]
             if not any(role.id == replacement_role.id for role in user.roles):
                 user.roles.append(replacement_role)
-            if not await self.permissions.has_role_on_other_farm(
-                user.id, previous_role, farm_id
-            ):
+            if not await self.permissions.has_role_on_other_farm(user.id, previous_role, farm_id):
                 user.roles = [role for role in user.roles if role.name != previous_role]
             self._apply_role_profile(assignment, profile)
 
@@ -596,7 +585,12 @@ class FarmService:
     @staticmethod
     def _require_system_administrator(user: User) -> None:
         if not is_system_administrator(user):
-            raise PermissionDenied("Only system administrators can modify farms or zones")
+            raise PermissionDenied("Only system administrators can modify farms")
+
+    @staticmethod
+    def _require_zone_editor(user: User, permission: FarmPermissionSnapshot | None) -> None:
+        if not can_create_zones(user, permission):
+            raise PermissionDenied("You cannot modify the zones of this farm")
 
     @staticmethod
     def _capabilities_from_permission(
