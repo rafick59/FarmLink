@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import PermissionDenied, SpatialRuleViolation
+from app.core.permissions import READ_ONLY
+from app.models.animal import AnimalOrigin
+from app.models.health_records import (
+    AnimalRecordMixin,
+    ClinicalExam,
+    Deworming,
+    LamenessRecord,
+    MastitisRecord,
+    Screening,
+    Vaccination,
+)
+from app.models.user import User
+from app.schemas.health_records import (
+    ClinicalExamCreate,
+    ClinicalExamRead,
+    DewormingCreate,
+    DewormingRead,
+    LamenessCreate,
+    LamenessRead,
+    MastitisCreate,
+    MastitisRead,
+    ScreeningCreate,
+    ScreeningRead,
+    VaccinationCreate,
+    VaccinationRead,
+)
+from app.services.veterinary_service import VeterinaryService
+
+
+@dataclass(frozen=True)
+class Register:
+    """One health register: its table, its payloads and the date it is sorted by."""
+
+    path: str
+    model: type[AnimalRecordMixin]
+    create: type[BaseModel]
+    read: type[BaseModel]
+    date_field: str
+
+
+REGISTERS = (
+    Register("vaccinations", Vaccination, VaccinationCreate, VaccinationRead, "administered_on"),
+    Register("dewormings", Deworming, DewormingCreate, DewormingRead, "administered_on"),
+    Register("screenings", Screening, ScreeningCreate, ScreeningRead, "tested_on"),
+    Register("clinical-exams", ClinicalExam, ClinicalExamCreate, ClinicalExamRead, "examined_at"),
+    Register("mastitis", MastitisRecord, MastitisCreate, MastitisRead, "detected_on"),
+    Register("lameness", LamenessRecord, LamenessCreate, LamenessRead, "observed_on"),
+)
+
+
+class HealthRecordService:
+    """Every member except read-only may fill the health registers; the author's
+    role is stored so a veterinarian's entry can be told from a breeder's."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.members = VeterinaryService(session)
+
+    async def add(
+        self, register: Register, animal_id: UUID, data: BaseModel, user: User
+    ) -> AnimalRecordMixin:
+        animal = await self.members.get_animal(animal_id)
+        role = await self.members.member_role(animal.farm_id, user)
+        if role == READ_ONLY:
+            raise PermissionDenied("Read-only members cannot fill the health registers")
+        if animal.origin == AnimalOrigin.ANCESTOR.value:
+            raise SpatialRuleViolation("An ancestor never lived on the farm")
+        values = data.model_dump()
+        if register.model is ClinicalExam and values["examined_at"] is None:
+            values["examined_at"] = datetime.now(timezone.utc)
+        record = register.model(
+            farm_id=animal.farm_id,
+            animal_id=animal.id,
+            recorded_by=user.id,
+            recorded_role=role,
+            **values,
+        )
+        self.session.add(record)
+        await self.session.commit()
+        return record
+
+    async def list(
+        self, register: Register, animal_id: UUID, user: User
+    ) -> list[AnimalRecordMixin]:
+        animal = await self.members.get_animal(animal_id)
+        await self.members.member_role(animal.farm_id, user)
+        model = register.model
+        statement = (
+            select(model)
+            .where(model.animal_id == animal.id)
+            .order_by(getattr(model, register.date_field).desc(), model.created_at.desc())
+        )
+        return list(await self.session.scalars(statement))

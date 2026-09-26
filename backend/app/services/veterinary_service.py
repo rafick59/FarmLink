@@ -88,7 +88,7 @@ class VeterinaryService:
     async def add_diagnosis(
         self, animal_id: UUID, data: AnimalDiagnosisCreate, user: User
     ) -> Diagnosis:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self._require_veterinarian(animal.farm_id, user)
         if data.alert_id is not None:
             alert = await self._alert(data.alert_id)
@@ -107,7 +107,7 @@ class VeterinaryService:
         return diagnosis
 
     async def list_diagnoses(self, animal_id: UUID, user: User) -> list[Diagnosis]:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self.member_role(animal.farm_id, user)
         statement = (
             select(Diagnosis)
@@ -131,7 +131,7 @@ class VeterinaryService:
     # --- treatments ----------------------------------------------------------------
 
     async def add_treatment(self, animal_id: UUID, data: TreatmentCreate, user: User) -> Treatment:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         verified = await self._treatment_author(animal.farm_id, user)
         if data.diagnosis_id is not None:
             diagnosis = await self.session.get(Diagnosis, data.diagnosis_id)
@@ -176,7 +176,7 @@ class VeterinaryService:
         return treatment
 
     async def list_treatments(self, animal_id: UUID, user: User) -> list[Treatment]:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self.member_role(animal.farm_id, user)
         statement = (
             select(Treatment)
@@ -241,7 +241,7 @@ class VeterinaryService:
     # --- reinforced watch -----------------------------------------------------------
 
     async def start_watch(self, animal_id: UUID, data: WatchCreate, user: User) -> WatchRead:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self._require_veterinarian(animal.farm_id, user)
         current = await active_watch(self.session, animal.id)
         if current is not None:  # a new decision replaces the previous one
@@ -260,7 +260,7 @@ class VeterinaryService:
         return self._watch_read(watch, animal)
 
     async def stop_watch(self, animal_id: UUID, user: User) -> None:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self._require_veterinarian(animal.farm_id, user)
         current = await active_watch(self.session, animal.id)
         if current is None:
@@ -270,7 +270,7 @@ class VeterinaryService:
         await self.session.commit()
 
     async def current_watch(self, animal_id: UUID, user: User) -> WatchRead | None:
-        animal = await self._animal(animal_id)
+        animal = await self.get_animal(animal_id)
         await self.member_role(animal.farm_id, user)
         watch = await active_watch(self.session, animal.id)
         return None if watch is None else self._watch_read(watch, animal)
@@ -443,7 +443,7 @@ class VeterinaryService:
         if await self.member_role(farm_id, user) != VETERINARIAN:
             raise PermissionDenied("Only a veterinarian of this farm can do this")
 
-    async def _animal(self, animal_id: UUID) -> Animal:
+    async def get_animal(self, animal_id: UUID) -> Animal:
         animal = await self.session.get(Animal, animal_id)
         if animal is None:
             raise ResourceNotFound("Animal not found")

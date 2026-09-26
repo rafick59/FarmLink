@@ -3,6 +3,14 @@ from app.models.animal import Animal, Esp32Device
 from app.models.audit_log import AuditLog
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.farm import Farm, UserFarmPermission
+from app.models.health_records import (
+    ClinicalExam,
+    Deworming,
+    LamenessRecord,
+    MastitisRecord,
+    Screening,
+    Vaccination,
+)
 from app.models.infrastructure import InfrastructureDevice, LoRaGateway
 from app.models.invitation import FarmInvitation
 from app.models.site import FarmSite
@@ -28,6 +36,12 @@ from app.models.veterinary import (
 from app.models.zone import FarmZone
 
 __all__ = [
+    "Vaccination",
+    "Screening",
+    "MastitisRecord",
+    "LamenessRecord",
+    "Deworming",
+    "ClinicalExam",
     "Alert",
     "Animal",
     "AnimalLocationHistory",
