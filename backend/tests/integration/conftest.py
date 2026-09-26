@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -22,8 +24,11 @@ from app.api.dependencies import get_async_session
 from app.core.permissions import apply_role_profile, farm_role_profile
 from app.core.security import create_access_token
 from app.main import app
+from app.models.animal import Animal, Esp32Device
+from app.models.business import Alert
 from app.models.farm import Farm, UserFarmPermission
 from app.models.user import User
+from app.models.zone import FarmZone
 from app.repositories.role_repository import RoleRepository
 from app.services.development_seed import (
     _ensure_development_livestock_data,
@@ -106,6 +111,40 @@ def make_user(db: AsyncSession) -> MakeUser:
         return user
 
     return factory
+
+
+@dataclass
+class Setting:
+    home: Farm
+    other: Farm
+    animal: Animal
+    device: Esp32Device
+    zone: FarmZone
+    alert: Alert
+
+
+@pytest.fixture
+async def setting(db: AsyncSession) -> Setting:
+    device = await db.scalar(
+        select(Esp32Device).where(Esp32Device.animal_id.is_not(None)).order_by(Esp32Device.id)
+    )
+    assert device is not None and device.animal_id is not None
+    animal = await db.get(Animal, device.animal_id)
+    home = await db.get(Farm, device.farm_id)
+    other = await db.scalar(select(Farm).where(Farm.id != device.farm_id).order_by(Farm.code))
+    zone = await db.scalar(select(FarmZone).where(FarmZone.farm_id == device.farm_id))
+    assert animal is not None and home is not None and other is not None and zone is not None
+    alert = Alert(
+        farm_id=home.id,
+        animal_id=animal.id,
+        alert_type="TEST",
+        severity="WARNING",
+        title="Matrice",
+        occurred_at=datetime.now(timezone.utc),
+    )
+    db.add(alert)
+    await db.commit()
+    return Setting(home, other, animal, device, zone, alert)
 
 
 def auth(user: User) -> dict[str, str]:

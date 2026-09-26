@@ -8,30 +8,27 @@
 | Gérer colliers et zones              | oui   | oui     | non     | non  | non     | non         |
 | Gérer les membres                    | oui   | oui     | non     | non  | non     | non         |
 | Inviter                              | oui   | non     | non     | non  | non     | non         |
+| Retour « c'était vrai / fausse »     | oui   | oui     | oui     | oui  | non     | non         |
+| Saisir un diagnostic                 | non   | non     | non     | oui  | non     | non         |
 
 « admin » = FARM_OWNER, « éleveur » = FARM_MANAGER, « ouvrier » = FARM_WORKER (éleveur
 aux droits réduits, comportement existant conservé), « autre ferme » = vétérinaire
-d'une autre ferme. Diagnostic, traitement, seuils et retour « c'était vrai » arrivent
-avec leurs routes (phase 3).
+d'une autre ferme. Le diagnostic est un acte médical : même l'administrateur système
+est refusé.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from datetime import datetime, timezone
 
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.animal import Animal, Esp32Device
-from app.models.business import Alert
-from app.models.farm import Farm, UserFarmPermission
+from app.models.farm import UserFarmPermission
 from app.models.user import User
-from app.models.zone import FarmZone
-from tests.integration.conftest import MakeUser, auth, requires_database
+from tests.integration.conftest import MakeUser, Setting, auth, requires_database
 
 pytestmark = requires_database
 
@@ -43,40 +40,6 @@ ROLES = {
     "lecture": "READ_ONLY",
     "autre_ferme": "VETERINARIAN",
 }
-
-
-@dataclass
-class Setting:
-    home: Farm
-    other: Farm
-    animal: Animal
-    device: Esp32Device
-    zone: FarmZone
-    alert: Alert
-
-
-@pytest.fixture
-async def setting(db: AsyncSession) -> Setting:
-    device = await db.scalar(
-        select(Esp32Device).where(Esp32Device.animal_id.is_not(None)).order_by(Esp32Device.id)
-    )
-    assert device is not None and device.animal_id is not None
-    animal = await db.get(Animal, device.animal_id)
-    home = await db.get(Farm, device.farm_id)
-    other = await db.scalar(select(Farm).where(Farm.id != device.farm_id).order_by(Farm.code))
-    zone = await db.scalar(select(FarmZone).where(FarmZone.farm_id == device.farm_id))
-    assert animal is not None and home is not None and other is not None and zone is not None
-    alert = Alert(
-        farm_id=home.id,
-        animal_id=animal.id,
-        alert_type="TEST",
-        severity="WARNING",
-        title="Matrice",
-        occurred_at=datetime.now(timezone.utc),
-    )
-    db.add(alert)
-    await db.commit()
-    return Setting(home, other, animal, device, zone, alert)
 
 
 Request = Callable[[AsyncClient, Setting, User], Awaitable[Response]]
@@ -116,6 +79,20 @@ async def invite(api: AsyncClient, s: Setting, user: User) -> Response:
     )
 
 
+async def feedback(api: AsyncClient, s: Setting, user: User) -> Response:
+    return await api.post(
+        f"/alerts/{s.alert.id}/feedback", json={"feedback": "TRUE_ALERT"}, headers=auth(user)
+    )
+
+
+async def diagnose(api: AsyncClient, s: Setting, user: User) -> Response:
+    return await api.post(
+        f"/animals/{s.animal.id}/diagnoses",
+        json={"diagnosis": "MASTITIS", "severity": "MILD"},
+        headers=auth(user),
+    )
+
+
 MATRIX: dict[str, tuple[Request, set[str]]] = {
     "voir": (view, {"admin", "eleveur", "ouvrier", "veterinaire", "lecture"}),
     "acquitter": (acknowledge, {"admin", "eleveur", "ouvrier", "veterinaire"}),
@@ -123,7 +100,11 @@ MATRIX: dict[str, tuple[Request, set[str]]] = {
     "gerer_colliers_zones": (manage_infrastructure, {"admin", "eleveur"}),
     "gerer_membres": (manage_members, {"admin", "eleveur"}),
     "inviter": (invite, {"admin"}),
+    "retour_alerte": (feedback, {"admin", "eleveur", "ouvrier", "veterinaire"}),
+    "diagnostiquer": (diagnose, {"veterinaire"}),
 }
+# Medical acts: reserved to the farm's veterinarians, even for system administrators.
+VETERINARIAN_ONLY = {"diagnostiquer"}
 CASES = [
     pytest.param(action, role, role in allowed, id=f"{action}-{role}")
     for action, (_, allowed) in MATRIX.items()
@@ -156,9 +137,12 @@ async def test_system_administrator_passes_every_farm_check(
     api: AsyncClient, setting: Setting, make_user: MakeUser
 ) -> None:
     admin = await make_user(superuser=True)
-    for request, _ in MATRIX.values():
+    for action, (request, _) in MATRIX.items():
         response = await request(api, setting, admin)
-        assert 200 <= response.status_code < 300, response.text
+        if action in VETERINARIAN_ONLY:
+            assert response.status_code == 403, response.text
+        else:
+            assert 200 <= response.status_code < 300, response.text
 
 
 async def test_inactive_membership_gives_no_access(

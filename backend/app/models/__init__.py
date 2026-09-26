@@ -17,6 +17,7 @@ from app.models.telemetry import (
     ZoneEvent,
 )
 from app.models.user import Role, User, user_roles
+from app.models.veterinary import Diagnosis
 from app.models.zone import FarmZone
 
 __all__ = [
@@ -29,6 +30,7 @@ __all__ = [
     "CurrentAnimalLocation",
     "CloudSyncEvent",
     "DeviceRouteHistory",
+    "Diagnosis",
     "Esp32Device",
     "Farm",
     "FarmInvitation",

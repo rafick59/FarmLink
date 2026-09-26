@@ -86,7 +86,7 @@ async def list_alerts(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> list[AlertRead]:
     alerts = await LivestockService(session).list_alerts(current_user)
-    return [_alert_read(alert) for alert in alerts]
+    return [alert_read(alert) for alert in alerts]
 
 
 @router.patch("/alerts/{alert_id}", response_model=AlertRead)
@@ -97,14 +97,14 @@ async def update_alert(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> AlertRead:
     try:
-        return _alert_read(
+        return alert_read(
             await LivestockService(session).update_alert(alert_id, data.status, current_user)
         )
     except (PermissionDenied, ResourceNotFound) as error:
         raise _error(error) from error
 
 
-def _alert_read(alert: Alert) -> AlertRead:
+def alert_read(alert: Alert) -> AlertRead:
     return AlertRead(
         id=alert.id,
         farm_id=alert.farm_id,
@@ -116,4 +116,6 @@ def _alert_read(alert: Alert) -> AlertRead:
         message=alert.message,
         occurred_at=alert.occurred_at,
         resolved_at=alert.resolved_at,
+        vet_verdict=alert.vet_verdict,
+        farmer_feedback=alert.farmer_feedback,
     )

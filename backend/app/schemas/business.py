@@ -52,6 +52,8 @@ class AlertRead(BaseModel):
     message: str | None
     occurred_at: datetime
     resolved_at: datetime | None
+    vet_verdict: str | None = None
+    farmer_feedback: str | None = None
 
 
 class AlertUpdate(BaseModel):

@@ -108,3 +108,11 @@ class Alert(Base, TimestampMixin):
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # CONFIRMED / REJECTED, set by a veterinarian's diagnosis.
+    vet_verdict: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # TRUE_ALERT / FALSE_ALARM, the breeder's quick « c'était vrai / fausse alerte ».
+    farmer_feedback: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    feedback_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

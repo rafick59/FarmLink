@@ -14,6 +14,7 @@ from app.api.routes import (
     sync,
     telemetry,
     users,
+    veterinary,
     zones,
 )
 
@@ -27,6 +28,7 @@ api_router.include_router(animals.router, prefix="/animals", tags=["animals"])
 api_router.include_router(animals.device_router, prefix="/esp32-devices", tags=["esp32-devices"])
 api_router.include_router(infrastructure.lora_router, prefix="/lora-nodes", tags=["lora-nodes"])
 api_router.include_router(business.router, tags=["business"])
+api_router.include_router(veterinary.router, tags=["veterinary"])
 api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
 api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
