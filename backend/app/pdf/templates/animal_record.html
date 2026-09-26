@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Fiche complète de l'animal au {{ generated_at|date }}.</p>
+{% include "_animal.html" %}
+
+<h2>Filiation et collier</h2>
+<div class="grid">
+  <div class="field"><b>Mère</b>{% if mother %}{{ mother.ear_tag }}{% if mother.name %} · {{ mother.name }}{% endif %}{% else %}{{ dash }}{% endif %}</div>
+  <div class="field"><b>Père</b>{% if father %}{{ father.ear_tag }}{% if father.name %} · {{ father.name }}{% endif %}{% elif animal.father_ref %}{{ animal.father_ref }}{% else %}{{ dash }}{% endif %}</div>
+  <div class="field"><b>Collier</b>{{ collar or dash }}</div>
+</div>
+{% if watch %}
+<div class="box highlight">Sous surveillance vétérinaire jusqu'au {{ watch.until|date }} — {{ watch.reason }}</div>
+{% endif %}
+{% for withdrawal in withdrawals %}
+<div class="box highlight">Sous traitement ({{ withdrawal.product }}) :
+  {% if withdrawal.milk_withheld %}lait à écarter jusqu'au {{ withdrawal.milk_until|date }}{% endif %}
+  {% if withdrawal.meat_withheld %}{% if withdrawal.milk_withheld %} · {% endif %}viande à écarter jusqu'au {{ withdrawal.meat_until|date }}{% endif %}
+</div>
+{% endfor %}
+
+{% if indicators %}
+<h2>Reproduction</h2>
+<div class="kpis">
+  <div class="kpi"><b>{{ indicators.calvings }}</b><span>vêlage(s)</span></div>
+  <div class="kpi"><b>{{ indicators.calving_interval_days|num(0) }}</b><span>jours entre vêlages (moyenne)</span></div>
+  <div class="kpi"><b>{{ indicators.days_open|num(0) }}</b><span>jours ouverts</span></div>
+  <div class="kpi"><b>{{ indicators.inseminations_per_conception|num(2) }}</b><span>IA par fécondation</span></div>
+</div>
+<p>{% if indicators.pregnant %}<span class="badge">Gestante</span> — vêlage prévu le {{ indicators.expected_calving|date }}{% else %}Non gestante{% if indicators.last_heat %} — dernière chaleur le {{ indicators.last_heat|date }}{% endif %}{% endif %}</p>
+{% endif %}
+
+<h2>Derniers diagnostics</h2>
+{% if diagnoses %}
+<table>
+  <tr><th>Date</th><th>Diagnostic</th><th>Gravité</th><th>Notes</th></tr>
+  {% for item in diagnoses %}
+  <tr><td>{{ item.diagnosed_at|date }}</td><td>{{ item.other_label or item.diagnosis|label("diagnosis") }}</td><td>{{ item.severity|label("severity") }}</td><td>{{ item.notes or "" }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun diagnostic.</p>{% endif %}
+
+<h2>Derniers traitements</h2>
+{% include "_treatments.html" %}
+
+<h2>Vaccinations</h2>
+{% if vaccinations %}
+<table>
+  <tr><th>Date</th><th>Vaccin</th><th>Maladie</th><th>Rappel</th></tr>
+  {% for item in vaccinations %}
+  <tr><td>{{ item.administered_on|date }}</td><td>{{ item.vaccine }}</td><td>{{ item.disease or dash }}</td><td>{{ item.booster_due_on|date }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune vaccination enregistrée.</p>{% endif %}
+
+<h2>Mouvements</h2>
+{% if movements %}
+<table>
+  <tr><th>Date</th><th>Mouvement</th><th>Cause / contrepartie</th></tr>
+  {% for item in movements %}
+  <tr><td>{{ item.occurred_on|date }}</td><td>{{ item.movement_type|label("movement") }}</td><td>{{ item.cause or item.counterparty or dash }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun mouvement.</p>{% endif %}
+{% endblock %}

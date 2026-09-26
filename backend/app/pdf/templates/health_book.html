@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Carnet sanitaire : tous les actes de santé enregistrés pour cet animal.</p>
+{% include "_animal.html" %}
+
+<h2>Vaccinations</h2>
+{% if vaccinations %}
+<table>
+  <tr><th>Date</th><th>Vaccin</th><th>Maladie</th><th>Lot</th><th>Dose</th><th>Rappel</th></tr>
+  {% for item in vaccinations %}
+  <tr><td>{{ item.administered_on|date }}</td><td>{{ item.vaccine }}</td><td>{{ item.disease or dash }}</td><td>{{ item.batch_number or dash }}</td><td>{{ item.dose or dash }}</td><td>{{ item.booster_due_on|date }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune vaccination.</p>{% endif %}
+
+<h2>Vermifugations</h2>
+{% if dewormings %}
+<table>
+  <tr><th>Date</th><th>Produit</th><th>Dose</th><th>Prochaine</th></tr>
+  {% for item in dewormings %}
+  <tr><td>{{ item.administered_on|date }}</td><td>{{ item.product }}</td><td>{{ item.dose or dash }}</td><td>{{ item.next_due_on|date }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune vermifugation.</p>{% endif %}
+
+<h2>Dépistages</h2>
+{% if screenings %}
+<table>
+  <tr><th>Date</th><th>Maladie</th><th>Prélèvement</th><th>Résultat</th><th>Laboratoire</th></tr>
+  {% for item in screenings %}
+  <tr><td>{{ item.tested_on|date }}</td><td>{{ item.disease }}</td><td>{{ item.sample_type or dash }}</td><td>{{ item.result|label("screening") }}</td><td>{{ item.laboratory or dash }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun dépistage.</p>{% endif %}
+
+<h2>Diagnostics</h2>
+{% if diagnoses %}
+<table>
+  <tr><th>Date</th><th>Diagnostic</th><th>Gravité</th><th>Notes</th></tr>
+  {% for item in diagnoses %}
+  <tr><td>{{ item.diagnosed_at|date }}</td><td>{{ item.other_label or item.diagnosis|label("diagnosis") }}</td><td>{{ item.severity|label("severity") }}</td><td>{{ item.notes or "" }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun diagnostic.</p>{% endif %}
+
+<h2>Traitements</h2>
+{% include "_treatments.html" %}
+
+<h2>Examens cliniques</h2>
+{% if exams %}
+<table>
+  <tr><th>Date</th><th>T° (°C)</th><th>FC</th><th>FR</th><th>Poids (kg)</th><th>État corporel</th></tr>
+  {% for item in exams %}
+  <tr><td>{{ item.examined_at|date }}</td><td>{{ item.temperature_c|num }}</td><td>{{ item.heart_rate_bpm|num(0) }}</td><td>{{ item.respiratory_rate|num(0) }}</td><td>{{ item.weight_kg|num }}</td><td>{{ item.body_condition_score|num(2) }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun examen clinique.</p>{% endif %}
+
+<h2>Mammites</h2>
+{% if mastitis %}
+<table>
+  <tr><th>Date</th><th>Quartier</th><th>CMT</th><th>Germe</th><th>Forme</th></tr>
+  {% for item in mastitis %}
+  <tr><td>{{ item.detected_on|date }}</td><td>{{ item.quarter|label("quarter") }}</td><td>{{ item.cmt_score or dash }}</td><td>{{ item.germ or dash }}</td><td>{% if item.clinical %}Clinique{% else %}Subclinique{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune mammite.</p>{% endif %}
+
+<h2>Boiteries</h2>
+{% if lameness %}
+<table>
+  <tr><th>Date</th><th>Membre</th><th>Lésion</th><th>Score</th><th>Parage</th></tr>
+  {% for item in lameness %}
+  <tr><td>{{ item.observed_on|date }}</td><td>{{ item.limb|label("limb") }}</td><td>{{ item.lesion or dash }}</td><td>{{ item.score }}/5</td><td>{% if item.trimmed %}Oui{% else %}Non{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune boiterie.</p>{% endif %}
+{% endblock %}

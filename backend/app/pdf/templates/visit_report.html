@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Visite {% if visit.done_at %}réalisée le {{ visit.done_at|datetime }}{% else %}prévue le {{ visit.planned_for|datetime }}{% endif %}</p>
+<div class="grid">
+  <div class="field wide"><b>Vétérinaire</b>{{ vet.full_name if vet else dash }}{% if vet and vet.phone %} · {{ vet.phone }}{% endif %}</div>
+  <div class="field wide"><b>Motif</b>{{ visit.reason }}</div>
+</div>
+{% if visit.notes %}<div class="box">{{ visit.notes }}</div>{% endif %}
+
+<h2>Animaux vus</h2>
+{% if animals %}
+<table>
+  <tr><th>Animal</th><th>Diagnostics du jour</th><th>Traitements prescrits</th></tr>
+  {% for row in animals %}
+  <tr>
+    <td><strong>{{ row.animal.ear_tag }}</strong>{% if row.animal.name %} · {{ row.animal.name }}{% endif %}</td>
+    <td>{% for item in row.diagnoses %}{{ item.other_label or item.diagnosis|label("diagnosis") }} ({{ item.severity|label("severity")|lower }}){% if not loop.last %}<br>{% endif %}{% else %}{{ dash }}{% endfor %}</td>
+    <td>{% for item in row.treatments %}{{ item.product }} — {{ item.dose }}, lait libre le {{ item.milk_free_on|date }}{% if not loop.last %}<br>{% endif %}{% else %}{{ dash }}{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun animal rattaché à cette visite.</p>{% endif %}
+
+<div class="signature"><div>Signature du vétérinaire</div></div>
+{% endblock %}

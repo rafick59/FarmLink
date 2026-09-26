@@ -1,0 +1,15 @@
+{% if treatments %}
+<table>
+  <tr><th>Du … au</th><th>Produit</th><th>Voie · dose</th><th>Lait libre le</th><th>Viande libre le</th><th>Vérifié</th></tr>
+  {% for item in treatments %}
+  <tr>
+    <td>{{ item.start_date|date }} → {{ item.end_date|date }}</td>
+    <td>{{ item.product }}</td>
+    <td>{{ item.route|label("route") }} · {{ item.dose }}</td>
+    <td>{{ item.milk_free_on|date }}</td>
+    <td>{{ item.meat_free_on|date }}</td>
+    <td>{% if item.verified_by_vet %}Vétérinaire{% else %}Non vérifié{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun traitement.</p>{% endif %}

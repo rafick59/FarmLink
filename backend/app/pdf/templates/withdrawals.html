@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Animaux dont le lait ou la viande doivent être écartés le {{ day|date }}.</p>
+{% if items %}
+<table>
+  <tr><th>Animal</th><th>Produit</th><th>Fin du traitement</th><th>Lait</th><th>Viande</th></tr>
+  {% for item in items %}
+  <tr>
+    <td><strong>{{ item.ear_tag }}</strong>{% if item.animal_name %} · {{ item.animal_name }}{% endif %}</td>
+    <td>{{ item.product }}{% if not item.verified_by_vet %} <span class="badge warn">non vérifié</span>{% endif %}</td>
+    <td>{{ item.end_date|date }}</td>
+    <td>{% if item.milk_withheld %}<span class="badge alert">À écarter</span> jusqu'au {{ item.milk_until|date }}{% else %}Livrable{% endif %}</td>
+    <td>{% if item.meat_withheld %}<span class="badge alert">À écarter</span> jusqu'au {{ item.meat_until|date }}{% else %}Libre{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="box">Aucun lait ni aucune viande à écarter ce jour.</div>
+{% endif %}
+{% endblock %}

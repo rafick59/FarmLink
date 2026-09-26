@@ -1,0 +1,13 @@
+{# Identity block of an animal, shared by several documents. #}
+<div class="box">
+  <div class="grid">
+    <div class="field"><b>N° national</b>{{ animal.ear_tag }}</div>
+    <div class="field"><b>N° de travail</b>{{ animal.work_number or dash }}</div>
+    <div class="field"><b>Nom</b>{{ animal.name or dash }}</div>
+    <div class="field"><b>Espèce · race</b>{{ animal.species|label("species") }} · {{ animal.breed|label("breed") }}</div>
+    <div class="field"><b>Sexe</b>{{ animal.sex|label("sex") }}</div>
+    <div class="field"><b>Né(e) le</b>{{ animal.birth_date|date }}</div>
+    <div class="field"><b>Statut</b>{{ animal.status|label("status") }}</div>
+    <div class="field"><b>Entrée à la ferme</b>{{ animal.entry_date|date }} ({{ animal.origin|label("origin") }})</div>
+  </div>
+</div>

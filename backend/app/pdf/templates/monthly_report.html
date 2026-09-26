@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Bilan de santé du troupeau — {{ month_label }}</p>
+<div class="kpis">
+  <div class="kpi"><b>{{ alerts_total }}</b><span>alertes</span></div>
+  <div class="kpi"><b>{{ diagnoses|length }}</b><span>diagnostics</span></div>
+  <div class="kpi"><b>{{ treatments|length }}</b><span>traitements</span></div>
+  <div class="kpi"><b>{% if accuracy is not none %}{{ accuracy|num(0) }} %{% else %}{{ dash }}{% endif %}</b><span>alertes confirmées par un vétérinaire</span></div>
+</div>
+
+<h2>Alertes par type</h2>
+{% if alerts_by_type %}
+<table>
+  <tr><th>Type</th><th>À surveiller</th><th>Alerte</th><th>Confirmées</th><th>Infirmées</th></tr>
+  {% for row in alerts_by_type %}
+  <tr><td>{{ row.alert_type|label("alert_type") }}</td><td>{{ row.warning }}</td><td>{{ row.critical }}</td><td>{{ row.confirmed }}</td><td>{{ row.rejected }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune alerte ce mois-ci.</p>{% endif %}
+
+<h2>Diagnostics</h2>
+{% if diagnoses %}
+<table>
+  <tr><th>Date</th><th>Animal</th><th>Diagnostic</th><th>Gravité</th></tr>
+  {% for item in diagnoses %}
+  <tr><td>{{ item.diagnosed_at|date }}</td><td>{{ item.ear_tag }}</td><td>{{ item.other_label or item.diagnosis|label("diagnosis") }}</td><td>{{ item.severity|label("severity") }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun diagnostic.</p>{% endif %}
+
+<h2>Traitements</h2>
+{% if treatments %}
+<table>
+  <tr><th>Début</th><th>Animal</th><th>Produit</th><th>Lait libre le</th><th>Vérifié</th></tr>
+  {% for item in treatments %}
+  <tr><td>{{ item.start_date|date }}</td><td>{{ item.ear_tag }}</td><td>{{ item.product }}</td><td>{{ item.milk_free_on|date }}</td><td>{% if item.verified_by_vet %}Oui{% else %}Non{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucun traitement.</p>{% endif %}
+
+<h2>Reproduction</h2>
+<div class="kpis">
+  <div class="kpi"><b>{{ heats }}</b><span>chaleurs</span></div>
+  <div class="kpi"><b>{{ inseminations }}</b><span>inséminations</span></div>
+  <div class="kpi"><b>{{ positive_checks }}</b><span>gestations confirmées</span></div>
+  <div class="kpi"><b>{{ calvings }}</b><span>vêlages</span></div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ title }} · {{ number }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 20mm;
+    @bottom-left { content: "{{ farm.name }} · {{ number }}"; font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 8pt; color: #5b6b62; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 8pt; color: #5b6b62; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 9.5pt; color: #14271D; line-height: 1.4; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5pt solid #1E4634; padding-bottom: 8pt; margin-bottom: 12pt; }
+  .brand { display: flex; align-items: center; gap: 8pt; }
+  .brand svg { width: 38pt; height: 38pt; }
+  .wordmark { font-size: 17pt; font-weight: 800; letter-spacing: -0.5pt; color: #1E4634; }
+  .wordmark span { color: #3E8E5E; }
+  .farm { font-size: 8.5pt; color: #5b6b62; }
+  .meta { text-align: right; font-size: 8.5pt; color: #5b6b62; }
+  .meta strong { display: block; font-size: 11pt; color: #14271D; }
+  h1 { font-size: 16pt; margin: 0 0 4pt; color: #1E4634; }
+  h2 { font-size: 11.5pt; margin: 14pt 0 5pt; padding: 3pt 6pt; background: #F7F4EC; border-left: 3pt solid #E3A13B; color: #1E4634; }
+  .subtitle { color: #5b6b62; margin-bottom: 8pt; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 6pt; }
+  th, td { text-align: left; padding: 3.5pt 5pt; border-bottom: 0.6pt solid #d9ddd5; vertical-align: top; }
+  th { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.3pt; color: #5b6b62; background: #fbfaf6; }
+  .grid { margin-bottom: 4pt; font-size: 0; }
+  .field.wide { width: 50%; }
+  .field { display: inline-block; width: 25%; vertical-align: top; padding-right: 8pt; margin-bottom: 6pt; font-size: 9.5pt; }
+  .field b { display: block; font-size: 7.5pt; text-transform: uppercase; color: #5b6b62; font-weight: 600; }
+  .empty { color: #8a968f; font-style: italic; }
+  .badge { display: inline-block; padding: 1pt 5pt; border-radius: 6pt; font-size: 8pt; font-weight: 700; background: #e7f1ea; color: #1E4634; }
+  .badge.warn { background: #fbefd7; color: #7a4d00; }
+  .badge.alert { background: #f9dcdc; color: #8a1c1c; }
+  .box { border: 0.8pt solid #d9ddd5; border-radius: 4pt; padding: 8pt 10pt; margin: 6pt 0; }
+  .highlight { border-color: #E3A13B; background: #fffaf0; }
+  .kpis { display: flex; gap: 8pt; margin: 6pt 0 4pt; }
+  .kpi { flex: 1; border: 0.8pt solid #d9ddd5; border-radius: 4pt; padding: 6pt 8pt; }
+  .kpi b { display: block; font-size: 16pt; color: #1E4634; }
+  .kpi span { font-size: 8pt; color: #5b6b62; }
+  .signature { margin-top: 26pt; display: flex; justify-content: flex-end; }
+  .signature div { width: 200pt; border-top: 0.8pt solid #14271D; padding-top: 4pt; text-align: center; font-size: 8.5pt; }
+  .note { font-size: 8pt; color: #5b6b62; margin-top: 10pt; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <defs><clipPath id="head"><path d="M32 13 C39 13 44 15.5 44.5 20 L43 36 C47 40 47.5 46 46 50 C44 55 39 57 32 57 C25 57 20 55 18 50 C16.5 46 17 40 21 36 L19.5 20 C20 15.5 25 13 32 13 Z"/></clipPath></defs>
+      <path d="M2.5 12 V6.5 Q2.5 3.5 5.5 3.5 H11 M53 3.5 H58.5 Q61.5 3.5 61.5 6.5 V12 M2.5 52 V57.5 Q2.5 60.5 5.5 60.5 H11 M53 60.5 H58.5 Q61.5 60.5 61.5 57.5 V52" stroke="#3E8E5E" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <path d="M22 17 C17.5 16.5 14.5 13.5 13.5 8.5 C17 11 20 12 24 13.5 Z" fill="#1E4634"/>
+      <path d="M42 17 C46.5 16.5 49.5 13.5 50.5 8.5 C47 11 44 12 40 13.5 Z" fill="#1E4634"/>
+      <path d="M20.5 22 C15.5 19 10 19.5 6.5 23 C10 26.5 15.5 27 20.5 25 Z" fill="#1E4634"/>
+      <path d="M43.5 22 C48.5 19 54 19.5 57.5 23 C54 26.5 48.5 27 43.5 25 Z" fill="#1E4634"/>
+      <g clip-path="url(#head)">
+        <rect x="0" y="0" width="64" height="64" fill="#E3A13B"/>
+        <path d="M0 0 H64 V38 H37.5 L35 34 L32 44 L28.5 31 L25.5 38 H0 Z" fill="#1E4634"/>
+      </g>
+      <circle cx="26.5" cy="27" r="1.9" fill="#F7F4EC"/>
+      <circle cx="37.5" cy="27" r="1.9" fill="#F7F4EC"/>
+      <ellipse cx="27" cy="50" rx="2" ry="2.6" fill="#1E4634"/>
+      <ellipse cx="37" cy="50" rx="2" ry="2.6" fill="#1E4634"/>
+      <path d="M8 38 H15.5 M48.5 38 H56" stroke="#E3A13B" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="wordmark">Farm<span>Pulse</span></div>
+      <div class="farm">{{ farm.name }}{% if farm.city %} · {{ farm.city }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <strong>{{ number }}</strong>
+    Édité le {{ generated_at|datetime }}<br>
+    par {{ author.full_name }}
+  </div>
+</header>
+
+<h1>{{ title }}</h1>
+{% block content %}{% endblock %}
+
+<p class="note">Document généré par FarmPulse. FarmPulse aide à repérer tôt ; il ne remplace pas l'avis du vétérinaire.</p>
+</body>
+</html>

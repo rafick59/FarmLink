@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # Uploaded and generated files (relative paths are resolved from the working directory).
     MEDIA_ROOT: str = "media"
     MAX_UPLOAD_MB: int = 10
+    # Windows only: folder of the Pango DLLs (e.g. C:/msys64/mingw64/bin); auto-detected if empty.
+    WEASYPRINT_DLL_DIRECTORIES: str | None = None
     RASPBERRY_OFFLINE_TIMEOUT_SECONDS: int = 180
     LORA_NODE_OFFLINE_TIMEOUT_SECONDS: int = 300
 

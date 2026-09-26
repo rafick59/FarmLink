@@ -11,6 +11,7 @@ from app.core.exceptions import (
     SpatialRuleViolation,
     UnsupportedFile,
 )
+from app.pdf.renderer import PdfUnavailable
 
 _STATUS_CODES: dict[type[FarmPulseError], int] = {
     ResourceNotFound: status.HTTP_404_NOT_FOUND,
@@ -19,6 +20,7 @@ _STATUS_CODES: dict[type[FarmPulseError], int] = {
     SpatialRuleViolation: 422,
     UnsupportedFile: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     FileTooLarge: 413,
+    PdfUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 

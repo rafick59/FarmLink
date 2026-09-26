@@ -27,7 +27,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 MAX_SCAN_PHOTOS = 20
 
 
-def _read(document: Document) -> DocumentRead:
+def read_document(document: Document) -> DocumentRead:
     return document_read(document, get_settings().API_V1_PREFIX)
 
 
@@ -107,7 +107,7 @@ async def add_farm_document(
         document = await DocumentService(session).add(farm_id, animal_id, form.meta, content, user)
     except FarmPulseError as error:
         raise http_error(error) from error
-    return _read(document)
+    return read_document(document)
 
 
 @router.post(
@@ -129,7 +129,7 @@ async def add_animal_document(
         document = await service.add(animal.farm_id, animal.id, form.meta, content, user)
     except FarmPulseError as error:
         raise http_error(error) from error
-    return _read(document)
+    return read_document(document)
 
 
 @router.post(
@@ -161,7 +161,7 @@ async def scan_animal_document(
         document = await service.add_scan(animal.farm_id, animal.id, form.meta, contents, user)
     except FarmPulseError as error:
         raise http_error(error) from error
-    return _read(document)
+    return read_document(document)
 
 
 # --- reading ------------------------------------------------------------------------------
@@ -182,7 +182,7 @@ async def list_farm_documents(
         )
     except FarmPulseError as error:
         raise http_error(error) from error
-    return [_read(document) for document in documents]
+    return [read_document(document) for document in documents]
 
 
 @router.get("/animals/{animal_id}/documents", response_model=list[DocumentRead])
@@ -199,13 +199,13 @@ async def list_animal_documents(
         )
     except FarmPulseError as error:
         raise http_error(error) from error
-    return [_read(document) for document in documents]
+    return [read_document(document) for document in documents]
 
 
 @router.get("/documents/{document_id}", response_model=DocumentRead)
 async def get_document(document_id: UUID, session: Session, user: CurrentUser) -> DocumentRead:
     try:
-        return _read(await DocumentService(session).get(document_id, user))
+        return read_document(await DocumentService(session).get(document_id, user))
     except FarmPulseError as error:
         raise http_error(error) from error
 
@@ -259,7 +259,7 @@ async def update_document(
     document_id: UUID, data: DocumentMeta, session: Session, user: CurrentUser
 ) -> DocumentRead:
     try:
-        return _read(await DocumentService(session).update(document_id, data, user))
+        return read_document(await DocumentService(session).update(document_id, data, user))
     except FarmPulseError as error:
         raise http_error(error) from error
 

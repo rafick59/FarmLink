@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="subtitle">Ordonnance du {{ treatment.start_date|date }}</p>
+<div class="grid">
+  <div class="field wide"><b>Vétérinaire</b>{{ vet.full_name if vet else dash }}{% if vet and vet.phone %} · {{ vet.phone }}{% endif %}</div>
+  <div class="field wide"><b>Élevage</b>{{ farm.name }}{% if farm.address %}, {{ farm.address }}{% endif %}</div>
+</div>
+{% include "_animal.html" %}
+
+{% if diagnosis %}
+<h2>Diagnostic</h2>
+<p>{{ diagnosis.other_label or diagnosis.diagnosis|label("diagnosis") }} — gravité {{ diagnosis.severity|label("severity")|lower }} (le {{ diagnosis.diagnosed_at|date }})</p>
+{% endif %}
+
+<h2>Prescription</h2>
+<table>
+  <tr><th>Produit</th><th>Voie</th><th>Dose</th><th>Durée</th></tr>
+  <tr>
+    <td><strong>{{ treatment.product }}</strong></td>
+    <td>{{ treatment.route|label("route") }}</td>
+    <td>{{ treatment.dose }}</td>
+    <td>du {{ treatment.start_date|date }} au {{ treatment.end_date|date }} ({{ days }} jour{% if days > 1 %}s{% endif %})</td>
+  </tr>
+</table>
+{% if treatment.notes %}<p>{{ treatment.notes }}</p>{% endif %}
+
+<h2>Délais d'attente</h2>
+<div class="kpis">
+  <div class="kpi"><b>{{ treatment.milk_withdrawal_days }} j</b><span>lait · livrable à partir du {{ treatment.milk_free_on|date }}</span></div>
+  <div class="kpi"><b>{{ treatment.meat_withdrawal_days }} j</b><span>viande · abattage possible à partir du {{ treatment.meat_free_on|date }}</span></div>
+</div>
+
+<div class="signature"><div>Signature et cachet du vétérinaire</div></div>
+{% endblock %}

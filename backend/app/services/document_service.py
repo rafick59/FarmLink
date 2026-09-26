@@ -48,6 +48,7 @@ class DocumentService:
         content: bytes,
         user: User,
         source: DocumentSource = DocumentSource.UPLOAD,
+        number: str | None = None,  # already reserved when printed on a generated PDF
     ) -> Document:
         if await self.members.member_role(farm_id, user) == READ_ONLY:
             raise PermissionDenied("Read-only members cannot add documents")
@@ -67,7 +68,7 @@ class DocumentService:
         document = Document(
             farm_id=farm_id,
             animal_id=animal_id,
-            number=await self._next_number(farm_id),
+            number=number or await self.next_number(farm_id),
             doc_type=meta.doc_type,
             title=meta.title,
             document_date=meta.document_date or farm_today(),
@@ -193,7 +194,7 @@ class DocumentService:
             raise PermissionDenied("Only the author or the farm owner can change this document")
         return document
 
-    async def _next_number(self, farm_id: UUID) -> str:
+    async def next_number(self, farm_id: UUID) -> str:
         """FP-<year>-<6 digits>, one sequence per farm and per year."""
         year = farm_today().year
         await self.session.execute(
