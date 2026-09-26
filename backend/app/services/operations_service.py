@@ -50,8 +50,8 @@ class OperationsService:
             ]
         )
 
-    async def farms(self, user: User) -> list[FarmRead]:
-        return await FarmService(self.repository.session).list_farms(user)
+    async def farms(self, user: User, include_archived: bool = False) -> list[FarmRead]:
+        return await FarmService(self.repository.session).list_farms(user, include_archived)
 
     async def infrastructure(self, user: User) -> InfrastructureRead:
         farm_ids = await FarmService(self.repository.session).accessible_farm_ids(user)

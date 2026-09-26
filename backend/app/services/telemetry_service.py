@@ -48,6 +48,8 @@ class TelemetryService:
         farm = await self.repository.get_farm(data.farm_id)
         if farm is None:
             raise SpatialRuleViolation("The farm in the IoT message does not exist")
+        if farm.status == "archived":
+            raise SpatialRuleViolation("The farm in the IoT message is archived")
         node = await self.repository.get_lora(data.farm_id, data.lora_node_id)
         device = await self.repository.get_device_by_identifier(data.device_id)
         if node is None or device is None:

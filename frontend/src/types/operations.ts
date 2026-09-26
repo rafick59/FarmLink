@@ -18,6 +18,11 @@ export type Farm = {
   name: string;
   code: string;
   owner_name: string | null;
+  address?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  postal_code?: string | null;
   status: string;
   boundary: PolygonGeometry;
   lora_gateway_count: number;
@@ -115,6 +120,8 @@ export type FarmCapabilities = {
   can_manage_animals: boolean;
   can_record_animal_data: boolean;
   can_manage_health: boolean;
+  can_edit_details?: boolean;
+  can_archive?: boolean;
 };
 
 export type FarmMember = {

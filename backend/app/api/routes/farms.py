@@ -45,8 +45,9 @@ team_managers = require_role(*FARM_ADMINS, FARM_MANAGER)
 async def list_farms(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     _current_user: Annotated[User, Depends(get_current_user)],
+    include_archived: bool = False,
 ) -> list[FarmRead]:
-    return await FarmService(session).list_farms(_current_user)
+    return await FarmService(session).list_farms(_current_user, include_archived)
 
 
 @router.post("", response_model=FarmTopologyRead, status_code=status.HTTP_201_CREATED)
@@ -104,12 +105,14 @@ async def update_farm(
     farm_id: UUID,
     data: FarmUpdate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    administrator: Annotated[User, Depends(require_system_admin)],
+    access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
 ) -> FarmTopologyRead:
     try:
-        return await FarmService(session).update_farm(farm_id, data, administrator)
+        return await FarmService(session).update_farm(farm_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PermissionDenied as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
 
 
 @router.put("/{farm_id}/boundary", response_model=FarmTopologyRead)
@@ -277,3 +280,27 @@ async def set_farm_member_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
+
+
+@router.post("/{farm_id}/archive", response_model=FarmTopologyRead)
+async def archive_farm(
+    farm_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    administrator: Annotated[User, Depends(require_system_admin)],
+) -> FarmTopologyRead:
+    try:
+        return await FarmService(session).set_archived(farm_id, True, administrator)
+    except ResourceNotFound as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+
+
+@router.post("/{farm_id}/restore", response_model=FarmTopologyRead)
+async def restore_farm(
+    farm_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    administrator: Annotated[User, Depends(require_system_admin)],
+) -> FarmTopologyRead:
+    try:
+        return await FarmService(session).set_archived(farm_id, False, administrator)
+    except ResourceNotFound as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error

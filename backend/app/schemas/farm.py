@@ -134,6 +134,11 @@ class FarmRead(BaseModel):
     name: str
     code: str
     owner_name: str | None = None
+    address: str | None = None
+    city: str | None = None
+    region: str | None = None
+    country: str | None = None
+    postal_code: str | None = None
     status: str
     boundary: PolygonGeometry
     lora_gateway_count: int
@@ -230,6 +235,10 @@ class FarmCapabilitiesRead(BaseModel):
     can_manage_animals: bool
     can_record_animal_data: bool
     can_manage_health: bool
+    # Farm owner or system administrator: name, address… of this farm.
+    can_edit_details: bool = False
+    # System administrator only: archive / restore.
+    can_archive: bool = False
 
 
 class FarmFeatureCollectionRead(BaseModel):

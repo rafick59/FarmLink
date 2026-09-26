@@ -16,6 +16,12 @@ export async function getFarms(): Promise<Farm[]> {
   return data;
 }
 
+/** System administrator: archived farms included. */
+export async function getFarmsIncludingArchived(): Promise<Farm[]> {
+  const { data } = await axiosClient.get<Farm[]>("/operations/farms", { params: { include_archived: true } });
+  return data;
+}
+
 export async function getInfrastructure(): Promise<InfrastructureSummary> {
   const { data } = await axiosClient.get<InfrastructureSummary>("/operations/infrastructure");
   return data;

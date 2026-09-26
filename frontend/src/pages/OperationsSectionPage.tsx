@@ -1,13 +1,13 @@
 import AgricultureIcon from "@mui/icons-material/Agriculture";
 import RouterIcon from "@mui/icons-material/Router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper, Select, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 
 import { createLoRaNode, getLoRaNodes } from "../api/infrastructureApi";
-import { getFarms, getInfrastructure } from "../api/operationsApi";
+import { getFarms, getFarmsIncludingArchived, getInfrastructure } from "../api/operationsApi";
 import { FarmBoundariesMap } from "../components/map/FarmBoundariesMap";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
 import { useFormatters } from "../i18n/format";
@@ -30,16 +30,17 @@ function isAdministrator(user: ReturnType<typeof useAuthStore.getState>["user"])
 
 export function OperationsSectionPage({ section }: { section: SectionKey }) {
   const { t } = useTranslation();
+  const [showArchived, setShowArchived] = useState(false);
   const sectionQuery = useQuery<OperationsResponse>({
-    queryKey: ["operations", section],
-    queryFn: async (): Promise<OperationsResponse> => section === "farms" ? getFarms() : getInfrastructure(),
+    queryKey: ["operations", section, showArchived],
+    queryFn: async (): Promise<OperationsResponse> => section === "farms" ? (showArchived ? getFarmsIncludingArchived() : getFarms()) : getInfrastructure(),
   });
   const meta = sectionMeta[section];
   return <Container maxWidth="xl" sx={{ py: 4 }}><Stack spacing={3}>
     <Box><Stack direction="row" spacing={1} alignItems="center">{meta.icon}<Typography variant="h4" component="h1">{t(`${section}.title`)}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t(`${section}.description`)}</Typography></Box>
     {sectionQuery.isPending ? <CircularProgress aria-label={t(`${section}.loading`)} /> : null}
     {sectionQuery.isError ? <Alert severity="error">{t(`${section}.loadError`)}</Alert> : null}
-    {section === "farms" && sectionQuery.data ? <FarmSection farms={sectionQuery.data as Farm[]} /> : null}
+    {section === "farms" && sectionQuery.data ? <FarmSection farms={sectionQuery.data as Farm[]} showArchived={showArchived} onShowArchivedChange={setShowArchived} /> : null}
     {section === "infrastructure" && sectionQuery.data ? <InfrastructureSection summary={sectionQuery.data as InfrastructureSummary} /> : null}
   </Stack></Container>;
 }
@@ -49,15 +50,15 @@ function MetricCards({ metrics }: { metrics: Array<{ label: string; value: strin
   return <Grid container spacing={2}>{metrics.map((metric) => <Grid item xs={12} md={4} key={metric.label}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Typography color="text.secondary" variant="body2">{translateMetricLabel(t, metric.label)}</Typography><Typography variant="h4" sx={{ mt: 1 }}>{metric.value}</Typography><Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>{translateMetricDetail(t, metric.detail)}</Typography></Paper></Grid>)}</Grid>;
 }
 
-function FarmSection({ farms }: { farms: Farm[] }) {
+function FarmSection({ farms, showArchived, onShowArchivedChange }: { farms: Farm[]; showArchived: boolean; onShowArchivedChange: (value: boolean) => void }) {
   const { t } = useTranslation();
   const { enumLabel } = useFormatters();
   const navigate = useNavigate();
   const administrator = isAdministrator(useAuthStore((state) => state.user));
   return <Stack spacing={2}>
-    {administrator ? <Stack direction="row" justifyContent="flex-end"><Button variant="contained" onClick={() => navigate("/farms/new")}>{t("farms.create")}</Button></Stack> : null}
+    {administrator ? <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}><FormControlLabel control={<Switch checked={showArchived} onChange={(event) => onShowArchivedChange(event.target.checked)} />} label={t("farms.showArchived")} /><Button variant="contained" onClick={() => navigate("/farms/new")}>{t("farms.create")}</Button></Stack> : null}
     {farms.length > 0 ? <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmBoundariesMap farms={farms} /></Paper> : null}
-    {farms.map((farm) => <Paper key={farm.id} elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", cursor: "pointer" }} onClick={() => navigate(`/farms/${farm.id}`)}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="body2" color="primary">{t("farms.open")}</Typography><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" /></Stack></Stack></Paper>)}
+    {farms.map((farm) => <Paper key={farm.id} elevation={0} component={RouterLink} to={`/farms/${farm.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", display: "block", color: "inherit", textDecoration: "none", opacity: farm.status === "archived" ? 0.75 : 1, "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="body2" color="primary">{t("farms.open")}</Typography><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" /></Stack></Stack></Paper>)}
     {farms.length === 0 ? <Alert severity="info">{t("farms.empty")}</Alert> : null}
   </Stack>;
 }

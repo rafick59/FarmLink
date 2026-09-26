@@ -10,7 +10,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.farm import Farm
+from app.models.farm import Farm, FarmStatus
 from app.models.infrastructure import LoRaGateway
 from app.models.zone import FarmZone
 
@@ -37,6 +37,11 @@ class FarmRepository:
             Farm.name,
             Farm.code,
             Farm.owner_name,
+            Farm.address,
+            Farm.city,
+            Farm.region,
+            Farm.country,
+            Farm.postal_code,
             Farm.status,
             Farm.area_hectares,
             ST_AsGeoJSON(Farm.boundary).label("boundary_geojson"),
@@ -44,10 +49,14 @@ class FarmRepository:
             zone_count.label("zone_count"),
         )
 
-    async def list_overviews(self, farm_ids: Collection[UUID] | None = None) -> list[RowMapping]:
+    async def list_overviews(
+        self, farm_ids: Collection[UUID] | None = None, *, include_archived: bool = False
+    ) -> list[RowMapping]:
         statement = self._farm_overview_statement().order_by(Farm.name)
         if farm_ids is not None:
             statement = statement.where(Farm.id.in_(farm_ids))
+        if not include_archived:
+            statement = statement.where(Farm.status != FarmStatus.ARCHIVED.value)
         result = await self.session.execute(statement)
         return list(result.mappings())
 

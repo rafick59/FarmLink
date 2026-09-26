@@ -24,7 +24,7 @@ from app.core.permissions import (
     is_system_administrator,
 )
 from app.core.security import get_password_hash
-from app.models.farm import Farm, UserFarmPermission
+from app.models.farm import Farm, FarmStatus, UserFarmPermission
 from app.models.infrastructure import LoRaGateway
 from app.models.user import User
 from app.models.zone import FarmZone
@@ -72,11 +72,13 @@ class FarmService:
             return None
         return await self.permissions.list_viewable_farm_ids(user.id)
 
-    async def list_farms(self, user: User) -> list[FarmRead]:
+    async def list_farms(self, user: User, include_archived: bool = False) -> list[FarmRead]:
         farm_ids = await self.accessible_farm_ids(user)
-        return [
-            self._overview_from_row(row) for row in await self.repository.list_overviews(farm_ids)
-        ]
+        # Archived farms stay readable by the system administrator only.
+        rows = await self.repository.list_overviews(
+            farm_ids, include_archived=include_archived and is_system_administrator(user)
+        )
+        return [self._overview_from_row(row) for row in rows]
 
     async def farm_feature_collection(self, user: User) -> FarmFeatureCollectionRead:
         farms = await self.list_farms(user)
@@ -124,7 +126,13 @@ class FarmService:
                 )
                 for gateway in farm.lora_gateways
             ],
-            capabilities=self._capabilities_from_permission(user, permission),
+            capabilities=self._capabilities_from_permission(user, permission).model_copy(
+                update={
+                    "can_edit_details": is_system_administrator(user)
+                    or await self._role_or_none(farm_id, user) == FARM_OWNER,
+                    "can_archive": is_system_administrator(user),
+                }
+            ),
         )
 
     async def create_farm(self, data: FarmCreate, user: User) -> FarmTopologyRead:
@@ -287,13 +295,28 @@ class FarmService:
         return self._zone_from_row(row)
 
     async def update_farm(self, farm_id: UUID, data: FarmUpdate, user: User) -> FarmTopologyRead:
-        self._require_system_administrator(user)
+        """The farm owner edits the farm's details; its status stays with the administrator."""
         await self._require_farm_access(farm_id, user)
+        if not is_system_administrator(user):
+            if await self._farm_role(farm_id, user) != FARM_OWNER:
+                raise PermissionDenied("Only the farm owner can edit the farm's details")
+            if "status" in data.model_fields_set:
+                raise PermissionDenied("Only a system administrator archives or restores a farm")
         farm = await self.repository.get(farm_id)
         if farm is None:
             raise ResourceNotFound("Farm not found")
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(farm, field, value.strip() if isinstance(value, str) else value)
+        await self.session.commit()
+        return await self.get_farm(farm_id, user)
+
+    async def set_archived(self, farm_id: UUID, archived: bool, user: User) -> FarmTopologyRead:
+        """Archive: the farm leaves every list and stops receiving data; nothing is deleted."""
+        self._require_system_administrator(user)
+        farm = await self.repository.get(farm_id)
+        if farm is None:
+            raise ResourceNotFound("Farm not found")
+        farm.status = (FarmStatus.ARCHIVED if archived else FarmStatus.ACTIVE).value
         await self.session.commit()
         return await self.get_farm(farm_id, user)
 
@@ -570,6 +593,10 @@ class FarmService:
         await self.session.commit()
         return self._member_from_assignment(assignment)
 
+    async def _role_or_none(self, farm_id: UUID, user: User) -> str | None:
+        assignment = await self.permissions.get_assignment(user.id, farm_id)
+        return assignment.role_name if assignment is not None and assignment.active else None
+
     async def _farm_role(self, farm_id: UUID, actor: User) -> str:
         assignment = await self.permissions.get_assignment(actor.id, farm_id)
         if assignment is None:
@@ -640,6 +667,11 @@ class FarmService:
             name=row["name"],
             code=row["code"],
             owner_name=row["owner_name"],
+            address=row["address"],
+            city=row["city"],
+            region=row["region"],
+            country=row["country"],
+            postal_code=row["postal_code"],
             status=row["status"],
             area_hectares=row["area_hectares"],
             boundary=PolygonGeometry.model_validate(json.loads(row["boundary_geojson"])),

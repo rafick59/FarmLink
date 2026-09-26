@@ -26,8 +26,9 @@ async def read_dashboard(
 async def read_farms(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     _current_user: Annotated[User, Depends(get_current_user)],
+    include_archived: bool = False,
 ) -> list[FarmRead]:
-    return await OperationsService(session).farms(_current_user)
+    return await OperationsService(session).farms(_current_user, include_archived)
 
 
 @router.get("/infrastructure", response_model=InfrastructureRead)

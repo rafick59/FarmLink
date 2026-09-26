@@ -194,7 +194,9 @@ class InvitationService:
                 & UserFarmPermission.active.is_(True)
                 & UserFarmPermission.can_view.is_(True),
             )
-        statement = statement.outerjoin(open_alerts, open_alerts.c.farm_id == Farm.id)
+        statement = statement.outerjoin(open_alerts, open_alerts.c.farm_id == Farm.id).where(
+            Farm.status != "archived"
+        )
         rows = (await self.session.execute(statement)).all()
         farms = [
             MyFarmRead(

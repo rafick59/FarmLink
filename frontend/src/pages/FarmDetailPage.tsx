@@ -1,3 +1,6 @@
+import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import UnarchiveOutlinedIcon from "@mui/icons-material/UnarchiveOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import PeopleIcon from "@mui/icons-material/People";
@@ -8,10 +11,12 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { createFarmZone, deleteFarmZone, getFarm, getFarmMembers, getFarmZones, updateFarmZone } from "../api/farmApi";
+import { createFarmZone, deleteFarmZone, getFarm, getFarmMembers, getFarmZones, setFarmArchived, updateFarmZone } from "../api/farmApi";
 import { BackIcon } from "../components/BackIcon";
 import { FarmZoneMap } from "../components/map/FarmZoneMap";
 import { geometryToPoints } from "../components/map/mapGeometry";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EditFarmDialog } from "../features/farms/EditFarmDialog";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 import type { FarmZone } from "../types/operations";
@@ -33,6 +38,19 @@ export function FarmDetailPage() {
   const [editingZone, setEditingZone] = useState<FarmZone | null>(null);
   const [zoneError, setZoneError] = useState("");
   const farmQuery = useQuery({ queryKey: ["farm", farmId], queryFn: () => getFarm(farmId ?? ""), enabled: Boolean(farmId) });
+  const [editingFarm, setEditingFarm] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const archiveMutation = useMutation({
+    mutationFn: (archived: boolean) => setFarmArchived(farmId ?? "", archived),
+    onSuccess: async () => {
+      setConfirmArchive(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["farm", farmId] }),
+        queryClient.invalidateQueries({ queryKey: ["operations", "farms"] }),
+      ]);
+    },
+    onError: () => setConfirmArchive(false),
+  });
   const membersQuery = useQuery({ queryKey: ["farm-members", farmId], queryFn: () => getFarmMembers(farmId ?? ""), enabled: Boolean(farmId && farmQuery.data?.capabilities.can_manage_users) });
   const zonesQuery = useQuery({ queryKey: ["farm-zones", farmId], queryFn: () => getFarmZones(farmId ?? ""), enabled: Boolean(farmId) });
   const refreshMap = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["farm", farmId] }), queryClient.invalidateQueries({ queryKey: ["farm-zones", farmId] })]);
@@ -53,7 +71,11 @@ export function FarmDetailPage() {
   if (farmQuery.isError || !farmQuery.data) return <CenteredState><Alert severity="error">{t("farmDetail.notFound")}</Alert><Button variant="text" onClick={() => navigate("/farms")}>{t("common.backToFarms")}</Button></CenteredState>;
   const farm = farmQuery.data;
   return <Container maxWidth="xl" sx={{ py: 4 }}><Stack spacing={3}>
-    <Box><Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/farms")}>{t("common.backToFarms")}</Button><Typography variant="h4" component="h1" sx={{ mt: 1 }}>{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography></Box>
+    <Box><Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/farms")}>{t("common.backToFarms")}</Button><Typography variant="h4" component="h1" sx={{ mt: 1 }}>{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography>{farm.address || farm.city ? <Typography color="text.secondary">{[farm.address, farm.postal_code, farm.city, farm.country].filter(Boolean).join(", ")}</Typography> : null}{farm.capabilities.can_edit_details || farm.capabilities.can_archive ? <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>{farm.capabilities.can_edit_details ? <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setEditingFarm(true)} sx={{ minHeight: 44 }}>{t("farmEdit.button")}</Button> : null}{farm.capabilities.can_archive ? <Button variant="outlined" color={farm.status === "archived" ? "primary" : "warning"} startIcon={farm.status === "archived" ? <UnarchiveOutlinedIcon /> : <ArchiveOutlinedIcon />} onClick={() => setConfirmArchive(true)} sx={{ minHeight: 44 }}>{farm.status === "archived" ? t("farmEdit.restore") : t("farmEdit.archive")}</Button> : null}</Stack> : null}</Box>
+    {farm.status === "archived" ? <Alert severity="warning">{t("farmEdit.archivedBanner")}</Alert> : null}
+    {archiveMutation.isError ? <Alert severity="error">{t("farmEdit.archiveError")}</Alert> : null}
+    {editingFarm ? <EditFarmDialog farm={farm} onClose={() => setEditingFarm(false)} /> : null}
+    <ConfirmDialog open={confirmArchive} title={farm.status === "archived" ? t("farmEdit.restoreTitle") : t("farmEdit.archiveTitle")} message={farm.status === "archived" ? t("farmEdit.restoreText", { name: farm.name }) : t("farmEdit.archiveText", { name: farm.name })} confirmLabel={farm.status === "archived" ? t("farmEdit.restore") : t("farmEdit.archive")} cancelLabel={t("documents.cancel")} destructive={farm.status !== "archived"} pending={archiveMutation.isPending} onConfirm={() => archiveMutation.mutate(farm.status !== "archived")} onClose={() => setConfirmArchive(false)} />
     <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmZoneMap farm={farm} zones={zonesQuery.data ?? []} draftPoints={draftPoints} editable={administrator} drawing={drawingZone} onDraftPointsChange={(points) => { setDraftPoints(points); setZoneError(""); }} /></Paper>
     <Grid container spacing={2}><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.loraGateways")} value={farm.lora_gateway_count} /></Grid><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.zones")} value={farm.zone_count} /></Grid><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.farmStatus")} value={enumLabel("farmStatus", farm.status)} /></Grid></Grid>
     <SectionTitle icon={<MapOutlinedIcon color="primary" />} title={t("farmDetail.farmZones")} />

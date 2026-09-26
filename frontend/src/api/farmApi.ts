@@ -19,6 +19,20 @@ export async function createFarm(payload: FarmCreatePayload): Promise<FarmTopolo
   return data;
 }
 
+export async function updateFarm(
+  farmId: string,
+  payload: Partial<Record<"name" | "owner_name" | "address" | "city" | "region" | "postal_code" | "country", string | null>>,
+): Promise<FarmTopology> {
+  const { data } = await axiosClient.patch<FarmTopology>(`/farms/${farmId}`, payload);
+  return data;
+}
+
+/** Archive (true) or restore (false): nothing is deleted. */
+export async function setFarmArchived(farmId: string, archived: boolean): Promise<FarmTopology> {
+  const { data } = await axiosClient.post<FarmTopology>(`/farms/${farmId}/${archived ? "archive" : "restore"}`);
+  return data;
+}
+
 export async function getFarmMembers(farmId: string): Promise<FarmMember[]> {
   const { data } = await axiosClient.get<FarmMember[]>(`/farms/${farmId}/members`);
   return data;
