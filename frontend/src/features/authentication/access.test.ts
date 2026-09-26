@@ -24,6 +24,7 @@ describe("veterinarian space", () => {
     expect(canVisit(vet, "/animals/1234")).toBe(true);
     expect(canVisit(vet, "/alerts")).toBe(true);
     expect(canVisit(vet, "/profile")).toBe(true);
+    expect(canVisit(vet, "/calendar")).toBe(true);
   });
 
   it("keeps the other pages away from the veterinarian", () => {
