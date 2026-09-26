@@ -4,6 +4,7 @@ from app.api.routes import (
     animals,
     auth,
     business,
+    documents,
     farms,
     health_records,
     healthcheck,
@@ -33,6 +34,7 @@ api_router.include_router(business.router, tags=["business"])
 api_router.include_router(veterinary.router, tags=["veterinary"])
 api_router.include_router(health_records.router, tags=["health-records"])
 api_router.include_router(production.router, tags=["production"])
+api_router.include_router(documents.router, tags=["documents"])
 api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
 api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])

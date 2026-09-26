@@ -5,9 +5,11 @@ from fastapi import HTTPException, status
 from app.core.exceptions import (
     Conflict,
     FarmPulseError,
+    FileTooLarge,
     PermissionDenied,
     ResourceNotFound,
     SpatialRuleViolation,
+    UnsupportedFile,
 )
 
 _STATUS_CODES: dict[type[FarmPulseError], int] = {
@@ -15,6 +17,8 @@ _STATUS_CODES: dict[type[FarmPulseError], int] = {
     PermissionDenied: status.HTTP_403_FORBIDDEN,
     Conflict: status.HTTP_409_CONFLICT,
     SpatialRuleViolation: 422,
+    UnsupportedFile: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+    FileTooLarge: 413,
 }
 
 

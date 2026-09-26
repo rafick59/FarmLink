@@ -21,3 +21,7 @@ Thumbs.db
 
 *.log
 docker-data/
+
+# Documents déposés ou générés (données de la ferme, jamais dans git)
+backend/media/
+media/

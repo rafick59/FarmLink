@@ -14,5 +14,13 @@ class Conflict(FarmPulseError):
     """Raised when a request clashes with the current state (already done, already exists)."""
 
 
+class UnsupportedFile(FarmPulseError):
+    """Raised when an uploaded file is not of an accepted type, or is damaged."""
+
+
+class FileTooLarge(FarmPulseError):
+    """Raised when an uploaded file exceeds the configured size."""
+
+
 class SpatialRuleViolation(FarmPulseError):
     """Raised when PostGIS or topology rules reject a requested change."""

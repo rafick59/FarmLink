@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     SERPAPI_API_KEY: str | None = None
 
     ESP32_OFFLINE_TIMEOUT_SECONDS: int = 120
+
+    # Uploaded and generated files (relative paths are resolved from the working directory).
+    MEDIA_ROOT: str = "media"
+    MAX_UPLOAD_MB: int = 10
     RASPBERRY_OFFLINE_TIMEOUT_SECONDS: int = 180
     LORA_NODE_OFFLINE_TIMEOUT_SECONDS: int = 300
 
