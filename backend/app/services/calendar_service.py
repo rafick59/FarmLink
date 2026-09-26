@@ -38,6 +38,7 @@ from app.models.health_records import (
     Screening,
     Vaccination,
 )
+from app.models.task import FarmTask, TaskStatus
 from app.models.user import User
 from app.models.veterinary import AnimalWatch, Diagnosis, Treatment, VetVisit
 from app.schemas.calendar import CalendarItem, CalendarPerson, CalendarRead
@@ -62,6 +63,7 @@ HEALTH_TYPES = {
     "DOCUMENT",
 }
 HEALTH_AUDIT_PREFIXES = ("treatment.", "watch.", "thresholds.", "document.")
+TASK_TYPES = {"TASK_DUE", "TASK_DONE"}
 REGISTERS = (
     ("VACCINATION", Vaccination, "administered_on", ("vaccine", "disease")),
     ("DEWORMING", Deworming, "administered_on", ("product",)),
@@ -120,6 +122,13 @@ class CalendarService:
         if kind in (None, "todo"):
             items += await self._todo()
 
+        # Tasks follow their own rules: only the tasks this account may see.
+        visible_tasks = await self._visible_task_ids(user, viewer_role)
+        items = [
+            item
+            for item in items
+            if item.type not in TASK_TYPES or item.data.get("task_id") in visible_tasks
+        ]
         # Visibility first (server side), then the filters asked for.
         if scope == "health":
             items = [item for item in items if item.kind == "todo" or self._is_health(item)]
@@ -141,6 +150,15 @@ class CalendarService:
             if scope != "own" or person_id == user.id
         ]
         return CalendarRead(start=start, end=end, scope=scope, people=people, items=items)
+
+    async def _visible_task_ids(self, user: User, role: str) -> set[str]:
+        from app.services.task_service import TASK_ROLES, TaskService
+
+        if role not in TASK_ROLES:
+            return set()
+        condition = await TaskService(self.session)._visible(self.farm_id, user, role)
+        rows = await self.session.scalars(select(FarmTask.id).where(condition))
+        return {str(task_id) for task_id in rows}
 
     # --- reference data -------------------------------------------------------------------
 
@@ -434,8 +452,28 @@ class CalendarService:
                 )
             )
         for row in await self.session.scalars(
+            select(FarmTask).where(
+                FarmTask.farm_id == farm,
+                FarmTask.status == TaskStatus.DONE.value,
+                self._datetime_range(FarmTask.completed_at),
+            )
+        ):
+            items.append(
+                await self._item(
+                    "done",
+                    "TASK_DONE",
+                    row.id,
+                    row.completed_at,
+                    row.assigned_to,
+                    _single(row),
+                    {"task_id": str(row.id), "title": row.title, "comment": row.completion_comment},
+                )
+            )
+        for row in await self.session.scalars(
             select(AuditLog).where(
-                AuditLog.farm_id == farm, self._datetime_range(AuditLog.created_at)
+                AuditLog.farm_id == farm,
+                self._datetime_range(AuditLog.created_at),
+                AuditLog.resource_type != "task",  # tasks have their own lines
             )
         ):
             metadata = dict(row.event_metadata or {})
@@ -566,6 +604,32 @@ class CalendarService:
                     {"reason": row.reason},
                 )
             )
+        for row in await self.session.scalars(
+            select(FarmTask).where(
+                FarmTask.farm_id == farm,
+                FarmTask.status != TaskStatus.DONE.value,
+                self._date_range(FarmTask.due_date),
+            )
+        ):
+            items.append(
+                await self._item(
+                    "todo",
+                    "TASK_DUE",
+                    row.id,
+                    row.due_date,
+                    row.assigned_to,
+                    _single(row),
+                    {
+                        "task_id": str(row.id),
+                        "title": row.title,
+                        "priority": row.priority,
+                        "status": row.status,
+                        "due_time": row.due_time.isoformat(timespec="minutes")
+                        if row.due_time
+                        else None,
+                    },
+                )
+            )
         items += await self._expected_calvings()
         return items
 
@@ -618,3 +682,8 @@ def _uuid(value: Any) -> UUID | None:
         return UUID(str(value)) if value else None
     except ValueError:
         return None
+
+
+def _single(task: FarmTask) -> UUID | None:
+    """The task's animal, when it concerns exactly one."""
+    return task.animals[0].id if len(task.animals) == 1 else None

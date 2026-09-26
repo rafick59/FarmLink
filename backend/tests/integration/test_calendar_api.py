@@ -153,3 +153,47 @@ async def test_calendar_is_private_and_bounded(
     assert (await api.get(url, params=too_long, headers=auth(owner))).status_code == 422
     backwards = {"start": today.isoformat(), "end": (today - timedelta(days=1)).isoformat()}
     assert (await api.get(url, params=backwards, headers=auth(owner))).status_code == 422
+
+
+async def test_tasks_appear_to_those_who_may_see_them(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = await make_user("FARM_OWNER", setting.home)
+    worker = await make_user("FARM_WORKER", setting.home)
+    other_worker = await make_user("FARM_WORKER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    created = await api.post(
+        f"/farms/{setting.home.id}/tasks",
+        json={
+            "title": "Nettoyer l'abreuvoir",
+            "due_date": farm_today().isoformat(),
+            "assigned_to": str(worker.id),
+            "priority": "URGENT",
+        },
+        headers=auth(owner),
+    )
+    assert created.status_code == 201
+    url = f"/farms/{setting.home.id}/calendar"
+
+    def tasks(response, item_type):
+        return [item for item in response.json()["items"] if item["type"] == item_type]
+
+    due = tasks(await api.get(url, params=window(), headers=auth(worker)), "TASK_DUE")
+    assert [(item["data"]["title"], item["actor_id"]) for item in due] == [
+        ("Nettoyer l'abreuvoir", str(worker.id))
+    ]
+    assert due[0]["data"]["priority"] == "URGENT"
+    assert tasks(await api.get(url, params=window(), headers=auth(other_worker)), "TASK_DUE") == []
+    assert tasks(await api.get(url, params=window(), headers=auth(vet)), "TASK_DUE") == []
+
+    await api.post(f"/tasks/{created.json()['id']}/done", json={}, headers=auth(worker))
+    owner_view = await api.get(url, params=window(), headers=auth(owner))
+    assert tasks(owner_view, "TASK_DUE") == []
+    done = tasks(owner_view, "TASK_DONE")
+    assert [item["actor_role"] for item in done] == ["FARM_WORKER"]
+    # The task's own lines replace its journal entries.
+    assert not [
+        i
+        for i in owner_view.json()["items"]
+        if str(i["data"].get("action", "")).startswith("task.")
+    ]
