@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_async_session, get_current_user, require_system_admin
+from app.api.dependencies import get_async_session, get_current_user
 from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
 from app.models.user import User
 from app.schemas.farm import FarmZoneRead, FarmZoneUpdate
@@ -46,12 +46,14 @@ async def update_zone(
     zone_id: UUID,
     data: FarmZoneUpdate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    administrator: Annotated[User, Depends(require_system_admin)],
+    administrator: Annotated[User, Depends(get_current_user)],
 ) -> FarmZoneRead:
     try:
         return await FarmService(session).update_zone(zone_id, data, administrator)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PermissionDenied as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
     except SpatialRuleViolation as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
@@ -62,10 +64,12 @@ async def update_zone(
 async def delete_zone(
     zone_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    administrator: Annotated[User, Depends(require_system_admin)],
+    administrator: Annotated[User, Depends(get_current_user)],
 ) -> Response:
     try:
         await FarmService(session).delete_zone(zone_id, administrator)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PermissionDenied as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)

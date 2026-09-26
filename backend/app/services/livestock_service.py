@@ -557,7 +557,8 @@ class LivestockService:
         if alert is None:
             raise ResourceNotFound("Alert not found")
         permission = await self._farm_permission(alert.farm_id, user)
-        if not can_manage_animals(user, permission):
+        # Every role except read-only may acknowledge an alert (veterinarians included).
+        if not can_record_animal_data(user, permission):
             raise PermissionDenied("You cannot update alerts for this farm")
         alert.status = status
         if status in {"RESOLVED", "DISMISSED"}:

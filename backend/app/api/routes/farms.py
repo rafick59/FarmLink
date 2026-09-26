@@ -6,8 +6,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_async_session, get_current_user, require_system_admin
+from app.api.dependencies import (
+    FarmAccess,
+    get_async_session,
+    get_current_user,
+    require_role,
+    require_system_admin,
+)
 from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.core.permissions import FARM_ADMINS, FARM_MANAGER
 from app.models.user import User
 from app.schemas.farm import (
     FarmCreate,
@@ -27,6 +34,10 @@ from app.schemas.farm import (
 from app.services.farm_service import FarmService
 
 router = APIRouter()
+
+# Role checks on farm routes (the services keep their own, finer checks).
+any_member = require_role()
+team_managers = require_role(*FARM_ADMINS, FARM_MANAGER)
 
 
 @router.get("", response_model=list[FarmRead])
@@ -63,10 +74,10 @@ async def farm_feature_collection(
 async def get_farm(
     farm_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    _current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(any_member)],
 ) -> FarmTopologyRead:
     try:
-        return await FarmService(session).get_farm(farm_id, _current_user)
+        return await FarmService(session).get_farm(farm_id, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -77,10 +88,10 @@ async def get_farm(
 async def get_farm_map(
     farm_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(any_member)],
 ) -> FarmTopologyRead:
     try:
-        return await FarmService(session).get_farm(farm_id, current_user)
+        return await FarmService(session).get_farm(farm_id, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -121,10 +132,10 @@ async def update_farm_boundary(
 async def list_zones(
     farm_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    _current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(any_member)],
 ) -> list[FarmZoneRead]:
     try:
-        return await FarmService(session).list_zones(farm_id, _current_user)
+        return await FarmService(session).list_zones(farm_id, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -136,12 +147,14 @@ async def create_zone(
     farm_id: UUID,
     data: FarmZoneCreate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    administrator: Annotated[User, Depends(require_system_admin)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> FarmZoneRead:
     try:
-        return await FarmService(session).create_zone(farm_id, data, administrator)
+        return await FarmService(session).create_zone(farm_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PermissionDenied as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
     except SpatialRuleViolation as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
@@ -152,10 +165,10 @@ async def create_zone(
 async def list_farm_members(
     farm_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> list[FarmMemberRead]:
     try:
-        return await FarmService(session).list_members(farm_id, current_user)
+        return await FarmService(session).list_members(farm_id, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -167,10 +180,10 @@ async def assign_farm_member(
     farm_id: UUID,
     data: FarmMemberAssign,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> FarmMemberRead:
     try:
-        return await FarmService(session).assign_member(farm_id, data, current_user)
+        return await FarmService(session).assign_member(farm_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -186,10 +199,10 @@ async def create_farm_employee(
     farm_id: UUID,
     data: FarmEmployeeCreate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> FarmMemberRead:
     try:
-        return await FarmService(session).create_employee(farm_id, data, current_user)
+        return await FarmService(session).create_employee(farm_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -204,10 +217,10 @@ async def update_farm_member(
     user_id: UUID,
     data: FarmMemberUpdate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> FarmMemberRead:
     try:
-        return await FarmService(session).update_member(farm_id, user_id, data, current_user)
+        return await FarmService(session).update_member(farm_id, user_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -222,10 +235,10 @@ async def change_farm_member_password(
     user_id: UUID,
     data: FarmMemberPasswordUpdate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> None:
     try:
-        await FarmService(session).change_member_password(farm_id, user_id, data, current_user)
+        await FarmService(session).change_member_password(farm_id, user_id, data, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
@@ -237,10 +250,10 @@ async def remove_farm_member(
     farm_id: UUID,
     user_id: UUID,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
 ) -> None:
     try:
-        await FarmService(session).remove_member(farm_id, user_id, current_user)
+        await FarmService(session).remove_member(farm_id, user_id, access.user)
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:

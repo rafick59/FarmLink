@@ -6,7 +6,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_async_session, get_current_user, get_optional_user
+from app.api.dependencies import (
+    FarmAccess,
+    get_async_session,
+    get_current_user,
+    get_optional_user,
+    require_role,
+)
 from app.core.exceptions import (
     Conflict,
     FarmPulseError,
@@ -14,6 +20,7 @@ from app.core.exceptions import (
     ResourceNotFound,
     SpatialRuleViolation,
 )
+from app.core.permissions import FARM_ADMINS
 from app.models.user import User
 from app.schemas.invitation import (
     InvitationAccept,
@@ -37,10 +44,10 @@ async def create_invitation(
     farm_id: UUID,
     data: InvitationCreate,
     session: Annotated[AsyncSession, Depends(get_async_session)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
 ) -> InvitationCreated:
     try:
-        return await InvitationService(session).create(farm_id, data, current_user)
+        return await InvitationService(session).create(farm_id, data, access.user)
     except FarmPulseError as error:
         raise _error(error) from error
 

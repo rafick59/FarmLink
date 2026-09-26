@@ -11,6 +11,12 @@ VETERINARIAN = "VETERINARIAN"
 FARM_WORKER = "FARM_WORKER"
 READ_ONLY = "READ_ONLY"
 
+# The product's « admin / éleveur / vétérinaire » matrix, in farm roles.
+# System administrators pass every check.
+FARM_ADMINS = (FARM_OWNER,)
+BREEDERS = (FARM_MANAGER, FARM_WORKER)
+VETERINARIANS = (VETERINARIAN,)
+
 
 @dataclass(frozen=True)
 class FarmRoleProfile:
