@@ -24,6 +24,7 @@ from app.models.document import Document, DocumentCounter, DocumentSource
 from app.models.user import User
 from app.models.veterinary import Diagnosis, Treatment, VetVisit
 from app.schemas.document import DocumentMeta, DocumentRead
+from app.services.audit import changes_between, record_action, snapshot
 from app.services.veterinary_service import VeterinaryService
 
 # Besides its author, who may edit or delete a document.
@@ -168,6 +169,8 @@ class DocumentService:
     async def update(self, document_id: UUID, meta: DocumentMeta, user: User) -> Document:
         document = await self._editable(document_id, user)
         await self._check_links(document.farm_id, document.animal_id, meta)
+        fields = ["doc_type", "title", "document_date", "tags"]
+        before = snapshot(document, fields)
         document.doc_type = meta.doc_type
         document.title = meta.title
         document.document_date = meta.document_date or document.document_date
@@ -175,6 +178,16 @@ class DocumentService:
         document.diagnosis_id = meta.diagnosis_id
         document.treatment_id = meta.treatment_id
         document.visit_id = meta.visit_id
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=document.farm_id,
+            action="document.updated",
+            resource_type="document",
+            resource_id=document.id,
+            changes=changes_between(before, snapshot(document, fields)),
+            details={"number": document.number, "animal_id": document.animal_id},
+        )
         await self.session.commit()
         await self.session.refresh(document)
         return document
@@ -183,6 +196,19 @@ class DocumentService:
         document = await self._editable(document_id, user)
         document.deleted_at = datetime.now(timezone.utc)
         document.deleted_by = user.id
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=document.farm_id,
+            action="document.deleted",
+            resource_type="document",
+            resource_id=document.id,
+            details={
+                "number": document.number,
+                "title": document.title,
+                "animal_id": document.animal_id,
+            },
+        )
         await self.session.commit()
 
     # --- helpers -----------------------------------------------------------------------

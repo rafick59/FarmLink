@@ -50,6 +50,7 @@ from app.schemas.farm import (
     LoRaGatewayRead,
     PolygonGeometry,
 )
+from app.services.audit import changes_between, record_action, snapshot
 from app.services.sync_service import SyncService
 
 logger = logging.getLogger(__name__)
@@ -305,8 +306,23 @@ class FarmService:
         farm = await self.repository.get(farm_id)
         if farm is None:
             raise ResourceNotFound("Farm not found")
-        for field, value in data.model_dump(exclude_unset=True).items():
-            setattr(farm, field, value.strip() if isinstance(value, str) else value)
+        values = {
+            field: value.strip() if isinstance(value, str) else value
+            for field, value in data.model_dump(exclude_unset=True).items()
+        }
+        changes = changes_between(snapshot(farm, values.keys()), values)
+        for field, value in values.items():
+            setattr(farm, field, value)
+        if changes:
+            await record_action(
+                self.session,
+                actor=user,
+                farm_id=farm.id,
+                action="farm.updated",
+                resource_type="farm",
+                resource_id=farm.id,
+                changes=changes,
+            )
         await self.session.commit()
         return await self.get_farm(farm_id, user)
 
@@ -317,6 +333,14 @@ class FarmService:
         if farm is None:
             raise ResourceNotFound("Farm not found")
         farm.status = (FarmStatus.ARCHIVED if archived else FarmStatus.ACTIVE).value
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=farm.id,
+            action="farm.archived" if archived else "farm.restored",
+            resource_type="farm",
+            resource_id=farm.id,
+        )
         await self.session.commit()
         return await self.get_farm(farm_id, user)
 
@@ -428,6 +452,15 @@ class FarmService:
             if farm is not None:
                 farm.owner_id = user.id
                 farm.owner_name = user.full_name
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="member.assigned",
+            resource_type="member",
+            resource_id=user.id,
+            details={"member": user.full_name, "member_role": profile.role_name},
+        )
         await self.session.commit()
         await self.session.refresh(assignment)
         assignment.user = user
@@ -474,6 +507,15 @@ class FarmService:
             can_manage_health=profile.can_manage_health,
         )
         self.session.add(assignment)
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="member.created",
+            resource_type="member",
+            resource_id=user.id,
+            details={"member": user.full_name, "member_role": profile.role_name},
+        )
         await self.session.commit()
         assignment.user = user
         return self._member_from_assignment(assignment)
@@ -498,6 +540,11 @@ class FarmService:
                 raise PermissionDenied("Only the farm owner can update this user")
 
         user = assignment.user
+        before = {
+            "email": user.email,
+            "full_name": user.full_name,
+            "role_name": assignment.role_name,
+        }
         if data.email is not None and data.email.lower() != user.email:
             existing_user = await self.users.get_by_email(data.email)
             if existing_user is not None:
@@ -515,6 +562,21 @@ class FarmService:
                 user.roles = [role for role in user.roles if role.name != previous_role]
             self._apply_role_profile(assignment, profile)
 
+        changes = changes_between(
+            before,
+            {"email": user.email, "full_name": user.full_name, "role_name": assignment.role_name},
+        )
+        if changes:
+            await record_action(
+                self.session,
+                actor=actor,
+                farm_id=farm_id,
+                action="member.updated",
+                resource_type="member",
+                resource_id=user.id,
+                changes=changes,
+                details={"member": user.full_name},
+            )
         await self.session.commit()
         assignment.user = user
         return self._member_from_assignment(assignment)
@@ -570,6 +632,15 @@ class FarmService:
             assignment.user.roles = [
                 role for role in assignment.user.roles if role.name != assignment.role_name
             ]
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="member.removed",
+            resource_type="member",
+            resource_id=user_id,
+            details={"member": assignment.user.full_name, "member_role": assignment.role_name},
+        )
         await self.session.delete(assignment)
         await self.session.commit()
 
@@ -590,6 +661,15 @@ class FarmService:
             if not can_remove_farm_member(actor_role, assignment.role_name):
                 raise PermissionDenied("Only the farm owner can deactivate this user")
         assignment.active = active
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="member.reactivated" if active else "member.deactivated",
+            resource_type="member",
+            resource_id=user_id,
+            details={"member": assignment.user.full_name, "member_role": assignment.role_name},
+        )
         await self.session.commit()
         return self._member_from_assignment(assignment)
 

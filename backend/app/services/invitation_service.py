@@ -40,6 +40,7 @@ from app.schemas.invitation import (
     InvitationPreview,
     MyFarmRead,
 )
+from app.services.audit import record_action
 from app.services.auth_service import AuthService
 
 # No 0/O or 1/I: the code is often read aloud or typed on a phone.
@@ -86,6 +87,15 @@ class InvitationService:
             created_by=actor.id,
         )
         self.session.add(invitation)
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="invitation.created",
+            resource_type="invitation",
+            resource_id=invitation.id,
+            details={"member_role": data.role_name},
+        )
         await self.session.commit()
         return InvitationCreated(
             id=invitation.id,
@@ -116,10 +126,19 @@ class InvitationService:
             for invitation in await self.session.scalars(statement)
         ]
 
-    async def revoke(self, farm_id: UUID, invitation_id: UUID) -> None:
+    async def revoke(self, farm_id: UUID, invitation_id: UUID, actor: User | None = None) -> None:
         invitation = await self.session.get(FarmInvitation, invitation_id)
         if invitation is None or invitation.farm_id != farm_id or invitation.used_at is not None:
             raise ResourceNotFound("Invitation not found")
+        await record_action(
+            self.session,
+            actor=actor,
+            farm_id=farm_id,
+            action="invitation.revoked",
+            resource_type="invitation",
+            resource_id=invitation.id,
+            details={"member_role": invitation.role_name},
+        )
         await self.session.delete(invitation)
         await self.session.commit()
 
@@ -164,6 +183,15 @@ class InvitationService:
 
         invitation.used_by = user.id
         invitation.used_at = datetime.now(timezone.utc)
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=farm.id,
+            action="invitation.accepted",
+            resource_type="member",
+            resource_id=user.id,
+            details={"member": user.full_name, "member_role": profile.role_name},
+        )
         await self.session.commit()
 
         tokens = (

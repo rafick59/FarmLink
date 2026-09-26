@@ -37,6 +37,7 @@ from app.schemas.veterinary import (
     WatchRead,
     WithdrawalRead,
 )
+from app.services.audit import changes_between, record_action, snapshot
 
 OPEN_BEFORE_DIAGNOSIS = {"ACTIVE", "READ"}
 # Roles that may note a treatment themselves; it stays « not verified » until a vet checks it.
@@ -168,10 +169,22 @@ class VeterinaryService:
         start = changes.get("start_date", treatment.start_date)
         if changes.get("end_date", treatment.end_date) < start:
             raise SpatialRuleViolation("The treatment cannot end before it starts")
+        was_verified = treatment.verified_by_vet
+        before = snapshot(treatment, changes.keys())
         for field, value in changes.items():
             setattr(treatment, field, value)
         self._sign(treatment, user, verified)
         self._compute_withdrawals(treatment)
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=treatment.farm_id,
+            action="treatment.verified" if verified and not was_verified else "treatment.updated",
+            resource_type="treatment",
+            resource_id=treatment.id,
+            changes=changes_between(before, changes),
+            details={"animal_id": treatment.animal_id, "product": treatment.product},
+        )
         await self.session.commit()
         return treatment
 
@@ -267,6 +280,15 @@ class VeterinaryService:
             raise ResourceNotFound("This animal is not under watch")
         current.ended_at = datetime.now(timezone.utc)
         current.ended_by = user.id
+        await record_action(
+            self.session,
+            actor=user,
+            farm_id=animal.farm_id,
+            action="watch.stopped",
+            resource_type="watch",
+            resource_id=current.id,
+            details={"animal_id": animal.id, "animal": animal.name or animal.ear_tag},
+        )
         await self.session.commit()
 
     async def current_watch(self, animal_id: UUID, user: User) -> WatchRead | None:
