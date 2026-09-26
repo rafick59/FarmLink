@@ -550,6 +550,26 @@ class FarmService:
         await self.session.delete(assignment)
         await self.session.commit()
 
+    async def set_member_active(
+        self, farm_id: UUID, user_id: UUID, active: bool, actor: User
+    ) -> FarmMemberRead:
+        """Deactivate (or reactivate) a member on this farm only; the account stays."""
+        permission = await self._require_farm_access(farm_id, actor)
+        if not can_manage_farm_users(actor, permission):
+            raise PermissionDenied("You cannot manage users for this farm")
+        assignment = await self.permissions.get_assignment(user_id, farm_id)
+        if assignment is None:
+            raise ResourceNotFound("Farm member not found")
+        if user_id == actor.id:
+            raise PermissionDenied("You cannot deactivate your own farm access")
+        if not is_system_administrator(actor):
+            actor_role = await self._farm_role(farm_id, actor)
+            if not can_remove_farm_member(actor_role, assignment.role_name):
+                raise PermissionDenied("Only the farm owner can deactivate this user")
+        assignment.active = active
+        await self.session.commit()
+        return self._member_from_assignment(assignment)
+
     async def _farm_role(self, farm_id: UUID, actor: User) -> str:
         assignment = await self.permissions.get_assignment(actor.id, farm_id)
         if assignment is None:
@@ -648,7 +668,9 @@ class FarmService:
             user_id=assignment.user_id,
             full_name=assignment.user.full_name,
             email=assignment.user.email,
+            phone=assignment.user.phone,
             role_name=assignment.role_name,
+            active=assignment.active,
             can_manage_farm=assignment.can_manage_farm,
             can_manage_users=assignment.can_manage_users,
             can_manage_infrastructure=assignment.can_manage_infrastructure,

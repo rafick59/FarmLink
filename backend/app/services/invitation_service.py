@@ -36,6 +36,7 @@ from app.schemas.invitation import (
     InvitationAccepted,
     InvitationCreate,
     InvitationCreated,
+    InvitationPending,
     InvitationPreview,
     MyFarmRead,
 )
@@ -94,6 +95,33 @@ class InvitationService:
             accept_path=f"/invitation/{code}",
             expires_at=invitation.expires_at,
         )
+
+    async def pending(self, farm_id: UUID) -> list[InvitationPending]:
+        statement = (
+            select(FarmInvitation)
+            .where(
+                FarmInvitation.farm_id == farm_id,
+                FarmInvitation.used_at.is_(None),
+                FarmInvitation.expires_at > func.now(),
+            )
+            .order_by(FarmInvitation.created_at.desc())
+        )
+        return [
+            InvitationPending(
+                id=invitation.id,
+                role_name=invitation.role_name,
+                expires_at=invitation.expires_at,
+                created_at=invitation.created_at,
+            )
+            for invitation in await self.session.scalars(statement)
+        ]
+
+    async def revoke(self, farm_id: UUID, invitation_id: UUID) -> None:
+        invitation = await self.session.get(FarmInvitation, invitation_id)
+        if invitation is None or invitation.farm_id != farm_id or invitation.used_at is not None:
+            raise ResourceNotFound("Invitation not found")
+        await self.session.delete(invitation)
+        await self.session.commit()
 
     async def preview(self, code: str) -> InvitationPreview:
         invitation = await self._usable(code)

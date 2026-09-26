@@ -3,6 +3,8 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import LockResetIcon from "@mui/icons-material/LockReset";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
+import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -19,6 +21,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,13 +31,18 @@ import {
   createFarmEmployee,
   getFarmMembers,
   removeFarmMember,
+  setFarmMemberStatus,
   updateFarmMember,
 } from "../api/farmApi";
 import { getFarms } from "../api/operationsApi";
-import { changeUserPassword, createUser, deleteUser, getUsers } from "../api/usersApi";
+import { changeUserPassword, createUser, deleteUser, getUsers, updateUser } from "../api/usersApi";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EditAccountDialog } from "../features/users/EditAccountDialog";
+import { InvitationsPanel } from "../features/users/InvitationsPanel";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
-import type { FarmMemberRole } from "../types/operations";
+import type { User } from "../types/auth";
+import type { FarmMember, FarmMemberRole } from "../types/operations";
 
 type ManagedFarmRole = "FARM_MANAGER" | "FARM_WORKER";
 
@@ -78,6 +86,10 @@ export function UserManagementPage() {
   const [farmRole, setFarmRole] = useState<FarmMemberRole>("FARM_WORKER");
   const [passwordUserId, setPasswordUserId] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  // Actions that ask for a confirmation first (application dialog, not window.confirm).
+  const [memberAction, setMemberAction] = useState<{ member: FarmMember; action: "remove" | "deactivate" } | null>(null);
+  const [accountAction, setAccountAction] = useState<{ account: User; action: "delete" | "deactivate" } | null>(null);
+  const [editingAccount, setEditingAccount] = useState<User | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["users"],
@@ -114,13 +126,14 @@ export function UserManagementPage() {
     () =>
       (membersQuery.data ?? []).filter((member) =>
         isFarmOwner
-          ? ["FARM_MANAGER", "FARM_WORKER"].includes(member.role_name)
+          ? ["FARM_MANAGER", "FARM_WORKER", "VETERINARIAN", "READ_ONLY"].includes(member.role_name)
           : member.role_name === "FARM_WORKER",
       ),
     [isFarmOwner, membersQuery.data],
   );
   const passwordTargets = useMemo(() => {
-    const targets = [...managedMembers];
+    // Only the farm's own staff: a veterinarian's account is managed by the veterinarian.
+    const targets = managedMembers.filter((member) => ["FARM_MANAGER", "FARM_WORKER"].includes(member.role_name));
     if (
       currentMembership &&
       !targets.some((member) => member.user_id === currentMembership.user_id)
@@ -188,8 +201,28 @@ export function UserManagementPage() {
     onSuccess: () => {
       setEditMemberId("");
       setManagedPasswordUserId("");
+      setMemberAction(null);
       void refresh();
     },
+    onError: () => setMemberAction(null),
+  });
+  const memberStatusMutation = useMutation({
+    mutationFn: ({ memberId, active }: { memberId: string; active: boolean }) =>
+      setFarmMemberStatus(managerFarmId, memberId, active),
+    onSuccess: () => {
+      setMemberAction(null);
+      void refresh();
+    },
+    onError: () => setMemberAction(null),
+  });
+  const accountStatusMutation = useMutation({
+    mutationFn: ({ accountId, active }: { accountId: string; active: boolean }) =>
+      updateUser(accountId, { is_active: active }),
+    onSuccess: () => {
+      setAccountAction(null);
+      void refresh();
+    },
+    onError: () => setAccountAction(null),
   });
 
   const assignMutation = useMutation({
@@ -208,9 +241,13 @@ export function UserManagementPage() {
     mutationFn: deleteUser,
     onSuccess: () => {
       if (passwordUserId) setPasswordUserId("");
+      setAccountAction(null);
       void refresh();
     },
+    onError: () => setAccountAction(null),
   });
+  const deleteBlockedByHistory =
+    axios.isAxiosError(deleteMutation.error) && deleteMutation.error.response?.status === 409;
 
   if (!administrator && !canManageFarmUsers) {
     return (
@@ -329,6 +366,13 @@ export function UserManagementPage() {
             </Stack>
           </Paper>
 
+          {isFarmOwner && managerFarmId ? (
+            <InvitationsPanel
+              farmId={managerFarmId}
+              farmName={(farmsQuery.data ?? []).find((farm) => farm.id === managerFarmId)?.name ?? ""}
+            />
+          ) : null}
+
           <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack spacing={1.5}>
               <Typography variant="h6">{t("users.farmTeam")}</Typography>
@@ -353,16 +397,17 @@ export function UserManagementPage() {
                   <Box>
                     <Typography fontWeight={700}>{member.full_name}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {member.email}
+                      {member.email}{member.phone ? ` · ${member.phone}` : ""}
                     </Typography>
                   </Box>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
                     <Chip
                       label={prettyRole(member.role_name)}
                       size="small"
                       variant="outlined"
                     />
-                    {isFarmOwner ? (
+                    {member.active ? null : <Chip label={t("users.inactive")} size="small" color="warning" />}
+                    {isFarmOwner && ["FARM_MANAGER", "FARM_WORKER"].includes(member.role_name) ? (
                       <Button
                         size="small"
                         variant="outlined"
@@ -377,9 +422,28 @@ export function UserManagementPage() {
                         {t("users.editUser")}
                       </Button>
                     ) : null}
+                    {isFarmOwner ? (
+                      member.active ? (
+                        <Button size="small" variant="outlined" startIcon={<PersonOffOutlinedIcon />} onClick={() => setMemberAction({ member, action: "deactivate" })}>
+                          {t("users.deactivate")}
+                        </Button>
+                      ) : (
+                        <Button size="small" variant="outlined" startIcon={<HowToRegOutlinedIcon />} disabled={memberStatusMutation.isPending} onClick={() => memberStatusMutation.mutate({ memberId: member.user_id, active: true })}>
+                          {t("users.reactivate")}
+                        </Button>
+                      )
+                    ) : null}
+                    {isFarmOwner ? (
+                      <Button size="small" color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => setMemberAction({ member, action: "remove" })}>
+                        {t("users.removeUser")}
+                      </Button>
+                    ) : null}
                   </Stack>
                 </Stack>
               ))}
+              {memberStatusMutation.isError || removeMemberMutation.isError ? (
+                <Alert severity="error">{t("users.removeError")}</Alert>
+              ) : null}
             </Stack>
           </Paper>
 
@@ -428,29 +492,9 @@ export function UserManagementPage() {
                   >
                     {t("users.saveChanges")}
                   </Button>
-                  <Button
-                    color="error"
-                    variant="outlined"
-                    startIcon={<DeleteOutlineIcon />}
-                    disabled={removeMemberMutation.isPending}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          t("users.confirmRemove", { name: selectedEditMember.full_name }),
-                        )
-                      ) {
-                        removeMemberMutation.mutate(selectedEditMember.user_id);
-                      }
-                    }}
-                  >
-                    {t("users.removeUser")}
-                  </Button>
                 </Stack>
                 {updateMemberMutation.isError ? (
                   <Alert severity="error">{t("users.updateError")}</Alert>
-                ) : null}
-                {removeMemberMutation.isError ? (
-                  <Alert severity="error">{t("users.removeError")}</Alert>
                 ) : null}
               </Stack>
             </Paper>
@@ -511,6 +555,25 @@ export function UserManagementPage() {
             </Stack>
           </Paper>
         </Stack>
+        <ConfirmDialog
+          open={memberAction !== null}
+          title={memberAction?.action === "remove" ? t("users.removeTitle") : t("users.deactivateTitle")}
+          message={
+            memberAction?.action === "remove"
+              ? t("users.confirmRemove", { name: memberAction.member.full_name })
+              : t("users.confirmDeactivateMember", { name: memberAction?.member.full_name ?? "" })
+          }
+          confirmLabel={memberAction?.action === "remove" ? t("users.removeUser") : t("users.deactivate")}
+          cancelLabel={t("documents.cancel")}
+          destructive
+          pending={removeMemberMutation.isPending || memberStatusMutation.isPending}
+          onConfirm={() => {
+            if (!memberAction) return;
+            if (memberAction.action === "remove") removeMemberMutation.mutate(memberAction.member.user_id);
+            else memberStatusMutation.mutate({ memberId: memberAction.member.user_id, active: false });
+          }}
+          onClose={() => setMemberAction(null)}
+        />
       </Container>
     );
   }
@@ -610,34 +673,61 @@ export function UserManagementPage() {
               </FormControl>
               <TextField label={t("users.newPassword")} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} inputProps={{ minLength: 8 }} fullWidth autoComplete="new-password" />
               <Button variant="outlined" startIcon={<LockResetIcon />} disabled={!passwordUserId || newPassword.length < 8 || passwordMutation.isPending} onClick={() => passwordMutation.mutate()}>{t("users.changePassword")}</Button>
-              <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} disabled={!passwordUserId || deleteMutation.isPending} onClick={() => {
-                const account = assignableUsers.find((user) => user.id === passwordUserId);
-                if (account && window.confirm(t("users.confirmDelete", { name: account.full_name }))) deleteMutation.mutate(account.id);
-              }}>{t("users.deleteUser")}</Button>
             </Stack>
             {passwordMutation.isError ? <Alert severity="error">{t("users.passwordError")}</Alert> : null}
             {passwordMutation.isSuccess ? <Alert severity="success">{t("users.passwordChanged")}</Alert> : null}
-            {deleteMutation.isError ? <Alert severity="error">{t("users.deleteError")}</Alert> : null}
           </Stack>
         </Paper>
         <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
           <Typography variant="h6">{t("users.accounts")}</Typography>
           <Stack spacing={1} sx={{ mt: 2 }}>
             {usersQuery.isError ? <Alert severity="error">{t("users.accountsError")}</Alert> : null}
+            {deleteMutation.isError ? <Alert severity="error">{deleteBlockedByHistory ? t("users.deleteHasHistory") : t("users.deleteError")}</Alert> : null}
+            {accountStatusMutation.isError ? <Alert severity="error">{t("users.updateError")}</Alert> : null}
             {assignableUsers.map((user) => (
               <Stack key={user.id} direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ py: 1.25, borderTop: 1, borderColor: "divider" }}>
                 <Box>
                   <Typography fontWeight={700}>{user.full_name}</Typography>
-                  <Typography variant="body2" color="text.secondary">{user.email}</Typography>
+                  <Typography variant="body2" color="text.secondary">{user.email}{user.phone ? ` · ${user.phone}` : ""}</Typography>
+                  <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ mt: 0.75 }}>
+                    {user.is_active ? null : <Chip label={t("users.inactive")} size="small" color="warning" />}
+                    {user.roles.map((role) => <Chip key={role.id} label={prettyRole(role.name)} size="small" variant="outlined" />)}
+                  </Stack>
                 </Box>
-                <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
-                  {user.roles.map((role) => <Chip key={role.id} label={prettyRole(role.name)} size="small" variant="outlined" />)}
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
+                  <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setEditingAccount(user)}>{t("users.editUser")}</Button>
+                  {user.is_active ? (
+                    <Button size="small" variant="outlined" startIcon={<PersonOffOutlinedIcon />} disabled={user.id === currentUser?.id} onClick={() => setAccountAction({ account: user, action: "deactivate" })}>{t("users.deactivate")}</Button>
+                  ) : (
+                    <Button size="small" variant="outlined" startIcon={<HowToRegOutlinedIcon />} disabled={accountStatusMutation.isPending} onClick={() => accountStatusMutation.mutate({ accountId: user.id, active: true })}>{t("users.reactivate")}</Button>
+                  )}
+                  <Button size="small" color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} disabled={user.id === currentUser?.id} onClick={() => setAccountAction({ account: user, action: "delete" })}>{t("users.deleteUser")}</Button>
                 </Stack>
               </Stack>
             ))}
           </Stack>
         </Paper>
       </Stack>
+      {editingAccount ? <EditAccountDialog account={editingAccount} onClose={() => setEditingAccount(null)} /> : null}
+      <ConfirmDialog
+        open={accountAction !== null}
+        title={accountAction?.action === "delete" ? t("users.deleteTitle") : t("users.deactivateTitle")}
+        message={
+          accountAction?.action === "delete"
+            ? t("users.confirmDelete", { name: accountAction.account.full_name })
+            : t("users.confirmDeactivateAccount", { name: accountAction?.account.full_name ?? "" })
+        }
+        confirmLabel={accountAction?.action === "delete" ? t("users.deleteUser") : t("users.deactivate")}
+        cancelLabel={t("documents.cancel")}
+        destructive
+        pending={deleteMutation.isPending || accountStatusMutation.isPending}
+        onConfirm={() => {
+          if (!accountAction) return;
+          if (accountAction.action === "delete") deleteMutation.mutate(accountAction.account.id);
+          else accountStatusMutation.mutate({ accountId: accountAction.account.id, active: false });
+        }}
+        onClose={() => setAccountAction(null)}
+      />
     </Container>
   );
 }

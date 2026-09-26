@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_async_session, require_system_admin
+from app.core.exceptions import Conflict
 from app.models.user import User
-from app.schemas.user import UserCreate, UserPasswordUpdate, UserRead
+from app.schemas.user import AdminUserUpdate, UserCreate, UserPasswordUpdate, UserRead
 from app.services.user_service import UserService
 
 router = APIRouter()
@@ -55,10 +56,25 @@ async def delete_user(
 ) -> None:
     try:
         await UserService(session).delete_user(user_id, current_user.id)
+    except Conflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         status_code = (
-            status.HTTP_400_BAD_REQUEST
-            if user_id == current_user.id
-            else status.HTTP_404_NOT_FOUND
+            status.HTTP_400_BAD_REQUEST if user_id == current_user.id else status.HTTP_404_NOT_FOUND
         )
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+
+
+@router.patch("/{user_id}", response_model=UserRead)
+async def update_user(
+    user_id: UUID,
+    payload: AdminUserUpdate,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(require_system_admin)],
+) -> User:
+    try:
+        return await UserService(session).update_user(user_id, payload, current_user.id)
+    except Conflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

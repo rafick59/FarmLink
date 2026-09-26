@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import { LoginPage } from "./features/authentication/LoginPage";
 import { InternalLayout } from "./layouts/InternalLayout";
+import { InvitationPage } from "./pages/InvitationPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AnimalsPage } from "./pages/AnimalsPage";
@@ -28,6 +29,7 @@ export default function App() {
         element={<Navigate to={isAuthenticated ? homePath(user) : "/login"} replace />}
       />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/invitation/:code" element={<InvitationPage />} />
       <Route
         path="/dashboard"
         element={

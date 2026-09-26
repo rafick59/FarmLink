@@ -143,7 +143,17 @@ def can_update_farm_member(actor_role: str, target_role: str) -> bool:
 
 
 def can_remove_farm_member(actor_role: str, target_role: str) -> bool:
-    return can_update_farm_member(actor_role, target_role)
+    """Remove from the farm or deactivate there: the owner, for every other member.
+
+    The owner never edits a veterinarian's identity (that account also serves other
+    farms), but may remove or deactivate the veterinarian on their own farm.
+    """
+    return actor_role == FARM_OWNER and target_role in {
+        FARM_MANAGER,
+        FARM_WORKER,
+        VETERINARIAN,
+        READ_ONLY,
+    }
 
 
 def can_change_farm_member_password(

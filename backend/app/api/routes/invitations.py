@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import (
@@ -22,6 +22,7 @@ from app.schemas.invitation import (
     InvitationAccepted,
     InvitationCreate,
     InvitationCreated,
+    InvitationPending,
     InvitationPreview,
     MyFarmRead,
 )
@@ -45,6 +46,31 @@ async def create_invitation(
         return await InvitationService(session).create(farm_id, data, access.user)
     except FarmPulseError as error:
         raise http_error(error) from error
+
+
+@router.get("/farms/{farm_id}/invitations", response_model=list[InvitationPending])
+async def pending_invitations(
+    farm_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    _access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
+) -> list[InvitationPending]:
+    return await InvitationService(session).pending(farm_id)
+
+
+@router.delete(
+    "/farms/{farm_id}/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def revoke_invitation(
+    farm_id: UUID,
+    invitation_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    _access: Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))],
+) -> Response:
+    try:
+        await InvitationService(session).revoke(farm_id, invitation_id)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/invitations/{code}", response_model=InvitationPreview)

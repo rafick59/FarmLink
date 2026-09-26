@@ -121,7 +121,9 @@ export type FarmMember = {
   user_id: string;
   full_name: string;
   email: string;
+  phone?: string | null;
   role_name: string;
+  active: boolean;
   can_manage_farm: boolean;
   can_manage_users: boolean;
   can_manage_infrastructure: boolean;

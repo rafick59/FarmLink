@@ -57,3 +57,12 @@ class MyFarmRead(BaseModel):
     role_name: str
     open_alerts: int
     critical_alerts: int
+
+
+class InvitationPending(BaseModel):
+    """A pending invitation (its code is shown only once, when created)."""
+
+    id: UUID
+    role_name: str
+    expires_at: datetime
+    created_at: datetime

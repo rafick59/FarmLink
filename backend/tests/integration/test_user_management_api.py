@@ -1,0 +1,148 @@
+"""Accounts and farm members: edit, deactivate instead of delete, invitations."""
+
+from __future__ import annotations
+
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import get_password_hash
+from tests.integration.conftest import MakeUser, Setting, auth, requires_database
+
+pytestmark = requires_database
+
+
+async def test_administrator_edits_and_deactivates_accounts(
+    api: AsyncClient, db: AsyncSession, setting: Setting, make_user: MakeUser
+) -> None:
+    admin = await make_user(superuser=True)
+    worker = await make_user("FARM_WORKER", setting.home)
+    other = await make_user(email="taken@test.farmpulse")
+    worker.hashed_password = get_password_hash("Ouvrier-2026!")
+    await db.commit()
+    admin_headers, worker_id, worker_email = auth(admin), str(worker.id), worker.email
+    worker_headers = auth(worker)
+
+    edited = await api.patch(
+        f"/users/{worker_id}",
+        json={"full_name": "Salah Ouvrier", "phone": "+216 22 000 111"},
+        headers=admin_headers,
+    )
+    assert edited.status_code == 200, edited.text
+    assert (edited.json()["full_name"], edited.json()["phone"]) == (
+        "Salah Ouvrier",
+        "+216 22 000 111",
+    )
+    taken = await api.patch(
+        f"/users/{worker_id}", json={"email": other.email}, headers=admin_headers
+    )
+    assert taken.status_code == 409
+    self_off = await api.patch(
+        f"/users/{admin.id}", json={"is_active": False}, headers=admin_headers
+    )
+    assert self_off.status_code == 409
+
+    off = await api.patch(f"/users/{worker_id}", json={"is_active": False}, headers=admin_headers)
+    assert off.status_code == 200 and off.json()["is_active"] is False
+    # A deactivated account can neither sign in nor use a token it still holds.
+    login = await api.post(
+        "/auth/login", data={"username": worker_email, "password": "Ouvrier-2026!"}
+    )
+    assert login.status_code == 401
+    assert (await api.get("/me", headers=worker_headers)).status_code == 401
+    on = await api.patch(f"/users/{worker_id}", json={"is_active": True}, headers=admin_headers)
+    assert on.json()["is_active"] is True
+    assert (await api.get("/me", headers=worker_headers)).status_code == 200
+
+    # Only the administrator manages accounts.
+    assert (
+        await api.patch(f"/users/{worker_id}", json={"full_name": "X Y"}, headers=worker_headers)
+    ).status_code == 403
+
+
+async def test_accounts_with_a_history_are_not_deleted(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    admin = await make_user(superuser=True)
+    vet = await make_user("VETERINARIAN", setting.home)
+    fresh = await make_user("FARM_WORKER", setting.home)
+    admin_headers = auth(admin)
+    diagnosis = await api.post(
+        f"/animals/{setting.animal.id}/diagnoses",
+        json={"diagnosis": "MASTITIS", "severity": "MILD"},
+        headers=auth(vet),
+    )
+    assert diagnosis.status_code == 201
+
+    kept = await api.delete(f"/users/{vet.id}", headers=admin_headers)
+    assert kept.status_code == 409 and "deactivate" in kept.json()["detail"]
+    # A membership alone is not a history: that account can go.
+    assert (await api.delete(f"/users/{fresh.id}", headers=admin_headers)).status_code == 204
+
+
+async def test_owner_deactivates_and_removes_members_including_the_veterinarian(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = await make_user("FARM_OWNER", setting.home)
+    other_owner = await make_user("FARM_OWNER", setting.home)
+    manager = await make_user("FARM_MANAGER", setting.home)
+    worker = await make_user("FARM_WORKER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    farm = f"/farms/{setting.home.id}/members"
+    owner_headers, worker_headers = auth(owner), auth(worker)
+    animal = f"/animals/{setting.animal.id}"
+
+    off = await api.patch(
+        f"{farm}/{worker.id}/status", json={"active": False}, headers=owner_headers
+    )
+    assert off.status_code == 200 and off.json()["active"] is False
+    assert (await api.get(animal, headers=worker_headers)).status_code == 403
+    listed = (await api.get(farm, headers=owner_headers)).json()
+    assert any(member["user_id"] == str(worker.id) and not member["active"] for member in listed)
+    on = await api.patch(f"{farm}/{worker.id}/status", json={"active": True}, headers=owner_headers)
+    assert on.json()["active"] is True
+    assert (await api.get(animal, headers=worker_headers)).status_code == 200
+
+    # The owner can take the veterinarian off the farm, but not edit that account.
+    assert (
+        await api.patch(f"{farm}/{vet.id}/status", json={"active": False}, headers=owner_headers)
+    ).status_code == 200
+    rename = await api.patch(
+        f"{farm}/{vet.id}", json={"full_name": "Autre nom"}, headers=owner_headers
+    )
+    assert rename.status_code == 403
+    assert (await api.delete(f"{farm}/{vet.id}", headers=owner_headers)).status_code == 204
+
+    # Never oneself, never another owner; the manager does not deactivate.
+    assert (
+        await api.patch(f"{farm}/{owner.id}/status", json={"active": False}, headers=owner_headers)
+    ).status_code == 403
+    assert (
+        await api.patch(
+            f"{farm}/{other_owner.id}/status", json={"active": False}, headers=owner_headers
+        )
+    ).status_code == 403
+    assert (
+        await api.patch(f"{farm}/{worker.id}/status", json={"active": False}, headers=auth(manager))
+    ).status_code == 403
+
+
+async def test_owner_lists_and_cancels_pending_invitations(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = await make_user("FARM_OWNER", setting.home)
+    manager = await make_user("FARM_MANAGER", setting.home)
+    url = f"/farms/{setting.home.id}/invitations"
+    headers = auth(owner)
+
+    created = await api.post(url, json={"role_name": "VETERINARIAN"}, headers=headers)
+    code = created.json()["code"]
+    pending = (await api.get(url, headers=headers)).json()
+    assert [(item["id"], item["role_name"]) for item in pending] == [
+        (created.json()["id"], "VETERINARIAN")
+    ]
+    assert "code" not in pending[0]  # shown once only, at creation
+    assert (await api.get(url, headers=auth(manager))).status_code == 403
+
+    assert (await api.delete(f"{url}/{created.json()['id']}", headers=headers)).status_code == 204
+    assert (await api.get(url, headers=headers)).json() == []
+    assert (await api.get(f"/invitations/{code}")).status_code == 404

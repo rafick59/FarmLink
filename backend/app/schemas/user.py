@@ -48,3 +48,12 @@ class ProfileUpdate(BaseModel):
 class OwnPasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class AdminUserUpdate(BaseModel):
+    """What the system administrator changes on any account."""
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=40)
+    is_active: bool | None = None

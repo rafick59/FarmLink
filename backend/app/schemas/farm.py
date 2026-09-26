@@ -212,7 +212,9 @@ class FarmMemberRead(BaseModel):
     user_id: UUID
     full_name: str
     email: EmailStr
+    phone: str | None = None
     role_name: str
+    active: bool = True
     can_manage_farm: bool
     can_manage_users: bool
     can_manage_infrastructure: bool
@@ -233,3 +235,7 @@ class FarmCapabilitiesRead(BaseModel):
 class FarmFeatureCollectionRead(BaseModel):
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[dict[str, Any]]
+
+
+class FarmMemberStatus(BaseModel):
+    active: bool

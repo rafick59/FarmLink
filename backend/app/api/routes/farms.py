@@ -23,6 +23,7 @@ from app.schemas.farm import (
     FarmMemberAssign,
     FarmMemberPasswordUpdate,
     FarmMemberRead,
+    FarmMemberStatus,
     FarmMemberUpdate,
     FarmRead,
     FarmTopologyRead,
@@ -254,6 +255,24 @@ async def remove_farm_member(
 ) -> None:
     try:
         await FarmService(session).remove_member(farm_id, user_id, access.user)
+    except ResourceNotFound as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except PermissionDenied as error:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
+
+
+@router.patch("/{farm_id}/members/{user_id}/status", response_model=FarmMemberRead)
+async def set_farm_member_status(
+    farm_id: UUID,
+    user_id: UUID,
+    data: FarmMemberStatus,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    access: Annotated[FarmAccess, Depends(team_managers)],
+) -> FarmMemberRead:
+    try:
+        return await FarmService(session).set_member_active(
+            farm_id, user_id, data.active, access.user
+        )
     except ResourceNotFound as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:

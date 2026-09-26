@@ -69,6 +69,15 @@ export async function changeFarmMemberPassword(
   await axiosClient.patch(`/farms/${farmId}/members/${userId}/password`, { password });
 }
 
+export async function setFarmMemberStatus(
+  farmId: string,
+  userId: string,
+  active: boolean,
+): Promise<FarmMember> {
+  const { data } = await axiosClient.patch<FarmMember>(`/farms/${farmId}/members/${userId}/status`, { active });
+  return data;
+}
+
 export async function removeFarmMember(farmId: string, userId: string): Promise<void> {
   await axiosClient.delete(`/farms/${farmId}/members/${userId}`);
 }

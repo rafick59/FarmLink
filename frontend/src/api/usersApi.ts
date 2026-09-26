@@ -25,3 +25,11 @@ export async function changeUserPassword(userId: string, password: string): Prom
 export async function deleteUser(userId: string): Promise<void> {
   await axiosClient.delete(`/users/${userId}`);
 }
+
+export async function updateUser(
+  userId: string,
+  payload: { full_name?: string; email?: string; phone?: string; is_active?: boolean },
+): Promise<User> {
+  const { data } = await axiosClient.patch<User>(`/users/${userId}`, payload);
+  return data;
+}

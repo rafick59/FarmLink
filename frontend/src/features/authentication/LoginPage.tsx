@@ -24,7 +24,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 
 import { login } from "../../api/authApi";
@@ -44,12 +44,19 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+/** Only an address inside the application (never another site) after signing in. */
+function safeNext(value: string | null): string | null {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
+}
+
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
   const user = useAuthStore((state) => state.user);
+  const [searchParams] = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
   const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
 
   const form = useForm<LoginFormValues>({
@@ -61,12 +68,12 @@ export function LoginPage() {
     mutationFn: login,
     onSuccess: (result) => {
       setSession(result.tokens, result.user);
-      navigate(homePath(result.user), { replace: true });
+      navigate(next ?? homePath(result.user), { replace: true });
     },
   });
 
   if (isAuthenticated) {
-    return <Navigate to={homePath(user)} replace />;
+    return <Navigate to={next ?? homePath(user)} replace />;
   }
 
   const translucent = (opacity: number) => (theme: Theme) => alpha(theme.palette.common.white, opacity);
