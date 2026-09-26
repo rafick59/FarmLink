@@ -21,7 +21,7 @@ from app.models.animal import Animal
 from app.models.business import Alert
 from app.models.farm import Farm
 from app.models.user import User
-from app.models.veterinary import AnimalWatch, Diagnosis, DiagnosisCode, Treatment
+from app.models.veterinary import AnimalWatch, Diagnosis, DiagnosisCode, Treatment, VetVisit
 from app.repositories.farm_permission_repository import FarmPermissionRepository
 from app.schemas.veterinary import (
     AlertFeedback,
@@ -29,6 +29,10 @@ from app.schemas.veterinary import (
     DiagnosisCreate,
     TreatmentCreate,
     TreatmentUpdate,
+    VisitAnimal,
+    VisitCreate,
+    VisitRead,
+    VisitUpdate,
     WatchCreate,
     WatchRead,
     WithdrawalRead,
@@ -300,6 +304,92 @@ class VeterinaryService:
             days_left=(watch.until - farm_today()).days,
             reason=watch.reason,
             sensitivity_pct=watch.sensitivity_pct,
+        )
+
+    # --- visits ----------------------------------------------------------------------
+
+    async def list_visits(self, farm_id: UUID, scope: str = "all") -> list[VisitRead]:
+        statement = select(VetVisit).where(VetVisit.farm_id == farm_id)
+        if scope == "upcoming":
+            statement = statement.where(VetVisit.done_at.is_(None)).order_by(VetVisit.planned_for)
+        elif scope == "past":
+            statement = statement.where(VetVisit.done_at.is_not(None)).order_by(
+                VetVisit.done_at.desc()
+            )
+        else:
+            statement = statement.order_by(VetVisit.planned_for.desc())
+        return [await self._visit_read(visit) for visit in await self.session.scalars(statement)]
+
+    async def plan_visit(self, farm_id: UUID, data: VisitCreate, user: User) -> VisitRead:
+        role = await self.member_role(farm_id, user)
+        vet_id = data.vet_id or (user.id if role == VETERINARIAN else None)
+        if vet_id is not None:
+            await self._check_farm_veterinarian(farm_id, vet_id)
+        visit = VetVisit(
+            farm_id=farm_id,
+            vet_id=vet_id,
+            created_by=user.id,
+            planned_for=data.planned_for,
+            reason=data.reason,
+            notes=data.notes,
+            animals=await self._farm_animals(farm_id, data.animal_ids),
+        )
+        self.session.add(visit)
+        await self.session.commit()
+        return await self._visit_read(visit)
+
+    async def update_visit(
+        self, farm_id: UUID, visit_id: UUID, data: VisitUpdate, user: User
+    ) -> VisitRead:
+        visit = await self.session.get(VetVisit, visit_id)
+        if visit is None or visit.farm_id != farm_id:
+            raise ResourceNotFound("Visit not found")
+        changes = data.model_dump(exclude_unset=True)
+        if changes.get("vet_id") is not None:
+            await self._check_farm_veterinarian(farm_id, changes["vet_id"])
+        animal_ids = changes.pop("animal_ids", None)
+        animals = None if animal_ids is None else await self._farm_animals(farm_id, animal_ids)
+        for field, value in changes.items():
+            if value is not None or field in {"notes", "done_at"}:
+                setattr(visit, field, value)
+        if animals is not None:
+            visit.animals = animals
+        await self.session.commit()
+        return await self._visit_read(visit)
+
+    async def _farm_animals(self, farm_id: UUID, animal_ids: list[UUID]) -> list[Animal]:
+        if not animal_ids:
+            return []
+        wanted = set(animal_ids)
+        animals = list(
+            await self.session.scalars(
+                select(Animal).where(Animal.id.in_(wanted), Animal.farm_id == farm_id)
+            )
+        )
+        if len(animals) != len(wanted):
+            raise SpatialRuleViolation("Every animal of a visit must belong to this farm")
+        return animals
+
+    async def _check_farm_veterinarian(self, farm_id: UUID, vet_id: UUID) -> None:
+        member = await self.permissions.get_assignment(vet_id, farm_id)
+        if member is None or not member.active or member.role_name != VETERINARIAN:
+            raise SpatialRuleViolation("The visit's veterinarian must be one of this farm's")
+
+    async def _visit_read(self, visit: VetVisit) -> VisitRead:
+        vet = await self.session.get(User, visit.vet_id) if visit.vet_id else None
+        return VisitRead(
+            id=visit.id,
+            farm_id=visit.farm_id,
+            vet_id=visit.vet_id,
+            vet_name=vet.full_name if vet else None,
+            planned_for=visit.planned_for,
+            done_at=visit.done_at,
+            reason=visit.reason,
+            notes=visit.notes,
+            animals=[
+                VisitAnimal(id=animal.id, ear_tag=animal.ear_tag, name=animal.name)
+                for animal in sorted(visit.animals, key=lambda animal: animal.ear_tag)
+            ],
         )
 
     # --- helpers -------------------------------------------------------------------

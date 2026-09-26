@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
@@ -11,6 +11,7 @@ from app.api.dependencies import FarmAccess, get_async_session, get_current_user
 from app.api.errors import http_error
 from app.api.routes.business import alert_read
 from app.core.exceptions import FarmPulseError
+from app.core.permissions import FARM_ADMINS, FARM_MANAGER, VETERINARIANS
 from app.models.user import User
 from app.schemas.business import AlertRead
 from app.schemas.veterinary import (
@@ -23,6 +24,9 @@ from app.schemas.veterinary import (
     TreatmentCreate,
     TreatmentRead,
     TreatmentUpdate,
+    VisitCreate,
+    VisitRead,
+    VisitUpdate,
     WatchCreate,
     WatchRead,
     WithdrawalRead,
@@ -214,5 +218,48 @@ async def set_animal_thresholds(
 ) -> list[ThresholdRead]:
     try:
         return await ThresholdService(session).set_animal_thresholds(animal_id, data.values, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+# Planning visits: veterinarians, the farm owner and the manager.
+visit_planners = require_role(*FARM_ADMINS, FARM_MANAGER, *VETERINARIANS)
+
+
+@router.get("/farms/{farm_id}/vet-visits", response_model=list[VisitRead])
+async def list_visits(
+    farm_id: UUID,
+    session: Session,
+    _access: Annotated[FarmAccess, Depends(require_role())],
+    scope: Literal["upcoming", "past", "all"] = "all",
+) -> list[VisitRead]:
+    return await VeterinaryService(session).list_visits(farm_id, scope)
+
+
+@router.post(
+    "/farms/{farm_id}/vet-visits", response_model=VisitRead, status_code=status.HTTP_201_CREATED
+)
+async def plan_visit(
+    farm_id: UUID,
+    data: VisitCreate,
+    session: Session,
+    access: Annotated[FarmAccess, Depends(visit_planners)],
+) -> VisitRead:
+    try:
+        return await VeterinaryService(session).plan_visit(farm_id, data, access.user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.patch("/farms/{farm_id}/vet-visits/{visit_id}", response_model=VisitRead)
+async def update_visit(
+    farm_id: UUID,
+    visit_id: UUID,
+    data: VisitUpdate,
+    session: Session,
+    access: Annotated[FarmAccess, Depends(visit_planners)],
+) -> VisitRead:
+    try:
+        return await VeterinaryService(session).update_visit(farm_id, visit_id, data, access.user)
     except FarmPulseError as error:
         raise http_error(error) from error

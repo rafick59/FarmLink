@@ -17,7 +17,14 @@ from app.models.telemetry import (
     ZoneEvent,
 )
 from app.models.user import Role, User, user_roles
-from app.models.veterinary import AnimalWatch, Diagnosis, HealthThreshold, Treatment
+from app.models.veterinary import (
+    AnimalWatch,
+    Diagnosis,
+    HealthThreshold,
+    Treatment,
+    VetVisit,
+    vet_visit_animals,
+)
 from app.models.zone import FarmZone
 
 __all__ = [
@@ -50,6 +57,8 @@ __all__ = [
     "SyncOutbox",
     "Treatment",
     "User",
+    "VetVisit",
+    "vet_visit_animals",
     "UserFarmPermission",
     "user_roles",
     "ZoneEvent",

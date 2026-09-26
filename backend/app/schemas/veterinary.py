@@ -157,3 +157,38 @@ class WatchRead(BaseModel):
     days_left: int
     reason: str
     sensitivity_pct: int
+
+
+class VisitCreate(BaseModel):
+    planned_for: datetime
+    reason: str = Field(min_length=2, max_length=255)
+    notes: str | None = Field(default=None, max_length=4000)
+    animal_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    vet_id: UUID | None = None  # defaults to the veterinarian who plans it
+
+
+class VisitUpdate(BaseModel):
+    planned_for: datetime | None = None
+    reason: str | None = Field(default=None, min_length=2, max_length=255)
+    notes: str | None = Field(default=None, max_length=4000)
+    animal_ids: list[UUID] | None = Field(default=None, max_length=500)
+    vet_id: UUID | None = None
+    done_at: datetime | None = None
+
+
+class VisitAnimal(BaseModel):
+    id: UUID
+    ear_tag: str
+    name: str | None
+
+
+class VisitRead(BaseModel):
+    id: UUID
+    farm_id: UUID
+    vet_id: UUID | None
+    vet_name: str | None
+    planned_for: datetime
+    done_at: datetime | None
+    reason: str
+    notes: str | None
+    animals: list[VisitAnimal]

@@ -3,9 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
+    Column,
     Date,
     DateTime,
     Float,
@@ -13,13 +15,17 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Table,
     Text,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, uuid_pk
+
+if TYPE_CHECKING:
+    from app.models.animal import Animal
 
 
 class DiagnosisCode(str, Enum):
@@ -173,3 +179,46 @@ class HealthThreshold(Base, TimestampMixin):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+vet_visit_animals = Table(
+    "vet_visit_animals",
+    Base.metadata,
+    Column(
+        "visit_id",
+        UUID(as_uuid=True),
+        ForeignKey("vet_visits.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "animal_id",
+        UUID(as_uuid=True),
+        ForeignKey("animals.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+
+class VetVisit(Base, TimestampMixin):
+    """A planned (then done) veterinary visit to a farm, for some of its animals."""
+
+    __tablename__ = "vet_visits"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    vet_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    planned_for: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    animals: Mapped[list[Animal]] = relationship(secondary=vet_visit_animals, lazy="selectin")
