@@ -116,6 +116,22 @@ def can_create_farm_member(actor_role: str, target_role: str) -> bool:
     return actor_role == FARM_MANAGER and target_role == FARM_WORKER
 
 
+def can_invite_farm_member(actor_role: str, target_role: str) -> bool:
+    """Farm owners invite every role except another owner (system administrators: any)."""
+    return actor_role == FARM_OWNER and target_role in {
+        FARM_MANAGER,
+        FARM_WORKER,
+        VETERINARIAN,
+        READ_ONLY,
+    }
+
+
+def apply_role_profile(member: object, profile: FarmRoleProfile) -> None:
+    """Copy a role's capabilities onto a farm membership."""
+    for field in FarmRoleProfile.__dataclass_fields__:
+        setattr(member, field, getattr(profile, field))
+
+
 def can_update_farm_member(actor_role: str, target_role: str) -> bool:
     return actor_role == FARM_OWNER and target_role in {FARM_MANAGER, FARM_WORKER}
 

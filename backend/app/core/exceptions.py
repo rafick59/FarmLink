@@ -10,5 +10,9 @@ class ResourceNotFound(FarmPulseError):
     """Raised when a domain resource does not exist."""
 
 
+class Conflict(FarmPulseError):
+    """Raised when a request clashes with the current state (already done, already exists)."""
+
+
 class SpatialRuleViolation(FarmPulseError):
     """Raised when PostGIS or topology rules reject a requested change."""

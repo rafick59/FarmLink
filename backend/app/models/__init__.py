@@ -4,6 +4,7 @@ from app.models.audit_log import AuditLog
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.farm import Farm, UserFarmPermission
 from app.models.infrastructure import InfrastructureDevice, LoRaGateway
+from app.models.invitation import FarmInvitation
 from app.models.site import FarmSite
 from app.models.sync import CloudSyncEvent, SyncOutbox
 from app.models.telemetry import (
@@ -30,6 +31,7 @@ __all__ = [
     "DeviceRouteHistory",
     "Esp32Device",
     "Farm",
+    "FarmInvitation",
     "FarmSite",
     "FarmZone",
     "GatewayReception",

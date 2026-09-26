@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    INVITATION_EXPIRE_DAYS: int = 7
     DEVELOPMENT_ADMIN_EMAIL: str | None = "admin@farmpulse.dev"
     DEVELOPMENT_ADMIN_PASSWORD: str | None = "FarmPulse123!"
 

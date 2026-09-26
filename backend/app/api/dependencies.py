@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import SYSTEM_ADMIN, has_global_role
-from app.core.security import decode_token, oauth2_scheme
+from app.core.security import decode_token, oauth2_scheme, optional_oauth2_scheme
 from app.database.session import async_session
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -43,6 +43,16 @@ async def get_current_user(
             detail="Invalid authentication credentials",
         )
     return user
+
+
+async def get_optional_user(
+    token: Annotated[str | None, Depends(optional_oauth2_scheme)],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+) -> User | None:
+    """The signed-in user when a bearer token is sent, otherwise None."""
+    if token is None:
+        return None
+    return await get_current_user(token, session)
 
 
 async def require_system_admin(

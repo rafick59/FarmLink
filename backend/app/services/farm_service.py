@@ -13,6 +13,7 @@ from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleV
 from app.core.permissions import (
     FARM_OWNER,
     FarmPermissionSnapshot,
+    apply_role_profile,
     can_change_farm_member_password,
     can_create_farm_member,
     can_create_zones,
@@ -560,15 +561,7 @@ class FarmService:
         assignment: UserFarmPermission,
         profile: Any,
     ) -> None:
-        assignment.role_name = profile.role_name
-        assignment.can_view = profile.can_view
-        assignment.can_manage_farm = profile.can_manage_farm
-        assignment.can_manage_users = profile.can_manage_users
-        assignment.can_manage_infrastructure = profile.can_manage_infrastructure
-        assignment.can_create_zones = profile.can_create_zones
-        assignment.can_manage_animals = profile.can_manage_animals
-        assignment.can_record_animal_data = profile.can_record_animal_data
-        assignment.can_manage_health = profile.can_manage_health
+        apply_role_profile(assignment, profile)
 
     async def _require_farm_access(
         self, farm_id: UUID, user: User

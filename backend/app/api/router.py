@@ -7,6 +7,7 @@ from app.api.routes import (
     farms,
     healthcheck,
     infrastructure,
+    invitations,
     maps,
     operations,
     site,
@@ -20,6 +21,7 @@ api_router = APIRouter()
 api_router.include_router(healthcheck.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(farms.router, prefix="/farms", tags=["farms"])
+api_router.include_router(invitations.router, tags=["invitations"])
 api_router.include_router(zones.router, prefix="/zones", tags=["zones"])
 api_router.include_router(animals.router, prefix="/animals", tags=["animals"])
 api_router.include_router(animals.device_router, prefix="/esp32-devices", tags=["esp32-devices"])
