@@ -159,3 +159,33 @@ export async function recordReproduction(payload: {
 }): Promise<void> {
   await axiosClient.post("/reproduction", payload);
 }
+
+export type MovementType = "ENTRY" | "SALE" | "CULL" | "DEATH";
+
+export type Movement = {
+  id: string;
+  animal_id: string;
+  movement_type: MovementType;
+  occurred_on: string;
+  cause: string | null;
+  counterparty: string | null;
+  notes: string | null;
+};
+
+export async function getAnimalMovements(animalId: string): Promise<Movement[]> {
+  const { data } = await axiosClient.get<Movement[]>(`/animals/${animalId}/movements`);
+  return data;
+}
+
+export async function addAnimalMovement(
+  animalId: string,
+  payload: { movement_type: MovementType; occurred_on: string; cause?: string; counterparty?: string },
+): Promise<Movement> {
+  const { data } = await axiosClient.post<Movement>(`/animals/${animalId}/movements`, payload);
+  return data;
+}
+
+/** Only for a data-entry mistake: refused (409) once the animal has a record. */
+export async function deleteAnimal(animalId: string): Promise<void> {
+  await axiosClient.delete(`/animals/${animalId}`);
+}

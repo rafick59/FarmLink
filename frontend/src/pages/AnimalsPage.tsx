@@ -14,8 +14,9 @@ import { BreedField } from "../features/animals/BreedField";
 import { ParentPicker } from "../features/animals/ParentPicker";
 import { parentDraftComplete, parentPayload, unknownParent, type ParentDraft } from "../features/animals/parentDraft";
 import { translateApiError } from "../i18n/backendText";
+import { LEFT_HERD_STATUSES } from "../features/animals/herdStatus";
 import { useFormatters } from "../i18n/format";
-import type { Sex, Species } from "../types/livestock";
+import type { Animal, Sex, Species } from "../types/livestock";
 import { useAuthStore } from "../store/authStore";
 
 function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]) {
@@ -30,6 +31,11 @@ export function AnimalsPage() {
   const user = useAuthStore((state) => state.user);
   const canManage = canManageAnimals(user);
   const animals = useQuery({ queryKey: ["animals"], queryFn: getAnimals });
+  const [herdFilter, setHerdFilter] = useState<"herd" | "left" | "all">("herd");
+  const inHerd = (animal: Animal) => !LEFT_HERD_STATUSES.includes(animal.status);
+  const shownAnimals = (animals.data ?? []).filter((animal) =>
+    herdFilter === "all" ? true : herdFilter === "herd" ? inHerd(animal) : !inHerd(animal),
+  );
   const farms = useQuery({ queryKey: ["operations", "farms"], queryFn: getFarms, enabled: canManage });
   const [farmId, setFarmId] = useState("");
   const [earTag, setEarTag] = useState("");
@@ -164,7 +170,9 @@ export function AnimalsPage() {
       {repairDeviceMutation.isError ? <Alert severity="error">{t("animals.attachError")}</Alert> : null}
     </Stack></Paper> : null}
     {animals.isError ? <Alert severity="error">{t("animals.loadError")}</Alert> : null}
-    <Grid container spacing={2}>{(animals.data ?? []).map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} component={RouterLink} to={`/animals/${animal.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", display: "block", color: "inherit", textDecoration: "none", "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={enumLabel("animalStatus", animal.status)} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)}{animal.sex ? ` · ${enumLabel("sex", animal.sex)}` : ""}{animal.breed ? ` · ${breedLabel(animal.breed)}` : ""}</Typography><Typography variant="body2">{animal.birth_date ? t("animals.born", { date: formatDate(animal.birth_date), age: formatAge(animal.birth_date) }) : t("common.birthDateUnknown")}</Typography><Typography variant="body2">{t("animals.weight", { value: animal.weight == null ? t("common.notRecorded") : t("common.kilograms", { value: animal.weight }) })}</Typography><Typography variant="body2">{t("animals.esp32", { value: animal.esp32_device?.device_identifier ?? t("common.notAssigned") })}</Typography><Typography variant="body2">{t("animals.battery", { value: animal.esp32_device?.battery_level == null ? "—" : t("common.percent", { value: animal.esp32_device.battery_level }) })}</Typography></Stack></Paper></Grid>)}</Grid>
+    {animals.data?.length ? <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" role="group" aria-label={t("movements.filterLabel")}>{(["herd", "left", "all"] as const).map((value) => <Chip key={value} label={t(`movements.filter.${value}`, { count: value === "all" ? animals.data.length : animals.data.filter((animal) => (value === "herd") === inHerd(animal)).length })} color={herdFilter === value ? "primary" : "default"} onClick={() => setHerdFilter(value)} sx={{ minHeight: 36 }} />)}</Stack> : null}
+    <Grid container spacing={2}>{shownAnimals.map((animal) => <Grid item xs={12} md={6} lg={4} key={animal.id}><Paper elevation={0} component={RouterLink} to={`/animals/${animal.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", height: "100%", display: "block", color: "inherit", textDecoration: "none", "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack spacing={1.25}><Stack direction="row" justifyContent="space-between" spacing={1}><Typography variant="h6">{animal.name ?? animal.ear_tag}</Typography><Chip label={enumLabel("animalStatus", animal.status)} size="small" color={animal.status === "ACTIVE" ? "success" : "warning"} /></Stack><Typography color="text.secondary">{animal.ear_tag} · {enumLabel("species", animal.species)}{animal.sex ? ` · ${enumLabel("sex", animal.sex)}` : ""}{animal.breed ? ` · ${breedLabel(animal.breed)}` : ""}</Typography><Typography variant="body2">{animal.birth_date ? t("animals.born", { date: formatDate(animal.birth_date), age: formatAge(animal.birth_date) }) : t("common.birthDateUnknown")}</Typography><Typography variant="body2">{t("animals.weight", { value: animal.weight == null ? t("common.notRecorded") : t("common.kilograms", { value: animal.weight }) })}</Typography><Typography variant="body2">{t("animals.esp32", { value: animal.esp32_device?.device_identifier ?? t("common.notAssigned") })}</Typography><Typography variant="body2">{t("animals.battery", { value: animal.esp32_device?.battery_level == null ? "—" : t("common.percent", { value: animal.esp32_device.battery_level }) })}</Typography></Stack></Paper></Grid>)}</Grid>
     {animals.data?.length === 0 ? <Alert severity="info">{t("animals.empty")}</Alert> : null}
+    {animals.data?.length && shownAnimals.length === 0 ? <Typography color="text.secondary">{t("movements.filterEmpty")}</Typography> : null}
   </Stack></Container>;
 }

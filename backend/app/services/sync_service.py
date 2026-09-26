@@ -98,6 +98,10 @@ class SyncService:
             await self._project_farm(event.payload)
         elif event.event_type == "animal.snapshot":
             await self._project_animal(event.payload)
+        elif event.event_type == "animal.deleted":
+            animal = await self.session.get(Animal, UUID(event.payload["id"]))
+            if animal is not None:
+                await self.session.delete(animal)
         elif event.event_type == "gateway.snapshot":
             await self._project_gateway(event.payload)
         elif event.event_type == "esp32.snapshot":

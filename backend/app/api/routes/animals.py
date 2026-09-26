@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_async_session, get_current_user
@@ -317,3 +317,16 @@ async def add_movement(
     except FarmPulseError as error:
         raise http_error(error) from error
     return MovementRead.model_validate(movement)
+
+
+@router.delete("/{animal_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_animal(
+    animal_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    try:
+        await LivestockService(session).delete_animal(animal_id, current_user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -5,11 +5,14 @@ from dataclasses import field as dataclass_field
 from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+import app.models  # noqa: F401  (every table must be known to measure a record)
+from app.core.exceptions import Conflict, PermissionDenied, ResourceNotFound, SpatialRuleViolation
 from app.core.permissions import (
+    FARM_OWNER,
     FarmPermissionSnapshot,
     can_manage_animals,
     can_manage_health,
@@ -18,6 +21,7 @@ from app.core.permissions import (
     is_system_administrator,
 )
 from app.core.time import farm_today
+from app.database.base import Base
 from app.models.animal import Animal, AnimalOrigin, Esp32Device, Movement, MovementType
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
 from app.models.telemetry import (
@@ -56,6 +60,9 @@ from app.schemas.livestock import (
     SensorMeasurementRead,
 )
 from app.services.sync_service import SyncService
+
+# Not part of an animal's record: its collar (detached) and its weights (counted apart).
+RECORD_FREE_TABLES = {"esp32_devices", "animal_weights"}
 
 # An animal that left the herd; a new ENTRY movement brings it back.
 LEFT_HERD_STATUSES = {"SOLD", "DECEASED"}
@@ -495,6 +502,58 @@ class LivestockService:
         device.animal_id = None
         await self.session.commit()
         return self._device_read(device)
+
+    async def delete_animal(self, animal_id: UUID, user: User) -> None:
+        """Correct a data-entry mistake: only an animal whose record is still empty.
+
+        An animal that really lived on the farm leaves it through a movement (sale,
+        culling, death) and keeps its record.
+        """
+        animal, _ = await self._animal_permission(animal_id, user)
+        if not is_system_administrator(user):
+            membership = await self.permissions.get_assignment(user.id, animal.farm_id)
+            if membership is None or membership.role_name != FARM_OWNER:
+                raise PermissionDenied("Only the farm owner can delete an animal")
+        if await self._record_size(animal.id):
+            raise Conflict(
+                "This animal already has a record (care, documents, movements, offspring…): "
+                "record its exit from the herd instead"
+            )
+        # Its collar becomes free again; the starting weight goes with the animal.
+        await self.session.execute(
+            update(Esp32Device)
+            .where(Esp32Device.animal_id == animal.id)
+            .values(animal_id=None, is_active=False)
+        )
+        await self.session.execute(delete(AnimalWeight).where(AnimalWeight.animal_id == animal.id))
+        farm_id = animal.farm_id
+        # Plain SQL delete: the ORM cascade would also delete the collar just freed.
+        self.session.expunge(animal)
+        await self.session.execute(delete(Animal).where(Animal.id == animal_id))
+        await SyncService(self.session).enqueue(
+            "animal.deleted", {"id": str(animal_id)}, farm_id=farm_id
+        )
+        await self.session.commit()
+
+    async def _record_size(self, animal_id: UUID) -> int:
+        """Rows about this animal, beyond its collar and its starting weight."""
+        total = 0
+        for table in Base.metadata.sorted_tables:
+            for foreign_key in table.foreign_keys:
+                target = foreign_key.column
+                if target.table.name != "animals" or target.name != "id":
+                    continue
+                if table.name in RECORD_FREE_TABLES:
+                    continue
+                total += await self.session.scalar(
+                    select(func.count()).select_from(table).where(foreign_key.parent == animal_id)
+                )
+        weights = await self.session.scalar(
+            select(func.count())
+            .select_from(AnimalWeight)
+            .where(AnimalWeight.animal_id == animal_id)
+        )
+        return total + max(0, (weights or 0) - 1)
 
     async def list_movements(self, animal_id: UUID, user: User) -> list[Movement]:
         animal, _ = await self._animal_permission(animal_id, user)
