@@ -1,5 +1,6 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -53,6 +54,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
     { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
     { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
+    { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
     ...(canManageUsers ? [
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },
     ] : []),
