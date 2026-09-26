@@ -17,7 +17,7 @@ from app.core.exceptions import (
     SpatialRuleViolation,
     UnsupportedFile,
 )
-from app.core.permissions import FARM_OWNER, READ_ONLY, SYSTEM_ADMIN
+from app.core.permissions import FARM_OWNER, READ_ONLY, SYSTEM_ADMIN, VETERINARIAN
 from app.core.time import farm_today
 from app.models.animal import Animal, AnimalOrigin
 from app.models.document import Document, DocumentCounter, DocumentSource
@@ -25,6 +25,7 @@ from app.models.user import User
 from app.models.veterinary import Diagnosis, Treatment, VetVisit
 from app.schemas.document import DocumentMeta, DocumentRead
 from app.services.audit import changes_between, record_action, snapshot
+from app.services.notification_service import notify_vet_act, publish
 from app.services.veterinary_service import VeterinaryService
 
 # Besides its author, who may edit or delete a document.
@@ -51,7 +52,8 @@ class DocumentService:
         source: DocumentSource = DocumentSource.UPLOAD,
         number: str | None = None,  # already reserved when printed on a generated PDF
     ) -> Document:
-        if await self.members.member_role(farm_id, user) == READ_ONLY:
+        role = await self.members.member_role(farm_id, user)
+        if role == READ_ONLY:
             raise PermissionDenied("Read-only members cannot add documents")
         if animal_id is not None:
             await self._check_animal(farm_id, animal_id)
@@ -87,6 +89,18 @@ class DocumentService:
             uploaded_by=user.id,
         )
         self.session.add(document)
+        notes = []
+        if role == VETERINARIAN and document.doc_type == "LAB_RESULT":
+            animal = await self.session.get(Animal, animal_id) if animal_id else None
+            notes = await notify_vet_act(
+                self.session,
+                vet=user,
+                farm_id=farm_id,
+                kind="VET_LAB_RESULT",
+                animal_id=animal_id,
+                animal_label=(animal.name or animal.ear_tag) if animal else None,
+                data={"title": document.title, "number": document.number},
+            )
         try:
             await self.session.commit()
         except Exception:
@@ -96,6 +110,7 @@ class DocumentService:
                     media.resolve(path).unlink(missing_ok=True)
             raise
         await self.session.refresh(document)
+        await publish(notes)
         return document
 
     async def add_scan(

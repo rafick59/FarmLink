@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PermissionDenied, SpatialRuleViolation
-from app.core.permissions import READ_ONLY
+from app.core.permissions import READ_ONLY, VETERINARIAN
 from app.models.animal import AnimalOrigin
 from app.models.health_records import (
     AnimalRecordMixin,
@@ -35,6 +35,7 @@ from app.schemas.health_records import (
     VaccinationCreate,
     VaccinationRead,
 )
+from app.services.notification_service import notify_vet_act, publish
 from app.services.veterinary_service import VeterinaryService
 
 
@@ -87,7 +88,19 @@ class HealthRecordService:
             **values,
         )
         self.session.add(record)
+        notes = []
+        if register.model is Screening and role == VETERINARIAN:
+            notes = await notify_vet_act(
+                self.session,
+                vet=user,
+                farm_id=animal.farm_id,
+                kind="VET_SCREENING",
+                animal_id=animal.id,
+                animal_label=animal.name or animal.ear_tag,
+                data={"disease": values.get("disease"), "result": values.get("result")},
+            )
         await self.session.commit()
+        await publish(notes)
         return record
 
     async def list(

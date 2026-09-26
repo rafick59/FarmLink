@@ -12,6 +12,7 @@ from app.core.logging import configure_logging
 from app.database.session import engine
 from app.mqtt.client import mqtt_client
 from app.services.development_seed import ensure_development_administrator
+from app.services.reminder_worker import reminder_worker
 from app.services.sync_service import cloud_sync_worker
 from app.websocket.routes import router as websocket_router
 
@@ -24,7 +25,9 @@ async def lifespan(_: FastAPI):
     await ensure_development_administrator()
     await mqtt_client.connect()
     await cloud_sync_worker.start()
+    await reminder_worker.start()
     yield
+    await reminder_worker.stop()
     await cloud_sync_worker.stop()
     await mqtt_client.disconnect()
     await close_redis()

@@ -44,6 +44,10 @@ class Farm(Base, TimestampMixin):
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     area_hectares: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(30), default=FarmStatus.ACTIVE.value, nullable=False)
+    # The admin stops every notification of the farm until switched back on.
+    notifications_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
     boundary: Mapped[object] = mapped_column(
         Geometry("POLYGON", srid=4326, spatial_index=False), nullable=False
     )
@@ -91,6 +95,10 @@ class UserFarmPermission(Base, TimestampMixin):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
+    # The admin stops this member's notifications until switched back on.
+    notifications_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=true(), nullable=False
     )
 
