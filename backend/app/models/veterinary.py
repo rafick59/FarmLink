@@ -4,7 +4,18 @@ import uuid
 from datetime import date, datetime
 from enum import Enum
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -102,3 +113,63 @@ class Treatment(Base, TimestampMixin):
     meat_free_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     verified_by_vet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class AnimalWatch(Base, TimestampMixin):
+    """« Sous surveillance renforcée »: a veterinarian makes the rules more sensitive
+    for an animal until a date (sensitivity 120 % = thresholds 20 % tighter)."""
+
+    __tablename__ = "animal_watch"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    animal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("animals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    vet_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    until: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    sensitivity_pct: Mapped[int] = mapped_column(Integer, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class HealthThreshold(Base, TimestampMixin):
+    """A farm-wide (animal_id NULL) or per-animal value of a health rule threshold."""
+
+    __tablename__ = "health_thresholds"
+    __table_args__ = (
+        Index(
+            "uq_health_thresholds_farm_rule",
+            "farm_id",
+            "rule",
+            unique=True,
+            postgresql_where=text("animal_id IS NULL"),
+        ),
+        Index(
+            "uq_health_thresholds_animal_rule",
+            "animal_id",
+            "rule",
+            unique=True,
+            postgresql_where=text("animal_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), nullable=False
+    )
+    animal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("animals.id", ondelete="CASCADE"), nullable=True
+    )
+    rule: Mapped[str] = mapped_column(String(60), nullable=False)
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

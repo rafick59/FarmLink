@@ -17,13 +17,14 @@ from app.models.telemetry import (
     ZoneEvent,
 )
 from app.models.user import Role, User, user_roles
-from app.models.veterinary import Diagnosis, Treatment
+from app.models.veterinary import AnimalWatch, Diagnosis, HealthThreshold, Treatment
 from app.models.zone import FarmZone
 
 __all__ = [
     "Alert",
     "Animal",
     "AnimalLocationHistory",
+    "AnimalWatch",
     "AnimalWeight",
     "AuditLog",
     "Base",
@@ -37,6 +38,7 @@ __all__ = [
     "FarmSite",
     "FarmZone",
     "GatewayReception",
+    "HealthThreshold",
     "HealthRecord",
     "InfrastructureDevice",
     "LoRaGateway",

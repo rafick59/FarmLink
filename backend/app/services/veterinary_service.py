@@ -21,7 +21,7 @@ from app.models.animal import Animal
 from app.models.business import Alert
 from app.models.farm import Farm
 from app.models.user import User
-from app.models.veterinary import Diagnosis, DiagnosisCode, Treatment
+from app.models.veterinary import AnimalWatch, Diagnosis, DiagnosisCode, Treatment
 from app.repositories.farm_permission_repository import FarmPermissionRepository
 from app.schemas.veterinary import (
     AlertFeedback,
@@ -29,12 +29,28 @@ from app.schemas.veterinary import (
     DiagnosisCreate,
     TreatmentCreate,
     TreatmentUpdate,
+    WatchCreate,
+    WatchRead,
     WithdrawalRead,
 )
 
 OPEN_BEFORE_DIAGNOSIS = {"ACTIVE", "READ"}
 # Roles that may note a treatment themselves; it stays « not verified » until a vet checks it.
 TREATMENT_NOTE_ROLES = {FARM_OWNER, FARM_MANAGER, FARM_WORKER, SYSTEM_ADMIN}
+
+
+async def active_watch(session: AsyncSession, animal_id: UUID) -> AnimalWatch | None:
+    """The animal's reinforced watch in force today, if any."""
+    statement = (
+        select(AnimalWatch)
+        .where(
+            AnimalWatch.animal_id == animal_id,
+            AnimalWatch.ended_at.is_(None),
+            AnimalWatch.until >= farm_today(),
+        )
+        .order_by(AnimalWatch.created_at.desc())
+    )
+    return await session.scalar(statement)
 
 
 def withdrawal_end(end_date: date, days: int) -> date:
@@ -88,7 +104,7 @@ class VeterinaryService:
 
     async def list_diagnoses(self, animal_id: UUID, user: User) -> list[Diagnosis]:
         animal = await self._animal(animal_id)
-        await self._member_role(animal.farm_id, user)
+        await self.member_role(animal.farm_id, user)
         statement = (
             select(Diagnosis)
             .where(Diagnosis.animal_id == animal.id)
@@ -100,7 +116,7 @@ class VeterinaryService:
 
     async def alert_feedback(self, alert_id: UUID, data: AlertFeedback, user: User) -> Alert:
         alert = await self._alert(alert_id)
-        if await self._member_role(alert.farm_id, user) == READ_ONLY:
+        if await self.member_role(alert.farm_id, user) == READ_ONLY:
             raise PermissionDenied("Read-only members cannot answer alerts")
         alert.farmer_feedback = data.feedback
         alert.feedback_by = user.id
@@ -157,7 +173,7 @@ class VeterinaryService:
 
     async def list_treatments(self, animal_id: UUID, user: User) -> list[Treatment]:
         animal = await self._animal(animal_id)
-        await self._member_role(animal.farm_id, user)
+        await self.member_role(animal.farm_id, user)
         statement = (
             select(Treatment)
             .where(Treatment.animal_id == animal.id)
@@ -198,7 +214,7 @@ class VeterinaryService:
 
     async def _treatment_author(self, farm_id: UUID, user: User) -> bool:
         """True when a veterinarian writes it (verified), False for a breeder's note."""
-        role = await self._member_role(farm_id, user)
+        role = await self.member_role(farm_id, user)
         if role == VETERINARIAN:
             return True
         if role in TREATMENT_NOTE_ROLES:
@@ -217,6 +233,74 @@ class VeterinaryService:
     def _compute_withdrawals(treatment: Treatment) -> None:
         treatment.milk_free_on = withdrawal_end(treatment.end_date, treatment.milk_withdrawal_days)
         treatment.meat_free_on = withdrawal_end(treatment.end_date, treatment.meat_withdrawal_days)
+
+    # --- reinforced watch -----------------------------------------------------------
+
+    async def start_watch(self, animal_id: UUID, data: WatchCreate, user: User) -> WatchRead:
+        animal = await self._animal(animal_id)
+        await self._require_veterinarian(animal.farm_id, user)
+        current = await active_watch(self.session, animal.id)
+        if current is not None:  # a new decision replaces the previous one
+            current.ended_at = datetime.now(timezone.utc)
+            current.ended_by = user.id
+        watch = AnimalWatch(
+            farm_id=animal.farm_id,
+            animal_id=animal.id,
+            vet_id=user.id,
+            until=farm_today() + timedelta(days=data.days),
+            reason=data.reason,
+            sensitivity_pct=data.sensitivity_pct,
+        )
+        self.session.add(watch)
+        await self.session.commit()
+        return self._watch_read(watch, animal)
+
+    async def stop_watch(self, animal_id: UUID, user: User) -> None:
+        animal = await self._animal(animal_id)
+        await self._require_veterinarian(animal.farm_id, user)
+        current = await active_watch(self.session, animal.id)
+        if current is None:
+            raise ResourceNotFound("This animal is not under watch")
+        current.ended_at = datetime.now(timezone.utc)
+        current.ended_by = user.id
+        await self.session.commit()
+
+    async def current_watch(self, animal_id: UUID, user: User) -> WatchRead | None:
+        animal = await self._animal(animal_id)
+        await self.member_role(animal.farm_id, user)
+        watch = await active_watch(self.session, animal.id)
+        return None if watch is None else self._watch_read(watch, animal)
+
+    async def farm_watches(self, farm_id: UUID) -> list[WatchRead]:
+        statement = (
+            select(AnimalWatch, Animal)
+            .join(Animal, Animal.id == AnimalWatch.animal_id)
+            .where(
+                AnimalWatch.farm_id == farm_id,
+                AnimalWatch.ended_at.is_(None),
+                AnimalWatch.until >= farm_today(),
+            )
+            .order_by(AnimalWatch.until, Animal.ear_tag)
+        )
+        return [
+            self._watch_read(watch, animal)
+            for watch, animal in await self.session.execute(statement)
+        ]
+
+    @staticmethod
+    def _watch_read(watch: AnimalWatch, animal: Animal) -> WatchRead:
+        return WatchRead(
+            id=watch.id,
+            farm_id=watch.farm_id,
+            animal_id=animal.id,
+            ear_tag=animal.ear_tag,
+            animal_name=animal.name,
+            vet_id=watch.vet_id,
+            until=watch.until,
+            days_left=(watch.until - farm_today()).days,
+            reason=watch.reason,
+            sensitivity_pct=watch.sensitivity_pct,
+        )
 
     # --- helpers -------------------------------------------------------------------
 
@@ -253,7 +337,7 @@ class VeterinaryService:
             if alert.status in OPEN_BEFORE_DIAGNOSIS:
                 alert.status = "IN_PROGRESS"
 
-    async def _member_role(self, farm_id: UUID, user: User) -> str:
+    async def member_role(self, farm_id: UUID, user: User) -> str:
         """The user's role on the farm (SYSTEM_ADMIN for administrators)."""
         if await self.session.get(Farm, farm_id) is None:
             raise ResourceNotFound("Farm not found")
@@ -266,7 +350,7 @@ class VeterinaryService:
 
     async def _require_veterinarian(self, farm_id: UUID, user: User) -> None:
         # A medical act: only the farm's veterinarians, system administrators included.
-        if await self._member_role(farm_id, user) != VETERINARIAN:
+        if await self.member_role(farm_id, user) != VETERINARIAN:
             raise PermissionDenied("Only a veterinarian of this farm can do this")
 
     async def _animal(self, animal_id: UUID) -> Animal:

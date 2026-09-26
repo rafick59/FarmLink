@@ -120,3 +120,40 @@ class WithdrawalRead(BaseModel):
     milk_withheld: bool
     meat_withheld: bool
     verified_by_vet: bool
+
+
+class ThresholdRead(BaseModel):
+    rule: str
+    unit: str
+    default: float
+    minimum: float
+    maximum: float
+    per_animal: bool
+    farm_value: float | None
+    animal_value: float | None
+    value: float
+
+
+class ThresholdsUpdate(BaseModel):
+    """New values by rule; null resets a rule to the level above (farm, then default)."""
+
+    values: dict[str, float | None]
+
+
+class WatchCreate(BaseModel):
+    days: int = Field(ge=1, le=60)
+    reason: str = Field(min_length=3, max_length=2000)
+    sensitivity_pct: int = Field(default=120, ge=100, le=200)
+
+
+class WatchRead(BaseModel):
+    id: UUID
+    farm_id: UUID
+    animal_id: UUID
+    ear_tag: str
+    animal_name: str | None
+    vet_id: UUID | None
+    until: date
+    days_left: int
+    reason: str
+    sensitivity_pct: int

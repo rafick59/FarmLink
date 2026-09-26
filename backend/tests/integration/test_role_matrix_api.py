@@ -11,6 +11,8 @@
 | Retour « c'était vrai / fausse »     | oui   | oui     | oui     | oui  | non     | non         |
 | Saisir un diagnostic                 | non   | non     | non     | oui  | non     | non         |
 | Noter / prescrire un traitement (1)  | oui   | oui     | oui     | oui  | non     | non         |
+| Régler les seuils d'alerte santé     | oui   | non     | non     | oui  | non     | non         |
+| Mettre sous surveillance renforcée   | non   | non     | non     | oui  | non     | non         |
 
 « admin » = FARM_OWNER, « éleveur » = FARM_MANAGER, « ouvrier » = FARM_WORKER (éleveur
 aux droits réduits, comportement existant conservé), « autre ferme » = vétérinaire
@@ -113,6 +115,22 @@ async def record_treatment(api: AsyncClient, s: Setting, user: User) -> Response
     )
 
 
+async def set_thresholds(api: AsyncClient, s: Setting, user: User) -> Response:
+    return await api.put(
+        f"/farms/{s.home.id}/thresholds",
+        json={"values": {"RUMINATION_WATCH_PCT": 85}},
+        headers=auth(user),
+    )
+
+
+async def watch(api: AsyncClient, s: Setting, user: User) -> Response:
+    return await api.post(
+        f"/animals/{s.animal.id}/watch",
+        json={"days": 7, "reason": "Surveillance"},
+        headers=auth(user),
+    )
+
+
 MATRIX: dict[str, tuple[Request, set[str]]] = {
     "voir": (view, {"admin", "eleveur", "ouvrier", "veterinaire", "lecture"}),
     "acquitter": (acknowledge, {"admin", "eleveur", "ouvrier", "veterinaire"}),
@@ -123,9 +141,11 @@ MATRIX: dict[str, tuple[Request, set[str]]] = {
     "retour_alerte": (feedback, {"admin", "eleveur", "ouvrier", "veterinaire"}),
     "diagnostiquer": (diagnose, {"veterinaire"}),
     "traitement": (record_treatment, {"admin", "eleveur", "ouvrier", "veterinaire"}),
+    "seuils": (set_thresholds, {"admin", "veterinaire"}),
+    "surveillance": (watch, {"veterinaire"}),
 }
 # Medical acts: reserved to the farm's veterinarians, even for system administrators.
-VETERINARIAN_ONLY = {"diagnostiquer"}
+VETERINARIAN_ONLY = {"diagnostiquer", "surveillance"}
 CASES = [
     pytest.param(action, role, role in allowed, id=f"{action}-{role}")
     for action, (_, allowed) in MATRIX.items()

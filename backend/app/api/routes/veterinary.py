@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import FarmAccess, get_async_session, get_current_user, require_role
@@ -18,11 +18,16 @@ from app.schemas.veterinary import (
     AnimalDiagnosisCreate,
     DiagnosisCreate,
     DiagnosisRead,
+    ThresholdRead,
+    ThresholdsUpdate,
     TreatmentCreate,
     TreatmentRead,
     TreatmentUpdate,
+    WatchCreate,
+    WatchRead,
     WithdrawalRead,
 )
+from app.services.threshold_service import ThresholdService
 from app.services.veterinary_service import VeterinaryService
 
 router = APIRouter()
@@ -133,3 +138,81 @@ async def withdrawals(
     day: date | None = None,
 ) -> list[WithdrawalRead]:
     return await VeterinaryService(session).withdrawals(farm_id, day)
+
+
+@router.post(
+    "/animals/{animal_id}/watch", response_model=WatchRead, status_code=status.HTTP_201_CREATED
+)
+async def start_watch(
+    animal_id: UUID, data: WatchCreate, session: Session, user: CurrentUser
+) -> WatchRead:
+    try:
+        return await VeterinaryService(session).start_watch(animal_id, data, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.get("/animals/{animal_id}/watch", response_model=WatchRead | None)
+async def current_watch(animal_id: UUID, session: Session, user: CurrentUser) -> WatchRead | None:
+    try:
+        return await VeterinaryService(session).current_watch(animal_id, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.delete("/animals/{animal_id}/watch", status_code=status.HTTP_204_NO_CONTENT)
+async def stop_watch(animal_id: UUID, session: Session, user: CurrentUser) -> Response:
+    try:
+        await VeterinaryService(session).stop_watch(animal_id, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/farms/{farm_id}/watches", response_model=list[WatchRead])
+async def farm_watches(
+    farm_id: UUID,
+    session: Session,
+    _access: Annotated[FarmAccess, Depends(require_role())],
+) -> list[WatchRead]:
+    return await VeterinaryService(session).farm_watches(farm_id)
+
+
+@router.get("/farms/{farm_id}/thresholds", response_model=list[ThresholdRead])
+async def farm_thresholds(
+    farm_id: UUID, session: Session, user: CurrentUser
+) -> list[ThresholdRead]:
+    try:
+        return await ThresholdService(session).farm_thresholds(farm_id, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.put("/farms/{farm_id}/thresholds", response_model=list[ThresholdRead])
+async def set_farm_thresholds(
+    farm_id: UUID, data: ThresholdsUpdate, session: Session, user: CurrentUser
+) -> list[ThresholdRead]:
+    try:
+        return await ThresholdService(session).set_farm_thresholds(farm_id, data.values, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.get("/animals/{animal_id}/thresholds", response_model=list[ThresholdRead])
+async def animal_thresholds(
+    animal_id: UUID, session: Session, user: CurrentUser
+) -> list[ThresholdRead]:
+    try:
+        return await ThresholdService(session).animal_thresholds(animal_id, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.put("/animals/{animal_id}/thresholds", response_model=list[ThresholdRead])
+async def set_animal_thresholds(
+    animal_id: UUID, data: ThresholdsUpdate, session: Session, user: CurrentUser
+) -> list[ThresholdRead]:
+    try:
+        return await ThresholdService(session).set_animal_thresholds(animal_id, data.values, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
