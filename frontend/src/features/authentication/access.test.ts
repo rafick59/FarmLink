@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+
+import type { User } from "../../types/auth";
+import { canVisit, homePath, isReadOnly, isVeterinarianOnly } from "./access";
+
+function account(roles: string[], superuser = false): User {
+  return {
+    id: "u1",
+    email: "u@farm.tn",
+    full_name: "Test",
+    is_active: true,
+    is_superuser: superuser,
+    roles: roles.map((name, index) => ({ id: String(index), name })),
+  };
+}
+
+describe("veterinarian space", () => {
+  const vet = account(["VETERINARIAN"]);
+
+  it("gives a veterinarian-only account the animals and alerts pages", () => {
+    expect(isVeterinarianOnly(vet)).toBe(true);
+    expect(homePath(vet)).toBe("/animals");
+    expect(canVisit(vet, "/animals")).toBe(true);
+    expect(canVisit(vet, "/animals/1234")).toBe(true);
+    expect(canVisit(vet, "/alerts")).toBe(true);
+  });
+
+  it("keeps the other pages away from the veterinarian", () => {
+    for (const path of ["/dashboard", "/farms", "/farms/1", "/infrastructure", "/records", "/users", "/animals/births/new"]) {
+      expect(canVisit(vet, path)).toBe(false);
+    }
+    expect(canVisit(vet, "/animalsX")).toBe(false);
+  });
+
+  it("leaves the full application to mixed roles and administrators", () => {
+    const vetAndOwner = account(["VETERINARIAN", "FARM_OWNER"]);
+    expect(isVeterinarianOnly(vetAndOwner)).toBe(false);
+    expect(canVisit(vetAndOwner, "/infrastructure")).toBe(true);
+    expect(homePath(account(["FARM_MANAGER"]))).toBe("/dashboard");
+    expect(isVeterinarianOnly(account(["VETERINARIAN"], true))).toBe(false);
+    expect(isVeterinarianOnly(null)).toBe(false);
+  });
+
+  it("recognises read-only accounts", () => {
+    expect(isReadOnly(account(["READ_ONLY"]))).toBe(true);
+    expect(isReadOnly(vet)).toBe(false);
+  });
+});

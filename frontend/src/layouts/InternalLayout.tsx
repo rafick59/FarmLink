@@ -30,6 +30,7 @@ import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
+import { canVisit, isAdministrator, isVeterinarianOnly } from "../features/authentication/access";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
@@ -41,13 +42,10 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
   const navigate = useNavigate();
-  const isAdministrator = Boolean(
-    user?.is_superuser || user?.roles.some((role) => role.name === "SYSTEM_ADMIN"),
-  );
-  const canManageUsers = isAdministrator || Boolean(
+  const canManageUsers = isAdministrator(user) || Boolean(
     user?.roles.some((role) => role.name === "FARM_MANAGER" || role.name === "FARM_OWNER"),
   );
-  const navigation = [
+  const fullNavigation = [
     { label: t("nav.dashboard"), path: "/dashboard", icon: <DashboardIcon /> },
     { label: t("nav.farms"), path: "/farms", icon: <MapIcon /> },
     { label: t("nav.animals"), path: "/animals", icon: <PetsIcon /> },
@@ -58,6 +56,10 @@ export function InternalLayout({ children }: PropsWithChildren) {
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },
     ] : []),
   ];
+  // A veterinarian only sees what concerns the animals: the herd and the alerts.
+  const navigation = isVeterinarianOnly(user)
+    ? fullNavigation.filter((item) => canVisit(user, item.path))
+    : fullNavigation;
   const activeItem = navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
   const navigationContent = (afterNavigate?: () => void) => (
     <>

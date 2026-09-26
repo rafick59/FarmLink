@@ -12,17 +12,19 @@ import { FarmDetailPage } from "./pages/FarmDetailPage";
 import { FarmCreatePage } from "./pages/FarmCreatePage";
 import { OperationsSectionPage } from "./pages/OperationsSectionPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
+import { homePath } from "./features/authentication/access";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { useAuthStore } from "./store/authStore";
 
 export default function App() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+  const user = useAuthStore((state) => state.user);
 
   return (
     <Routes>
       <Route
         path="/"
-        element={<Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />}
+        element={<Navigate to={isAuthenticated ? homePath(user) : "/login"} replace />}
       />
       <Route path="/login" element={<LoginPage />} />
       <Route

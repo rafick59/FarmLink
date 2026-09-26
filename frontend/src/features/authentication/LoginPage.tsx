@@ -34,6 +34,7 @@ import { FarmPulseLogo } from "../../components/brand/FarmPulseLogo";
 import { ColorModeSwitcher } from "../../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { company, hasCompanyContact, hasCompanyLocation } from "../../config/company";
+import { homePath } from "./access";
 import { useAuthStore } from "../../store/authStore";
 
 const loginSchema = z.object({
@@ -48,6 +49,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+  const user = useAuthStore((state) => state.user);
   const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
 
   const form = useForm<LoginFormValues>({
@@ -59,12 +61,12 @@ export function LoginPage() {
     mutationFn: login,
     onSuccess: (result) => {
       setSession(result.tokens, result.user);
-      navigate("/dashboard", { replace: true });
+      navigate(homePath(result.user), { replace: true });
     },
   });
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={homePath(user)} replace />;
   }
 
   const translucent = (opacity: number) => (theme: Theme) => alpha(theme.palette.common.white, opacity);
