@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -7,6 +7,7 @@ import "../../i18n";
 import { useAuthStore } from "../../store/authStore";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import type { FarmDocument } from "../../types/documents";
+import { deleteDocument } from "../../api/documentsApi";
 import { AnimalDocuments } from "./AnimalDocuments";
 
 const documents: FarmDocument[] = [
@@ -101,6 +102,21 @@ test("a veterinarian sees the cow's documents, filters them and can add some", a
   expect(screen.getByRole("button", { name: /Carnet sanitaire/ })).toBeInTheDocument();
   // Only the author (or the owner) may delete: here, the prescription only.
   expect(screen.getAllByRole("button", { name: "Supprimer" })).toHaveLength(1);
+
+  // Deleting asks first, in the application's own dialog; « Annuler » keeps the document.
+  await userEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+  const dialog = await screen.findByRole("dialog", { name: "Supprimer ce document ?" });
+  expect(dialog).toHaveTextContent("Ordonnance mammite");
+  expect(within(dialog).getByRole("button", { name: "Annuler" })).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(deleteDocument).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+  const again = await screen.findByRole("dialog");
+  await userEvent.click(within(again).getByRole("button", { name: "Supprimer" }));
+  await waitFor(() => expect(deleteDocument).toHaveBeenCalledWith("d1", expect.anything()));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
   await userEvent.click(screen.getByRole("button", { name: "Photo" }));
   await waitFor(() => expect(screen.queryByText("Ordonnance mammite")).not.toBeInTheDocument());

@@ -32,6 +32,7 @@ import {
   getAnimalDocuments,
   type GeneratedAnimalPdf,
 } from "../../api/documentsApi";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useFormatters } from "../../i18n/format";
 import { useAuthStore } from "../../store/authStore";
 import type { DocumentType, FarmDocument } from "../../types/documents";
@@ -106,6 +107,7 @@ export function AnimalDocuments({ animalId }: { animalId: string }) {
   const [filter, setFilter] = useState<DocumentType | null>(null);
   const [dialog, setDialog] = useState<"upload" | "scan" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<FarmDocument | null>(null);
   const canWrite = !isReadOnly(user);
   const canDeleteAny = isAdministrator(user) || Boolean(user?.roles.some((role) => role.name === "FARM_OWNER"));
 
@@ -128,8 +130,14 @@ export function AnimalDocuments({ animalId }: { animalId: string }) {
   const remove = useMutation({
     mutationFn: deleteDocument,
     onMutate: () => setActionError(null),
-    onSuccess: refresh,
-    onError: fail,
+    onSuccess: async () => {
+      setPendingDelete(null);
+      await refresh();
+    },
+    onError: (error) => {
+      setPendingDelete(null);
+      fail(error);
+    },
   });
 
   const all = documents.data ?? [];
@@ -220,9 +228,7 @@ export function AnimalDocuments({ animalId }: { animalId: string }) {
                           <span>
                             <IconButton
                               aria-label={t("documents.delete")}
-                              onClick={() => {
-                                if (window.confirm(t("documents.confirmDelete", { title: document.title }))) remove.mutate(document.id);
-                              }}
+                              onClick={() => setPendingDelete(document)}
                               disabled={!online || remove.isPending}
                               sx={{ width: 44, height: 44, ml: "auto" }}
                             >
@@ -239,6 +245,17 @@ export function AnimalDocuments({ animalId }: { animalId: string }) {
           </Grid>
         )}
       </Stack>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t("documents.confirmDeleteTitle")}
+        message={t("documents.confirmDelete", { title: pendingDelete?.title ?? "" })}
+        confirmLabel={t("documents.delete")}
+        cancelLabel={t("documents.cancel")}
+        destructive
+        pending={remove.isPending}
+        onConfirm={() => pendingDelete && remove.mutate(pendingDelete.id)}
+        onClose={() => setPendingDelete(null)}
+      />
       {dialog ? (
         <UploadDocumentDialog
           animalId={animalId}
