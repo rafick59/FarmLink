@@ -13,6 +13,7 @@ import { BackIcon } from "../components/BackIcon";
 import { AnimalTrackingMap } from "../components/map/AnimalTrackingMap";
 import { EditAnimalDialog } from "../features/animals/EditAnimalDialog";
 import { FamilyTree } from "../features/animals/FamilyTree";
+import { AnimalDocuments } from "../features/documents/AnimalDocuments";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
@@ -49,6 +50,7 @@ export function AnimalDetailPage() {
         {editing ? <EditAnimalDialog animal={animal} open={editing} onClose={() => setEditing(false)} /> : null}
         {offFarm ? <Stat label={t("animals.birthDate")} value={animal.birth_date ? `${formatDate(animal.birth_date)} · ${formatAge(animal.birth_date)}` : t("common.birthDateUnknown")} /> : <Grid container spacing={2}><Grid item xs={12} sm={6} md={3}><Stat label={t("animals.birthDate")} value={animal.birth_date ? `${formatDate(animal.birth_date)} · ${formatAge(animal.birth_date)}` : t("common.birthDateUnknown")} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.esp32")} value={animal.esp32_device?.device_identifier ?? t("common.notAssigned")} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.battery")} value={animal.esp32_device?.battery_level == null ? t("animalDetail.noTelemetry") : t("common.percent", { value: animal.esp32_device.battery_level })} /></Grid><Grid item xs={12} sm={6} md={3}><Stat label={t("animalDetail.lastContact")} value={animal.esp32_device?.last_seen_at ? formatDateTime(animal.esp32_device.last_seen_at) : t("common.never")} /></Grid></Grid>}
         <FamilyTree animalId={animal.id} />
+        {offFarm ? null : <AnimalDocuments animalId={animal.id} />}
         {offFarm ? null : <>
         <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><AnimalTrackingMap currentLocation={location} history={history} /></Paper>
         {location ? <Typography color="text.secondary">{t("animalDetail.latestPosition", { lat: location.latitude.toFixed(6), lon: location.longitude.toFixed(6), date: formatDateTime(location.measured_at) })}</Typography> : <Alert severity="info">{t("animalDetail.noLocation")}</Alert>}
