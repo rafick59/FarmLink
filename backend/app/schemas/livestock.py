@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.core.time import farm_today
 
 AnimalSpecies = Literal["COW", "SHEEP", "GOAT"]
 AnimalSex = Literal["FEMALE", "MALE"]
@@ -17,17 +18,10 @@ AnimalStatus = Literal[
 MAX_ANIMAL_AGE_YEARS = 40
 
 
-def _farm_today() -> date:
-    try:
-        return datetime.now(ZoneInfo("Africa/Tunis")).date()
-    except ZoneInfoNotFoundError:
-        return datetime.now(UTC).date()
-
-
 def _check_birth_date(value: date | None) -> date | None:
     if value is None:
         return value
-    today = _farm_today()
+    today = farm_today()
     if value > today:
         raise ValueError("The birth date cannot be in the future")
     if value.year < today.year - MAX_ANIMAL_AGE_YEARS:

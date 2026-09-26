@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -8,20 +8,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import Conflict, PermissionDenied, ResourceNotFound, SpatialRuleViolation
 from app.core.permissions import (
+    FARM_MANAGER,
+    FARM_OWNER,
+    FARM_WORKER,
     READ_ONLY,
     SYSTEM_ADMIN,
     VETERINARIAN,
     is_system_administrator,
 )
+from app.core.time import farm_today
 from app.models.animal import Animal
 from app.models.business import Alert
 from app.models.farm import Farm
 from app.models.user import User
-from app.models.veterinary import Diagnosis, DiagnosisCode
+from app.models.veterinary import Diagnosis, DiagnosisCode, Treatment
 from app.repositories.farm_permission_repository import FarmPermissionRepository
-from app.schemas.veterinary import AlertFeedback, AnimalDiagnosisCreate, DiagnosisCreate
+from app.schemas.veterinary import (
+    AlertFeedback,
+    AnimalDiagnosisCreate,
+    DiagnosisCreate,
+    TreatmentCreate,
+    TreatmentUpdate,
+    WithdrawalRead,
+)
 
 OPEN_BEFORE_DIAGNOSIS = {"ACTIVE", "READ"}
+# Roles that may note a treatment themselves; it stays « not verified » until a vet checks it.
+TREATMENT_NOTE_ROLES = {FARM_OWNER, FARM_MANAGER, FARM_WORKER, SYSTEM_ADMIN}
+
+
+def withdrawal_end(end_date: date, days: int) -> date:
+    """First day milk or meat may be delivered again: last treatment day + withdrawal."""
+    return end_date + timedelta(days=days)
 
 
 class VeterinaryService:
@@ -89,6 +107,116 @@ class VeterinaryService:
         alert.feedback_at = datetime.now(timezone.utc)
         await self.session.commit()
         return alert
+
+    # --- treatments ----------------------------------------------------------------
+
+    async def add_treatment(self, animal_id: UUID, data: TreatmentCreate, user: User) -> Treatment:
+        animal = await self._animal(animal_id)
+        verified = await self._treatment_author(animal.farm_id, user)
+        if data.diagnosis_id is not None:
+            diagnosis = await self.session.get(Diagnosis, data.diagnosis_id)
+            if diagnosis is None or diagnosis.animal_id != animal.id:
+                raise SpatialRuleViolation("This diagnosis is about another animal")
+
+        treatment = Treatment(
+            farm_id=animal.farm_id,
+            animal_id=animal.id,
+            recorded_by=user.id,
+            **data.model_dump(),
+        )
+        self._sign(treatment, user, verified)
+        self._compute_withdrawals(treatment)
+        self.session.add(treatment)
+        await self.session.commit()
+        return treatment
+
+    async def update_treatment(
+        self, animal_id: UUID, treatment_id: UUID, data: TreatmentUpdate, user: User
+    ) -> Treatment:
+        treatment = await self.session.get(Treatment, treatment_id)
+        if treatment is None or treatment.animal_id != animal_id:
+            raise ResourceNotFound("Treatment not found")
+        verified = await self._treatment_author(treatment.farm_id, user)
+        if treatment.verified_by_vet and not verified:
+            raise PermissionDenied("Only a veterinarian can change a verified treatment")
+
+        changes = {
+            field: value
+            for field, value in data.model_dump(exclude_unset=True).items()
+            if value is not None
+        }
+        start = changes.get("start_date", treatment.start_date)
+        if changes.get("end_date", treatment.end_date) < start:
+            raise SpatialRuleViolation("The treatment cannot end before it starts")
+        for field, value in changes.items():
+            setattr(treatment, field, value)
+        self._sign(treatment, user, verified)
+        self._compute_withdrawals(treatment)
+        await self.session.commit()
+        return treatment
+
+    async def list_treatments(self, animal_id: UUID, user: User) -> list[Treatment]:
+        animal = await self._animal(animal_id)
+        await self._member_role(animal.farm_id, user)
+        statement = (
+            select(Treatment)
+            .where(Treatment.animal_id == animal.id)
+            .order_by(Treatment.start_date.desc(), Treatment.created_at.desc())
+        )
+        return list(await self.session.scalars(statement))
+
+    async def withdrawals(self, farm_id: UUID, day: date | None = None) -> list[WithdrawalRead]:
+        """Treatments whose milk or meat withdrawal is still running on `day` (default today)."""
+        day = day or farm_today()
+        statement = (
+            select(Treatment, Animal.ear_tag, Animal.name)
+            .join(Animal, Animal.id == Treatment.animal_id)
+            .where(
+                Treatment.farm_id == farm_id,
+                Treatment.start_date <= day,
+                (Treatment.milk_free_on > day) | (Treatment.meat_free_on > day),
+            )
+            .order_by(Treatment.milk_free_on.desc(), Animal.ear_tag)
+        )
+        return [
+            WithdrawalRead(
+                day=day,
+                treatment_id=treatment.id,
+                animal_id=treatment.animal_id,
+                ear_tag=ear_tag,
+                animal_name=name,
+                product=treatment.product,
+                end_date=treatment.end_date,
+                milk_free_on=treatment.milk_free_on,
+                meat_free_on=treatment.meat_free_on,
+                milk_withheld=treatment.milk_free_on > day,
+                meat_withheld=treatment.meat_free_on > day,
+                verified_by_vet=treatment.verified_by_vet,
+            )
+            for treatment, ear_tag, name in await self.session.execute(statement)
+        ]
+
+    async def _treatment_author(self, farm_id: UUID, user: User) -> bool:
+        """True when a veterinarian writes it (verified), False for a breeder's note."""
+        role = await self._member_role(farm_id, user)
+        if role == VETERINARIAN:
+            return True
+        if role in TREATMENT_NOTE_ROLES:
+            return False
+        raise PermissionDenied("You cannot record treatments for this farm")
+
+    @staticmethod
+    def _sign(treatment: Treatment, user: User, verified: bool) -> None:
+        if verified:
+            treatment.verified_by_vet = True
+            treatment.vet_id = user.id
+        else:
+            treatment.verified_by_vet = False
+
+    @staticmethod
+    def _compute_withdrawals(treatment: Treatment) -> None:
+        treatment.milk_free_on = withdrawal_end(treatment.end_date, treatment.milk_withdrawal_days)
+        treatment.meat_free_on = withdrawal_end(treatment.end_date, treatment.meat_withdrawal_days)
 
     # --- helpers -------------------------------------------------------------------
 

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,17 @@ class DiagnosisSeverity(str, Enum):
     SEVERE = "SEVERE"
 
 
+class TreatmentRoute(str, Enum):
+    ORAL = "ORAL"
+    INTRAMUSCULAR = "INTRAMUSCULAR"
+    INTRAVENOUS = "INTRAVENOUS"
+    SUBCUTANEOUS = "SUBCUTANEOUS"
+    INTRAMAMMARY = "INTRAMAMMARY"
+    INTRAUTERINE = "INTRAUTERINE"
+    TOPICAL = "TOPICAL"
+    OTHER = "OTHER"
+
+
 class Diagnosis(Base, TimestampMixin):
     """A veterinarian's medical conclusion about an animal, optionally for an alert."""
 
@@ -52,4 +63,42 @@ class Diagnosis(Base, TimestampMixin):
     diagnosis: Mapped[str] = mapped_column(String(40), nullable=False)
     other_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Treatment(Base, TimestampMixin):
+    """A treatment, prescribed by a veterinarian or noted by the breeder (unverified).
+
+    Milk and meat may be delivered again from `milk_free_on` / `meat_free_on`
+    (last treatment day + withdrawal days).
+    """
+
+    __tablename__ = "treatments"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    animal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("animals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    diagnosis_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("diagnoses.id", ondelete="SET NULL"), nullable=True
+    )
+    vet_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    product: Mapped[str] = mapped_column(String(160), nullable=False)
+    route: Mapped[str] = mapped_column(String(20), nullable=False)
+    dose: Mapped[str] = mapped_column(String(80), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    milk_withdrawal_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    meat_withdrawal_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    milk_free_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    meat_free_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    verified_by_vet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

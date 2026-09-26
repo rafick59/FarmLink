@@ -10,16 +10,19 @@
 | Inviter                              | oui   | non     | non     | non  | non     | non         |
 | Retour « c'était vrai / fausse »     | oui   | oui     | oui     | oui  | non     | non         |
 | Saisir un diagnostic                 | non   | non     | non     | oui  | non     | non         |
+| Noter / prescrire un traitement (1)  | oui   | oui     | oui     | oui  | non     | non         |
 
 « admin » = FARM_OWNER, « éleveur » = FARM_MANAGER, « ouvrier » = FARM_WORKER (éleveur
 aux droits réduits, comportement existant conservé), « autre ferme » = vétérinaire
 d'une autre ferme. Le diagnostic est un acte médical : même l'administrateur système
 est refusé.
+(1) Seul le traitement saisi par un vétérinaire est « vérifié ».
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import date
 
 import pytest
 from httpx import AsyncClient, Response
@@ -93,6 +96,23 @@ async def diagnose(api: AsyncClient, s: Setting, user: User) -> Response:
     )
 
 
+async def record_treatment(api: AsyncClient, s: Setting, user: User) -> Response:
+    day = date.today().isoformat()
+    return await api.post(
+        f"/animals/{s.animal.id}/treatments",
+        json={
+            "product": "Produit",
+            "route": "ORAL",
+            "dose": "10 ml",
+            "start_date": day,
+            "end_date": day,
+            "milk_withdrawal_days": 0,
+            "meat_withdrawal_days": 0,
+        },
+        headers=auth(user),
+    )
+
+
 MATRIX: dict[str, tuple[Request, set[str]]] = {
     "voir": (view, {"admin", "eleveur", "ouvrier", "veterinaire", "lecture"}),
     "acquitter": (acknowledge, {"admin", "eleveur", "ouvrier", "veterinaire"}),
@@ -102,6 +122,7 @@ MATRIX: dict[str, tuple[Request, set[str]]] = {
     "inviter": (invite, {"admin"}),
     "retour_alerte": (feedback, {"admin", "eleveur", "ouvrier", "veterinaire"}),
     "diagnostiquer": (diagnose, {"veterinaire"}),
+    "traitement": (record_treatment, {"admin", "eleveur", "ouvrier", "veterinaire"}),
 }
 # Medical acts: reserved to the farm's veterinarians, even for system administrators.
 VETERINARIAN_ONLY = {"diagnostiquer"}
