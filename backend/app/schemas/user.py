@@ -32,6 +32,19 @@ class UserRead(BaseModel):
     id: UUID
     email: EmailStr
     full_name: str
+    phone: str | None = None
     is_active: bool
     is_superuser: bool
     roles: list[RoleRead] = Field(default_factory=list)
+
+
+class ProfileUpdate(BaseModel):
+    """What every account changes about itself."""
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    phone: str | None = Field(default=None, max_length=40)
+
+
+class OwnPasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

@@ -1,4 +1,5 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
+import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -60,7 +61,9 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const navigation = isVeterinarianOnly(user)
     ? fullNavigation.filter((item) => canVisit(user, item.path))
     : fullNavigation;
-  const activeItem = navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
+  const activeItem = location.pathname.startsWith("/profile")
+    ? { label: t("nav.profile") }
+    : navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
   const navigationContent = (afterNavigate?: () => void) => (
     <>
       <Toolbar sx={{ gap: 1.5 }}>
@@ -124,6 +127,14 @@ export function InternalLayout({ children }: PropsWithChildren) {
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
             <LanguageSwitcher />
             <ColorModeSwitcher />
+            <IconButton
+              aria-label={t("nav.profile")}
+              color={location.pathname.startsWith("/profile") ? "primary" : "inherit"}
+              onClick={() => navigate("/profile")}
+              sx={{ width: 44, height: 44 }}
+            >
+              <AccountCircleOutlinedIcon />
+            </IconButton>
             <Button
               variant="text"
               startIcon={<LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />}

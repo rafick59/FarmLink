@@ -9,6 +9,7 @@ import { AnimalDetailPage } from "./pages/AnimalDetailPage";
 import { BirthPage } from "./pages/BirthPage";
 import { RecordsPage } from "./pages/RecordsPage";
 import { FarmDetailPage } from "./pages/FarmDetailPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { FarmCreatePage } from "./pages/FarmCreatePage";
 import { OperationsSectionPage } from "./pages/OperationsSectionPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
@@ -133,6 +134,16 @@ export default function App() {
           <ProtectedRoute>
             <InternalLayout>
               <AlertsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <ProfilePage />
             </InternalLayout>
           </ProtectedRoute>
         }
