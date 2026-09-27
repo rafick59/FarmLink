@@ -9,6 +9,7 @@ import { AnimalsPage } from "./pages/AnimalsPage";
 import { AnimalDetailPage } from "./pages/AnimalDetailPage";
 import { BirthPage } from "./pages/BirthPage";
 import { CalendarPage } from "./pages/CalendarPage";
+import { TasksPage } from "./pages/TasksPage";
 import { RecordsPage } from "./pages/RecordsPage";
 import { FarmDetailPage } from "./pages/FarmDetailPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -137,6 +138,16 @@ export default function App() {
           <ProtectedRoute>
             <InternalLayout>
               <AlertsPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tasks"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <TasksPage />
             </InternalLayout>
           </ProtectedRoute>
         }
