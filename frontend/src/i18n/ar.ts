@@ -91,6 +91,7 @@ export const ar: Messages = {
     system: "تلقائي (حسب الجهاز)",
   },
   nav: {
+    acts: "الأعمال البيطرية",
     calendar: "الرزنامة",
     tasks: "المهام",
     profile: "ملفي الشخصي",
@@ -494,6 +495,9 @@ export const ar: Messages = {
     descendantsGeneration: "النسل – الجيل {{value}}",
   },
   calendar: {
+    previousDocument: "السابق",
+    nextDocument: "التالي",
+    openDocuments: "عرض الوثائق ({{count}})",
     title: "الرزنامة",
     subtitle: "ما قام به كل شخص يومًا بيوم، وما هو مبرمج.",
     subtitleHealth: "النشاط الصحي للمزرعة يومًا بيوم، وما هو مبرمج.",
@@ -1039,6 +1043,15 @@ export const ar: Messages = {
     error: "تعذّر البحث. أعد المحاولة.",
     offline: "دون اتصال: سيعود البحث مع شبكة الضيعة.",
     groups: { animals: "الحيوانات", tasks: "المهام", documents: "الوثائق", people: "الأشخاص", farms: "الضيعات" },
+  },
+  acts: {
+    title: "الأعمال البيطرية",
+    subtitle: "اللقاحات، أدوية الديدان، العلاجات، التشخيصات، الكشوفات والزيارات، من الأحدث إلى الأقدم.",
+    searchPlaceholder: "الحيوان، المنتج، المرض، البيطري…",
+    empty: "لا توجد أعمال في هذه الفترة.",
+    loadError: "تعذّر تحميل الأعمال.",
+    since: "الأعمال منذ {{date}}",
+    older: "عرض الأشهر الثلاثة السابقة",
   },
   apiErrors: {
     motherFemale: "يجب أن تكون الأم أنثى.",

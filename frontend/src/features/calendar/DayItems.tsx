@@ -90,28 +90,33 @@ function useDescribe() {
 const data = (item: CalendarItem) => item.data;
 const ACT_TYPES = new Set(["DIAGNOSIS", "TREATMENT", "VACCINATION", "DEWORMING", "SCREENING", "VISIT"]);
 
-export function DayItems({ items }: { items: CalendarItem[] }) {
+/** The lines of a day (calendar) or of a list of acts (withDate: the date instead of the hour). */
+export function DayItems({ items, withDate = false, emptyText }: { items: CalendarItem[]; withDate?: boolean; emptyText?: string }) {
   const { t } = useTranslation();
   const describe = useDescribe();
   const actFacts = useActFacts();
-  if (items.length === 0) return <Typography color="text.secondary">{t("calendar.nothingThisDay")}</Typography>;
+  const { formatDate } = useFormatters();
+  if (items.length === 0) return <Typography color="text.secondary">{emptyText ?? t("calendar.nothingThisDay")}</Typography>;
   return (
     <Stack component="ul" spacing={0} sx={{ listStyle: "none", p: 0, m: 0 }}>
       {items.map((item) => {
         const { title, detail } = describe(item);
         const facts = item.kind === "done" ? actFacts(item) : [];
         const notes = item.kind === "done" && ACT_TYPES.has(item.type) ? text(item.data.notes) : "";
+        // One short line: what, on whom, its details in a single sentence, a paperclip.
+        const summary = [detail, ...facts.map((entry) => `${entry.label} : ${entry.value}`), notes].filter(Boolean).join(" · ");
+        const when = withDate ? formatDate(item.day) : item.at ? TIME.format(new Date(item.at)) : "";
         return (
           <Stack
             component="li"
             key={item.id}
-            direction={{ xs: "column", sm: "row" }}
-            spacing={{ xs: 0.5, sm: 1.5 }}
-            alignItems={{ sm: "center" }}
-            sx={{ py: 1.25, borderTop: 1, borderColor: "divider" }}
+            direction="row"
+            spacing={1.5}
+            alignItems="center"
+            sx={{ py: 1, borderTop: 1, borderColor: "divider" }}
           >
-            <Typography variant="body2" color="text.secondary" sx={{ minWidth: 48, fontVariantNumeric: "tabular-nums" }} dir="ltr">
-              {item.at ? TIME.format(new Date(item.at)) : "—"}
+            <Typography variant="body2" color="text.secondary" sx={{ minWidth: withDate ? 84 : 44, flexShrink: 0, fontVariantNumeric: "tabular-nums" }} dir="ltr">
+              {when}
             </Typography>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
@@ -124,28 +129,33 @@ export function DayItems({ items }: { items: CalendarItem[] }) {
                     {item.animal_label}
                   </Link>
                 ) : null}
+                {data(item).task_id ? (
+                  <Link component={RouterLink} to={`/tasks?task=${text(data(item).task_id)}`} underline="hover" variant="body2" sx={{ display: "inline-flex", alignItems: "center", minHeight: 32 }}>
+                    {t("tasks.open")}
+                  </Link>
+                ) : null}
               </Stack>
-              {detail ? <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{detail}</Typography> : null}
-              {facts.length ? (
-                <Box component="dl" sx={{ m: 0, mt: 0.5, display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.25 }}>
-                  {facts.map((entry) => (
-                    <Box key={entry.label} sx={{ display: "flex", gap: 0.5, fontSize: "0.9375rem" }}>
-                      <Box component="dt" sx={{ color: "text.secondary" }}>{entry.label} :</Box>
-                      <Box component="dd" dir="auto" sx={{ m: 0, fontWeight: 600, unicodeBidi: "isolate" }}>{entry.value}</Box>
-                    </Box>
-                  ))}
-                </Box>
+              {summary ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  dir="auto"
+                  title={summary}
+                  sx={{ overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                >
+                  {summary}
+                </Typography>
               ) : null}
-              {notes ? <Typography variant="body2" dir="auto" sx={{ mt: 0.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notes}</Typography> : null}
-              <ActDocuments documents={item.documents ?? []} />
-              {data(item).task_id ? (
-                <Link component={RouterLink} to={`/tasks?task=${text(data(item).task_id)}`} underline="hover" variant="body2" sx={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
-                  {t("tasks.open")}
-                </Link>
+              {item.actor_name ? (
+                <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.25, display: { xs: "flex", sm: "none" } }}>
+                  <Typography variant="caption">{item.actor_name}</Typography>
+                  <RoleBadge role={item.actor_role} />
+                </Stack>
               ) : null}
             </Box>
+            <ActDocuments documents={item.documents ?? []} />
             {item.actor_name ? (
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0, display: { xs: "none", sm: "flex" } }}>
                 <Typography variant="body2">{item.actor_name}</Typography>
                 <RoleBadge role={item.actor_role} />
               </Stack>
