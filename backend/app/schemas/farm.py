@@ -199,6 +199,7 @@ class FarmMemberAssign(BaseModel):
 class FarmEmployeeCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
+    phone: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=8, max_length=128)
     role_name: Literal["FARM_MANAGER", "FARM_WORKER"] = "FARM_WORKER"
 

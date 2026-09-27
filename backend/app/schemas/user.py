@@ -16,6 +16,7 @@ class RoleRead(BaseModel):
 class UserCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
+    phone: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=8, max_length=128)
     role_names: list[str] = Field(default_factory=list)
     is_active: bool = True

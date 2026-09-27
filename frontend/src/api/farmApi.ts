@@ -51,6 +51,7 @@ export async function createFarmEmployee(
   payload: {
     email: string;
     full_name: string;
+    phone?: string | null;
     password: string;
     role_name: "FARM_MANAGER" | "FARM_WORKER";
   },

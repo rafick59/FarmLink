@@ -4,6 +4,7 @@ import type { ListedUser, User } from "../types/auth";
 export type UserCreatePayload = {
   email: string;
   full_name: string;
+  phone?: string | null;
   password: string;
   role_names: string[];
 };

@@ -534,6 +534,8 @@ export const fr = {
     deleteError: "Impossible de supprimer le compte.",
     inactive: "Désactivé",
     noFarm: "Aucune ferme attachée",
+    passwordUnchanged: "Laisser vide pour garder le mot de passe actuel.",
+    passwordTooShort: "8 caractères minimum.",
     deactivate: "Désactiver",
     reactivate: "Réactiver",
     deactivateTitle: "Désactiver cet accès ?",
@@ -882,10 +884,10 @@ export const fr = {
   tasks: {
     title: "Tâches",
     subtitle: "Les travaux donnés et reçus à la ferme, avec leur date.",
-    give: "Donner une tâche",
+    give: "Créer une tâche",
     newTitle: "Nouvelle tâche",
     editTitle: "Modifier la tâche",
-    nobodyToAssign: "Personne à qui donner une tâche sur cette ferme.",
+    nobodyToAssign: "Personne pour qui créer une tâche sur cette ferme.",
     fields: {
       title: "Quoi faire",
       assignee: "Pour qui",

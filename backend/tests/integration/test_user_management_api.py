@@ -146,3 +146,45 @@ async def test_owner_lists_and_cancels_pending_invitations(
     assert (await api.delete(f"{url}/{created.json()['id']}", headers=headers)).status_code == 204
     assert (await api.get(url, headers=headers)).json() == []
     assert (await api.get(f"/invitations/{code}")).status_code == 404
+
+
+async def test_new_accounts_keep_their_phone_and_still_need_an_email(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    admin = await make_user(superuser=True)
+    owner = await make_user("FARM_OWNER", setting.home)
+
+    created = await api.post(
+        "/users",
+        json={
+            "email": "nouveau@farm.tn",
+            "full_name": "Nouveau Compte",
+            "phone": " +216 20 000 000 ",
+            "password": "motdepasse1",
+            "role_names": ["FARM_WORKER"],
+        },
+        headers=auth(admin),
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["phone"] == "+216 20 000 000"
+
+    employee = await api.post(
+        f"/farms/{setting.home.id}/employees",
+        json={
+            "email": "employe@farm.tn",
+            "full_name": "Employé Tel",
+            "phone": "+216 21 111 111",
+            "password": "motdepasse1",
+        },
+        headers=auth(owner),
+    )
+    assert employee.status_code == 201, employee.text
+    assert employee.json()["phone"] == "+216 21 111 111"
+
+    # The e-mail stays the login: an account without one is refused.
+    no_email = await api.post(
+        "/users",
+        json={"full_name": "Sans Mail", "password": "motdepasse1", "role_names": []},
+        headers=auth(admin),
+    )
+    assert no_email.status_code == 422

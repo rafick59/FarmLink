@@ -531,6 +531,8 @@ export const ar: Messages = {
     accountsError: "تعذّر تحميل حسابات المستخدمين.",
     inactive: "معطّل",
     noFarm: "لا توجد مزرعة مرتبطة",
+    passwordUnchanged: "اتركه فارغًا للاحتفاظ بكلمة المرور الحالية.",
+    passwordTooShort: "8 أحرف على الأقل.",
     deactivate: "تعطيل",
     reactivate: "إعادة التفعيل",
     deactivateTitle: "تعطيل هذا الوصول؟",
@@ -877,7 +879,7 @@ export const ar: Messages = {
   tasks: {
     title: "المهام",
     subtitle: "الأعمال المسندة والمستلمة في الضيعة، مع تاريخها.",
-    give: "إسناد مهمة",
+    give: "إنشاء مهمة",
     newTitle: "مهمة جديدة",
     editTitle: "تعديل المهمة",
     nobodyToAssign: "لا يوجد من تُسند إليه مهمة في هذه الضيعة.",

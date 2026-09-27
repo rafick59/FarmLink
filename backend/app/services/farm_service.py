@@ -487,6 +487,7 @@ class FarmService:
         user = User(
             email=data.email.lower(),
             full_name=data.full_name.strip(),
+            phone=(data.phone or "").strip() or None,
             hashed_password=get_password_hash(data.password),
             is_active=True,
             is_superuser=False,

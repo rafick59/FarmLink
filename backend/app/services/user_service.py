@@ -70,6 +70,7 @@ class UserService:
         user = User(
             email=payload.email.lower(),
             full_name=payload.full_name,
+            phone=(payload.phone or "").strip() or None,
             hashed_password=get_password_hash(payload.password),
             is_active=payload.is_active,
             is_superuser=payload.is_superuser,

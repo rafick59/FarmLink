@@ -36,7 +36,7 @@ import {
   updateFarmMember,
 } from "../api/farmApi";
 import { getFarms } from "../api/operationsApi";
-import { changeUserPassword, createUser, deleteUser, getUsers, updateUser } from "../api/usersApi";
+import { createUser, deleteUser, getUsers, updateUser } from "../api/usersApi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditAccountDialog } from "../features/users/EditAccountDialog";
 import { InvitationsPanel } from "../features/users/InvitationsPanel";
@@ -70,6 +70,7 @@ export function UserManagementPage() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const [accountRole, setAccountRole] = useState("FARM_WORKER");
   const [managerFarmId, setManagerFarmId] = useState("");
@@ -85,8 +86,6 @@ export function UserManagementPage() {
   const [userId, setUserId] = useState("");
   const [farmId, setFarmId] = useState("");
   const [farmRole, setFarmRole] = useState<FarmMemberRole>("FARM_WORKER");
-  const [passwordUserId, setPasswordUserId] = useState("");
-  const [newPassword, setNewPassword] = useState("");
   // Actions that ask for a confirmation first (application dialog, not window.confirm).
   const [memberAction, setMemberAction] = useState<{ member: FarmMember; action: "remove" | "deactivate" } | null>(null);
   const [accountAction, setAccountAction] = useState<{ account: User; action: "delete" | "deactivate" } | null>(null);
@@ -156,6 +155,7 @@ export function UserManagementPage() {
     onSuccess: () => {
       setFullName("");
       setEmail("");
+      setPhone("");
       setTemporaryPassword("");
       void refresh();
     },
@@ -165,12 +165,14 @@ export function UserManagementPage() {
       createFarmEmployee(managerFarmId, {
         full_name: fullName.trim(),
         email: email.trim(),
+        phone: phone.trim() || null,
         password: temporaryPassword,
         role_name: isFarmOwner ? managedCreateRole : "FARM_WORKER",
       }),
     onSuccess: () => {
       setFullName("");
       setEmail("");
+      setPhone("");
       setTemporaryPassword("");
       setManagedCreateRole("FARM_WORKER");
       void refresh();
@@ -234,14 +236,9 @@ export function UserManagementPage() {
       void refresh();
     },
   });
-  const passwordMutation = useMutation({
-    mutationFn: () => changeUserPassword(passwordUserId, newPassword),
-    onSuccess: () => setNewPassword(""),
-  });
   const deleteMutation = useMutation({
     mutationFn: deleteUser,
     onSuccess: () => {
-      if (passwordUserId) setPasswordUserId("");
       setAccountAction(null);
       void refresh();
     },
@@ -323,6 +320,14 @@ export function UserManagementPage() {
                   required
                   fullWidth
                   autoComplete="off"
+                />
+                <TextField
+                  label={t("profile.phone")}
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  fullWidth
+                  autoComplete="off"
+                  inputProps={{ inputMode: "tel", dir: "ltr" }}
                 />
                 <TextField
                   label={t("users.temporaryPassword")}
@@ -610,6 +615,7 @@ export function UserManagementPage() {
                 createMutation.mutate({
                   full_name: fullName.trim(),
                   email: email.trim(),
+                  phone: phone.trim() || null,
                   password: temporaryPassword,
                   role_names: [accountRole],
                 });
@@ -617,6 +623,7 @@ export function UserManagementPage() {
             >
               <TextField label={t("common.fullName")} value={fullName} onChange={(event) => setFullName(event.target.value)} required fullWidth autoComplete="off" />
               <TextField label={t("common.email")} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required fullWidth autoComplete="off" />
+              <TextField label={t("profile.phone")} value={phone} onChange={(event) => setPhone(event.target.value)} fullWidth autoComplete="off" inputProps={{ inputMode: "tel", dir: "ltr" }} />
               <TextField label={t("users.temporaryPassword")} type="password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} inputProps={{ minLength: 8 }} required fullWidth autoComplete="new-password" />
               <FormControl fullWidth>
                 <InputLabel id="account-role">{t("users.accountRole")}</InputLabel>
@@ -657,26 +664,6 @@ export function UserManagementPage() {
               <Button variant="contained" startIcon={<GroupAddIcon />} disabled={!userId || !farmId || assignMutation.isPending} onClick={() => assignMutation.mutate()}>{t("users.assign")}</Button>
             </Stack>
             {assignMutation.isError ? <Alert severity="error">{t("users.assignError")}</Alert> : null}
-          </Stack>
-        </Paper>
-        <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <LockResetIcon color="primary" />
-              <Typography variant="h6">{t("users.accountActions")}</Typography>
-            </Stack>
-            <Stack direction={{ xs: "column", lg: "row" }} spacing={1.5}>
-              <FormControl fullWidth>
-                <InputLabel id="password-user">{t("common.user")}</InputLabel>
-                <Select labelId="password-user" label={t("common.user")} value={passwordUserId} onChange={(event) => setPasswordUserId(event.target.value)}>
-                  {assignableUsers.map((user) => <MenuItem key={user.id} value={user.id}>{user.full_name} ({user.email})</MenuItem>)}
-                </Select>
-              </FormControl>
-              <TextField label={t("users.newPassword")} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} inputProps={{ minLength: 8 }} fullWidth autoComplete="new-password" />
-              <Button variant="outlined" startIcon={<LockResetIcon />} disabled={!passwordUserId || newPassword.length < 8 || passwordMutation.isPending} onClick={() => passwordMutation.mutate()}>{t("users.changePassword")}</Button>
-            </Stack>
-            {passwordMutation.isError ? <Alert severity="error">{t("users.passwordError")}</Alert> : null}
-            {passwordMutation.isSuccess ? <Alert severity="success">{t("users.passwordChanged")}</Alert> : null}
           </Stack>
         </Paper>
         <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
