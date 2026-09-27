@@ -139,3 +139,37 @@ async def test_a_breeder_vaccination_notifies_nobody(
     assert response.status_code == 201
     box = (await api.get("/me/notifications", headers=auth(owner))).json()
     assert box["items"] == []
+
+
+async def test_the_animal_record_has_weights_authors_and_act_documents(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = await make_user("FARM_OWNER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    animal = f"/animals/{setting.animal.id}"
+    vaccine = await api.post(
+        f"{animal}/vaccinations",
+        json={"administered_on": farm_today().isoformat(), "vaccine": "Bovilis BVD"},
+        headers=auth(vet),
+    )
+    label = await attach(api, setting.animal.id, auth(vet), vaccination_id=vaccine.json()["id"])
+    assert label.status_code == 201
+    weighed = await api.post(
+        "/weights",
+        json={
+            "animal_id": str(setting.animal.id),
+            "weight_kg": 512.5,
+            "measured_at": "2026-01-10T08:00:00Z",
+        },
+        headers=auth(owner),
+    )
+    assert weighed.status_code == 201, weighed.text
+
+    record = await api.get(f"{animal}/medical-record", headers=auth(owner))
+    assert record.status_code == 200
+    items = record.json()
+    shot = next(item for item in items if item["id"] == vaccine.json()["id"])
+    assert shot["author_name"] == vet.full_name
+    assert [document["id"] for document in shot["documents"]] == [label.json()["id"]]
+    weight = next(item for item in items if item["type"] == "WEIGHT")
+    assert weight["data"]["weight_kg"] == 512.5 and weight["author_name"] == owner.full_name
