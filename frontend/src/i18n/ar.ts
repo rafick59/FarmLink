@@ -1045,6 +1045,11 @@ export const ar: Messages = {
     },
     results: { PENDING: "في الانتظار", NEGATIVE: "سلبي", POSITIVE: "إيجابي", DOUBTFUL: "مشكوك فيه" },
   },
+  search: {
+    label: "بحث",
+    clear: "مسح البحث",
+    noResult: "لا توجد نتائج لـ «{{query}}».",
+  },
   apiErrors: {
     motherFemale: "يجب أن تكون الأم أنثى.",
     fatherMale: "يجب أن يكون الأب ذكرًا.",

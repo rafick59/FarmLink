@@ -1050,6 +1050,11 @@ export const fr = {
     },
     results: { PENDING: "En attente", NEGATIVE: "Négatif", POSITIVE: "Positif", DOUBTFUL: "Douteux" },
   },
+  search: {
+    label: "Rechercher",
+    clear: "Effacer la recherche",
+    noResult: "Aucun résultat pour « {{query}} ».",
+  },
   apiErrors: {
     motherFemale: "La mère doit être une femelle.",
     fatherMale: "Le père doit être un mâle.",
