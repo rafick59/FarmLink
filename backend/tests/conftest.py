@@ -11,3 +11,6 @@ sys.path.insert(0, str(ROOT))
 os.environ["APP_ENV"] = "test"
 os.environ["DEBUG"] = "false"
 os.environ["SECRET_KEY"] = "test-only-signing-key"
+# No real Web Push from the tests, even when the developer configured it.
+os.environ["VAPID_PUBLIC_KEY"] = ""
+os.environ["VAPID_PRIVATE_KEY"] = ""

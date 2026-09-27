@@ -968,6 +968,17 @@ export const fr = {
       saveError: "Le réglage n'a pas pu être enregistré.",
     },
   },
+  phone: {
+    title: "Notifications sur ce téléphone",
+    offHelp: "Recevez les tâches et les actes du vétérinaire comme un message du téléphone.",
+    enable: "Activer sur ce téléphone",
+    disable: "Désactiver sur ce téléphone",
+    onPush: "Activées : elles arrivent même application fermée (il faut Internet sur le téléphone).",
+    onLocal: "Activées quand l'application est ouverte, même sans Internet (WiFi de la ferme). Application fermée : indisponible pour l'instant (il faut Internet sur le téléphone et le push configuré sur le serveur).",
+    denied: "Ce téléphone a refusé les notifications : autorisez-les dans les réglages du navigateur pour ce site.",
+    unsupported: "Ce navigateur ne peut pas afficher de notifications ici (il faut une adresse HTTPS ou l'application installée).",
+    install: "Astuce : « Ajouter à l'écran d'accueil » depuis le menu du navigateur installe FarmPulse comme une application.",
+  },
   apiErrors: {
     motherFemale: "La mère doit être une femelle.",
     fatherMale: "Le père doit être un mâle.",

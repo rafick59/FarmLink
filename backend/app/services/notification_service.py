@@ -76,8 +76,15 @@ async def notify(
     created = []
     clean = {key: _plain(value) for key, value in data.items() if value is not None}
     for user_id in recipients:
+        # The clock now, not the transaction's start: the bell keeps the real order
+        # of several notifications made in one request.
         notification = Notification(
-            user_id=user_id, farm_id=farm_id, kind=kind, data=clean, link=link
+            user_id=user_id,
+            farm_id=farm_id,
+            kind=kind,
+            data=clean,
+            link=link,
+            created_at=datetime.now(timezone.utc),
         )
         session.add(notification)
         created.append(notification)

@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 10
     # Windows only: folder of the Pango DLLs (e.g. C:/msys64/mingw64/bin); auto-detected if empty.
     WEASYPRINT_DLL_DIRECTORIES: str | None = None
+    # Web Push (phone notifications when the app is closed). Empty = off; the app still
+    # notifies in the bell and on open screens. Keys: python -m app.services.push_service
+    VAPID_PUBLIC_KEY: str | None = None
+    VAPID_PRIVATE_KEY: str | None = None
+    VAPID_SUBJECT: str = "mailto:admin@farm.local"
     RASPBERRY_OFFLINE_TIMEOUT_SECONDS: int = 180
     LORA_NODE_OFFLINE_TIMEOUT_SECONDS: int = 300
 
