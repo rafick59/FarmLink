@@ -52,3 +52,17 @@ export function liveEventsUrl(token: string): string {
   url.search = `?token=${encodeURIComponent(token)}`;
   return url.toString();
 }
+
+/** Key for Web Push; null while phone notifications are off on the server. */
+export async function getPushPublicKey(): Promise<string | null> {
+  const { data } = await axiosClient.get<{ key: string | null }>("/push/public-key");
+  return data.key;
+}
+
+export async function savePushSubscription(subscription: PushSubscriptionJSON, language: string): Promise<void> {
+  await axiosClient.post("/me/push-subscriptions", { ...subscription, language });
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  await axiosClient.post("/me/push-subscriptions/remove", { endpoint });
+}

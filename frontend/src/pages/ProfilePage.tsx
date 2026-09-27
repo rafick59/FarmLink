@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { changeOwnPassword, updateProfile } from "../api/profileApi";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
+import { PhoneNotificationsPanel } from "../features/notifications/PhoneNotificationsPanel";
 
 const MIN_PASSWORD = 8;
 
@@ -143,6 +144,8 @@ export function ProfilePage() {
             </Box>
           </Stack>
         </Paper>
+
+        <PhoneNotificationsPanel />
       </Stack>
     </Container>
   );

@@ -25,12 +25,13 @@ import {
   type AppNotification,
 } from "../../api/notificationsApi";
 import { useFormatters } from "../../i18n/format";
+import { showPhoneNotification, syncPushSubscription } from "./phoneNotifications";
 import { useLiveEvents } from "./useLiveEvents";
 import { useNotificationText } from "./useNotificationText";
 
 /** Bell of the top bar: unread count, the list, and a message when one arrives. */
 export function NotificationBell() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatDateTime } = useFormatters();
   const describe = useNotificationText();
   const navigate = useNavigate();
@@ -40,8 +41,17 @@ export function NotificationBell() {
   const [toast, setToast] = useState<AppNotification | null>(null);
 
   useEffect(() => {
-    if (latest) setToast(latest);
+    if (!latest) return;
+    setToast(latest);
+    const { title, body } = describe(latest);
+    void showPhoneNotification(title, body, latest.id, latest.link);
+    // Only for a new notification, not when the language changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latest]);
+
+  useEffect(() => {
+    void syncPushSubscription(i18n.language);
+  }, [i18n.language]);
 
   const inbox = useQuery({ queryKey: ["notifications"], queryFn: getNotifications, refetchInterval: 120_000 });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["notifications"] });

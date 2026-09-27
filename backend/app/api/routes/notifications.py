@@ -4,16 +4,19 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import FarmAccess, get_async_session, get_current_user, require_role
+from app.core.config import get_settings
 from app.core.permissions import FARM_ADMINS
 from app.models.farm import Farm, UserFarmPermission
+from app.models.notification import PushSubscription
 from app.models.user import User
 from app.services.audit import record_action
 from app.services.notification_service import NotificationService
+from app.services.push_service import is_configured
 
 router = APIRouter()
 
@@ -25,6 +28,23 @@ FarmAdmin = Annotated[FarmAccess, Depends(require_role(*FARM_ADMINS))]
 
 class Switch(BaseModel):
     enabled: bool
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=4, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    """As the browser gives it (PushSubscription.toJSON()), plus the device's language."""
+
+    endpoint: str = Field(min_length=10, max_length=1000, pattern=r"^https://")
+    keys: PushKeys
+    language: str = Field(default="fr", pattern=r"^(fr|ar)$")
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
 
 
 @router.get("/me/notifications")
@@ -114,6 +134,44 @@ async def set_member_notifications(
         resource_type="member",
         resource_id=user_id,
         details={"member": person.full_name if person else None},
+    )
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/push/public-key")
+async def push_public_key(_user: CurrentUser) -> dict[str, str | None]:
+    """The key a phone needs to subscribe; null while Web Push is off on this server."""
+    return {"key": get_settings().VAPID_PUBLIC_KEY if is_configured() else None}
+
+
+@router.post("/me/push-subscriptions", status_code=status.HTTP_204_NO_CONTENT)
+async def subscribe_push(data: PushSubscriptionIn, session: Session, user: CurrentUser) -> Response:
+    """This phone receives my notifications (a phone used by someone else moves to me)."""
+    if not is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Web Push is off"
+        )
+    subscription = await session.scalar(
+        select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
+    )
+    if subscription is None:
+        subscription = PushSubscription(endpoint=data.endpoint, user_id=user.id)
+        session.add(subscription)
+    subscription.user_id = user.id
+    subscription.p256dh = data.keys.p256dh
+    subscription.auth = data.keys.auth
+    subscription.language = data.language
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/push-subscriptions/remove", status_code=status.HTTP_204_NO_CONTENT)
+async def unsubscribe_push(data: PushEndpoint, session: Session, user: CurrentUser) -> Response:
+    await session.execute(
+        delete(PushSubscription).where(
+            PushSubscription.endpoint == data.endpoint, PushSubscription.user_id == user.id
+        )
     )
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

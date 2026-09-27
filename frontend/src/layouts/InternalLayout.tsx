@@ -35,6 +35,7 @@ import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { canVisit, isAdministrator, isVeterinarianOnly } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
 import { useAuthStore } from "../store/authStore";
 
@@ -44,6 +45,10 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const { t } = useTranslation();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const clearSession = useAuthStore((state) => state.clearSession);
+  // A shared phone stops receiving the notifications of the person leaving.
+  const signOut = () => {
+    void forgetPushSubscription().finally(clearSession);
+  };
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
   const navigate = useNavigate();
@@ -147,7 +152,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
               variant="text"
               startIcon={<LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />}
               color="inherit"
-              onClick={clearSession}
+              onClick={signOut}
               sx={{ display: { xs: "none", sm: "inline-flex" } }}
             >
               {t("nav.signOut")}
@@ -155,7 +160,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
             <IconButton
               aria-label={t("nav.signOut")}
               color="inherit"
-              onClick={clearSession}
+              onClick={signOut}
               sx={{ display: { xs: "inline-flex", sm: "none" } }}
             >
               <LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />

@@ -8,10 +8,12 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
+import { registerServiceWorker } from "./features/notifications/phoneNotifications";
 import "./i18n";
 import { AppThemeProvider } from "./theme/AppThemeProvider";
 
 const queryClient = new QueryClient();
+registerServiceWorker();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
