@@ -63,6 +63,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/alembic.ini:/app/alembic.ini:ro
+      - backend-media:/app/media
     depends_on:
       postgis:
         condition: service_healthy
@@ -101,3 +102,4 @@ services:
 
 volumes:
   postgis-data:
+  backend-media:
