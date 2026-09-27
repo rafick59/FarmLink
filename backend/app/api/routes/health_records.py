@@ -38,6 +38,21 @@ def _add_routes(register: Register) -> None:
             raise http_error(error) from error
         return register.read.model_validate(record)
 
+    async def update_record(
+        animal_id: UUID,
+        record_id: UUID,
+        data: Annotated[register.create, Body()],  # type: ignore[name-defined]
+        session: Session,
+        user: CurrentUser,
+    ) -> Any:
+        try:
+            record = await HealthRecordService(session).update(
+                register, animal_id, record_id, data, user
+            )
+        except FarmPulseError as error:
+            raise http_error(error) from error
+        return register.read.model_validate(record)
+
     name = register.path.replace("-", "_")
     router.add_api_route(
         f"/animals/{{animal_id}}/{register.path}",
@@ -53,6 +68,14 @@ def _add_routes(register: Register) -> None:
         response_model=register.read,
         status_code=status.HTTP_201_CREATED,
         name=f"add_{name}",
+    )
+    # A full replacement, so every cross-field rule of the register is checked again.
+    router.add_api_route(
+        f"/animals/{{animal_id}}/{register.path}/{{record_id}}",
+        update_record,
+        methods=["PUT"],
+        response_model=register.read,
+        name=f"update_{name}",
     )
 
 

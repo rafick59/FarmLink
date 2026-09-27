@@ -59,7 +59,11 @@ class TreatmentRoute(str, Enum):
 
 
 class Diagnosis(Base, TimestampMixin):
-    """A veterinarian's medical conclusion about an animal, optionally for an alert."""
+    """A medical conclusion about an animal, optionally for an alert.
+
+    Written by a veterinarian (verified) or noted by the owner or an administrator
+    (unverified), on the same principle as `Treatment`.
+    """
 
     __tablename__ = "diagnoses"
 
@@ -76,10 +80,14 @@ class Diagnosis(Base, TimestampMixin):
     vet_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     diagnosed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     diagnosis: Mapped[str] = mapped_column(String(40), nullable=False)
     other_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    verified_by_vet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 

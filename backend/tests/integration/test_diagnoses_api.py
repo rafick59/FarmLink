@@ -123,6 +123,61 @@ async def test_invalid_diagnoses_are_refused(
     assert mismatch.status_code == 422
 
 
+async def test_owner_and_administrator_record_unverified_diagnoses(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    """The owner and the administrator may diagnose, but only a vet's entry is verified."""
+    owner = await make_user("FARM_OWNER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    url = f"/animals/{setting.animal.id}/diagnoses"
+
+    noted = await api.post(url, json=MASTITIS, headers=auth(owner))
+    assert noted.status_code == 201, noted.text
+    assert noted.json()["verified_by_vet"] is False
+    assert noted.json()["vet_id"] is None
+    assert noted.json()["recorded_by"] == str(owner.id)
+
+    signed = await api.post(url, json=MASTITIS, headers=auth(vet))
+    assert signed.status_code == 201
+    assert signed.json()["verified_by_vet"] is True
+    assert signed.json()["vet_id"] == str(vet.id)
+
+    # A worker still has no business writing a medical conclusion.
+    worker = await make_user("FARM_WORKER", setting.home)
+    assert (await api.post(url, json=MASTITIS, headers=auth(worker))).status_code == 403
+
+
+async def test_a_verified_diagnosis_only_changes_under_a_veterinarian(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = await make_user("FARM_OWNER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    url = f"/animals/{setting.animal.id}/diagnoses"
+
+    own = (await api.post(url, json=MASTITIS, headers=auth(owner))).json()
+    corrected = await api.put(
+        f"{url}/{own['id']}",
+        json={"diagnosis": "LAMENESS", "severity": "SEVERE", "notes": "Après réexamen"},
+        headers=auth(owner),
+    )
+    assert corrected.status_code == 200, corrected.text
+    assert corrected.json()["diagnosis"] == "LAMENESS"
+    assert corrected.json()["severity"] == "SEVERE"
+
+    signed = (await api.post(url, json=MASTITIS, headers=auth(vet))).json()
+    refused = await api.put(f"{url}/{signed['id']}", json=MASTITIS, headers=auth(owner))
+    assert refused.status_code == 403
+    assert (
+        await api.put(f"{url}/{signed['id']}", json=MASTITIS, headers=auth(vet))
+    ).status_code == 200
+
+    # « Other » keeps needing its name, on a correction too.
+    unnamed = await api.put(
+        f"{url}/{own['id']}", json={"diagnosis": "OTHER", "severity": "MILD"}, headers=auth(owner)
+    )
+    assert unnamed.status_code == 422
+
+
 async def test_breeder_feedback_is_recorded_and_can_change(
     api: AsyncClient, db: AsyncSession, setting: Setting, make_user: MakeUser
 ) -> None:

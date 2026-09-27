@@ -157,15 +157,16 @@ MATRIX: dict[str, tuple[Request, set[str]]] = {
     "gerer_membres": (manage_members, {"admin", "eleveur"}),
     "inviter": (invite, {"admin"}),
     "retour_alerte": (feedback, {"admin", "eleveur", "ouvrier", "veterinaire"}),
-    "diagnostiquer": (diagnose, {"veterinaire"}),
+    # The owner may note a diagnosis; only the vet's counts as verified.
+    "diagnostiquer": (diagnose, {"admin", "veterinaire"}),
     "traitement": (record_treatment, {"admin", "eleveur", "ouvrier", "veterinaire"}),
     "seuils": (set_thresholds, {"admin", "veterinaire"}),
     "surveillance": (watch, {"veterinaire"}),
     "planifier_visite": (plan_visit, {"admin", "eleveur", "veterinaire"}),
     "mouvement": (record_movement, {"admin", "eleveur"}),
 }
-# Medical acts: reserved to the farm's veterinarians, even for system administrators.
-VETERINARIAN_ONLY = {"diagnostiquer", "surveillance"}
+# A veterinary verdict: reserved to the farm's veterinarians, even for system administrators.
+VETERINARIAN_ONLY = {"surveillance"}
 CASES = [
     pytest.param(action, role, role in allowed, id=f"{action}-{role}")
     for action, (_, allowed) in MATRIX.items()
