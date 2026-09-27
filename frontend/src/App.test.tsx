@@ -49,14 +49,23 @@ test("switches the login screen to Arabic and right-to-left", () => {
   expect(document.documentElement.lang).toBe("ar");
 });
 
-test("starts in light mode and switches to dark mode from the appearance menu", async () => {
+test("cycles the appearance button through light, dark and system", async () => {
   renderApp();
   expect(document.documentElement.style.colorScheme).toBe("light");
 
   await userEvent.click(screen.getByRole("button", { name: "Apparence : Clair" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Sombre" }));
 
   expect(useColorModeStore.getState().mode).toBe("dark");
   expect(document.documentElement.style.colorScheme).toBe("dark");
   expect(window.localStorage.getItem("farmpulse.colorMode")).toBe("dark");
+
+  await userEvent.click(screen.getByRole("button", { name: "Apparence : Sombre" }));
+
+  expect(useColorModeStore.getState().mode).toBe("system");
+
+  await userEvent.click(
+    screen.getByRole("button", { name: "Apparence : Automatique (selon l'appareil)" }),
+  );
+
+  expect(useColorModeStore.getState().mode).toBe("light");
 });

@@ -22,6 +22,19 @@ const latinFontStack =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const arabicFontStack = `"Noto Sans Arabic", ${latinFontStack}`;
 
+// Tokens de mouvement, partagés par toutes les animations (aucune durée en dur ailleurs).
+export const motion = {
+  duration: {
+    quick: 140,
+    base: 260,
+    page: 420,
+  },
+  easing: {
+    standard: "cubic-bezier(0.2, 0, 0, 1)",
+    decelerate: "cubic-bezier(0.05, 0.7, 0.1, 1)",
+  },
+} as const;
+
 // Palettes des deux modes. Le sombre garde l'identité verte, avec des couleurs
 // éclaircies pour rester lisibles (contraste WCAG AA) sur fond foncé.
 const palettes: Record<PaletteMode, PaletteOptions> = {
