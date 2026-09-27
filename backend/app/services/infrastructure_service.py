@@ -81,7 +81,7 @@ class InfrastructureService:
     async def _farm_ids(self, user: User) -> set[UUID] | None:
         if is_system_administrator(user):
             return None
-        return await self.permissions.list_viewable_farm_ids(user.id)
+        return await self.permissions.list_infrastructure_farm_ids(user.id)
 
     async def _farm_permission(self, farm_id: UUID, user: User) -> FarmPermissionSnapshot | None:
         if await self.repository.get_farm(farm_id) is None:

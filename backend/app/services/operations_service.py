@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import is_system_administrator
 from app.models.user import User
+from app.repositories.farm_permission_repository import FarmPermissionRepository
 from app.repositories.operations_repository import OperationsRepository
 from app.schemas.farm import FarmRead
 from app.schemas.operations import (
@@ -54,7 +56,14 @@ class OperationsService:
         return await FarmService(self.repository.session).list_farms(user, include_archived)
 
     async def infrastructure(self, user: User) -> InfrastructureRead:
-        farm_ids = await FarmService(self.repository.session).accessible_farm_ids(user)
+        # Workers see the animals, never the collars and gateways behind them.
+        farm_ids = (
+            None
+            if is_system_administrator(user)
+            else await FarmPermissionRepository(
+                self.repository.session
+            ).list_infrastructure_farm_ids(user.id)
+        )
         devices = await self.repository.list_devices(farm_ids)
         total = len(devices)
         online = sum(device["status"] == "online" for device in devices)

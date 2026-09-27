@@ -125,7 +125,7 @@ export function DayItems({ items, withDate = false, emptyText }: { items: Calend
                 ) : null}
                 <Typography fontWeight={700}>{title}</Typography>
                 {item.animal_id && item.animal_label ? (
-                  <Link component={RouterLink} to={`/animals/${item.animal_id}`} underline="hover" sx={{ fontWeight: 600 }}>
+                  <Link component={RouterLink} to={`/records/${item.animal_id}`} underline="hover" sx={{ fontWeight: 600 }}>
                     {item.animal_label}
                   </Link>
                 ) : null}

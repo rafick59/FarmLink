@@ -81,7 +81,7 @@ export const TaskCard = forwardRef<HTMLDivElement, TaskCardProps>(function TaskC
         {task.animals.length ? (
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
             {task.animals.map((animal) => (
-              <Link key={animal.id} component={RouterLink} to={`/animals/${animal.id}`} underline="hover" sx={{ fontWeight: 600, minHeight: 32, display: "inline-flex", alignItems: "center" }}>
+              <Link key={animal.id} component={RouterLink} to={`/records/${animal.id}`} underline="hover" sx={{ fontWeight: 600, minHeight: 32, display: "inline-flex", alignItems: "center" }}>
                 {animal.label}
               </Link>
             ))}

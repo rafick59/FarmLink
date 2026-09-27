@@ -9,18 +9,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_async_session, require_system_admin
 from app.core.exceptions import Conflict
 from app.models.user import User
-from app.schemas.user import AdminUserUpdate, UserCreate, UserPasswordUpdate, UserRead
+from app.schemas.user import (
+    AdminUserUpdate,
+    UserCreate,
+    UserListItem,
+    UserPasswordUpdate,
+    UserRead,
+)
 from app.services.user_service import UserService
 
 router = APIRouter()
 
 
-@router.get("", response_model=list[UserRead])
+@router.get("", response_model=list[UserListItem])
 async def list_users(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     _current_user: Annotated[User, Depends(require_system_admin)],
-) -> list[User]:
-    return await UserService(session).list_users()
+) -> list[UserListItem]:
+    return await UserService(session).list_users_with_farms()
 
 
 @router.post("", response_model=UserRead, status_code=status.HTTP_201_CREATED)

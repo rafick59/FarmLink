@@ -6,7 +6,6 @@ import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutl
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
-import PetsIcon from "@mui/icons-material/Pets";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import PeopleIcon from "@mui/icons-material/People";
@@ -34,7 +33,7 @@ import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
-import { canVisit, isAdministrator, isVeterinarianOnly, seesActs } from "../features/authentication/access";
+import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesInfrastructure } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
@@ -59,9 +58,8 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const fullNavigation = [
     { label: t("nav.dashboard"), path: "/dashboard", icon: <DashboardIcon /> },
     { label: t("nav.farms"), path: "/farms", icon: <MapIcon /> },
-    { label: t("nav.animals"), path: "/animals", icon: <PetsIcon /> },
     { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
-    { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
+    ...(seesInfrastructure(user) ? [{ label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> }] : []),
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
     ...(seesActs(user) ? [{ label: t("nav.acts"), path: "/acts", icon: <MedicalServicesOutlinedIcon /> }] : []),
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },

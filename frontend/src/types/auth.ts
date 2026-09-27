@@ -20,6 +20,17 @@ export type User = {
   roles: Role[];
 };
 
+/** A farm an account is attached to, with its role there. */
+export type UserFarmLink = {
+  farm_id: string;
+  farm_name: string;
+  role_name: string;
+  active: boolean;
+};
+
+/** An account as the administrator's list returns it. */
+export type ListedUser = User & { farms: UserFarmLink[] };
+
 export type LoginPayload = {
   email: string;
   password: string;

@@ -127,13 +127,13 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "center" }}>
+      <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5} alignItems="center">
         <TextField
           label={t("animals.list.search")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           type="search"
-          fullWidth
+          sx={{ flex: "2 1 280px" }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -142,7 +142,7 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
             ),
           }}
         />
-        <FormControl sx={{ minWidth: { md: 220 } }} fullWidth>
+        <FormControl sx={{ flex: "1 1 200px" }}>
           <InputLabel id="animal-search-field">{t("animals.list.searchIn")}</InputLabel>
           <Select
             labelId="animal-search-field"
@@ -157,7 +157,7 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
             ))}
           </Select>
         </FormControl>
-        <FormControl sx={{ minWidth: { md: 220 } }} fullWidth>
+        <FormControl sx={{ flex: "1 1 200px" }}>
           <InputLabel id="animal-sort">{t("animals.list.sort")}</InputLabel>
           <Select
             labelId="animal-sort"
@@ -177,7 +177,6 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
           value={view}
           onChange={(_, next: View | null) => chooseView(next)}
           aria-label={t("animals.list.view")}
-          sx={{ alignSelf: { xs: "flex-start", md: "center" } }}
         >
           {VIEWS.map((option) => (
             <Tooltip key={option} title={t(`animals.list.views.${option}`)}>
@@ -266,7 +265,7 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
             <TableHead>
               <TableRow>
                 {(["earTag", "name", "species", "sex", "breed", "status", "collar"] as const).map((column) => (
-                  <TableCell key={column} sx={{ fontWeight: 700 }}>
+                  <TableCell key={column} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
                     {t(`animals.list.fields.${column}`)}
                   </TableCell>
                 ))}
@@ -280,7 +279,7 @@ export function AnimalList({ animals }: { animals: Animal[] }) {
                   onClick={() => navigate(`/records/${animal.id}`)}
                   sx={{ cursor: "pointer", "& td": { height: 48 } }}
                 >
-                  <TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
                     {/* The link keeps the row reachable from the keyboard. */}
                     <Link
                       component={RouterLink}

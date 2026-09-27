@@ -114,7 +114,7 @@ function MemberCard({ member, caption, focused = false }: { member: FamilyMember
 
   return (
     <ButtonBase
-      onClick={() => navigate(`/animals/${member.id}`)}
+      onClick={() => navigate(`/records/${member.id}`)}
       disabled={focused}
       sx={{ display: "block", textAlign: "start", borderRadius: 2, width: "100%" }}
     >

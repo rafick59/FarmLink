@@ -1,32 +1,32 @@
 import AddIcon from "@mui/icons-material/Add";
 import ChildFriendlyIcon from "@mui/icons-material/ChildFriendly";
 import LinkIcon from "@mui/icons-material/Link";
-import PetsIcon from "@mui/icons-material/Pets";
 import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, Collapse, Container, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Collapse, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
-import { getFarm } from "../api/farmApi";
-import { createAnimal, createEsp32Device, getAnimals, getAnimalsWithAncestors } from "../api/livestockApi";
-import { getFarms } from "../api/operationsApi";
-import { BreedField } from "../features/animals/BreedField";
-import { ParentPicker } from "../features/animals/ParentPicker";
-import { parentDraftComplete, parentPayload, unknownParent, type ParentDraft } from "../features/animals/parentDraft";
-import { translateApiError } from "../i18n/backendText";
-import { LEFT_HERD_STATUSES } from "../features/animals/herdStatus";
-import { AnimalList } from "../features/animals/AnimalList";
-import { useFormatters } from "../i18n/format";
-import type { Animal, Sex, Species } from "../types/livestock";
-import { useAuthStore } from "../store/authStore";
+import { getFarm } from "../../api/farmApi";
+import { createAnimal, createEsp32Device, getAnimals, getAnimalsWithAncestors } from "../../api/livestockApi";
+import { getFarms } from "../../api/operationsApi";
+import { BreedField } from "./BreedField";
+import { ParentPicker } from "./ParentPicker";
+import { parentDraftComplete, parentPayload, unknownParent, type ParentDraft } from "./parentDraft";
+import { translateApiError } from "../../i18n/backendText";
+import { LEFT_HERD_STATUSES } from "./herdStatus";
+import { AnimalList } from "./AnimalList";
+import { useFormatters } from "../../i18n/format";
+import type { Animal, Sex, Species } from "../../types/livestock";
+import { useAuthStore } from "../../store/authStore";
 
 function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]) {
   return Boolean(user?.is_superuser || user?.roles.some((role) => ["SYSTEM_ADMIN", "FARM_OWNER", "FARM_MANAGER"].includes(role.name)));
 }
 
-export function AnimalsPage() {
+/** The herd inside the Registres screen: add or equip an animal, then find it in the list. */
+export function HerdPanel() {
   const { t } = useTranslation();
   const { enumLabel, todayIsoDate } = useFormatters();
   const navigate = useNavigate();
@@ -135,9 +135,9 @@ export function AnimalsPage() {
   });
   const creationError = isAxiosError(createMutation.error) ? (createMutation.error.response?.data?.detail as string | undefined) : undefined;
 
-  return <Container maxWidth="xl" sx={{ py: 4 }}><Stack spacing={3}>
-    <Box><Stack direction={{ xs: "column", xl: "row" }} spacing={1.5} justifyContent="space-between" alignItems={{ xl: "center" }}><Stack direction="row" spacing={1} alignItems="center"><PetsIcon color="primary" /><Typography variant="h4">{t("animals.title")}</Typography></Stack>{canManage ? <Stack direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap flexWrap="wrap"><Button variant={openForm === "add" ? "contained" : "outlined"} startIcon={<AddIcon />} aria-expanded={openForm === "add"} aria-controls="animal-add-form" onClick={() => toggleForm("add")}>{t("animals.addTitle")}</Button><Button variant={openForm === "attach" ? "contained" : "outlined"} startIcon={<LinkIcon />} aria-expanded={openForm === "attach"} aria-controls="animal-attach-form" disabled={animalsMissingEsp32.length === 0} onClick={() => toggleForm("attach")}>{t("animals.attachTitle")}</Button><Button variant="outlined" startIcon={<ChildFriendlyIcon />} onClick={() => navigate("/animals/births/new")}>{t("animals.declareBirth")}</Button></Stack> : null}</Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("animals.subtitle")}</Typography></Box>
-    {canManage ? <Collapse in={openForm === "add"} onEntered={revealForm}><Paper id="animal-add-form" component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); createMutation.mutate(); }}><Stack spacing={2}>
+  return <Stack spacing={3}>
+    {canManage ? <Stack direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap flexWrap="wrap"><Button variant={openForm === "add" ? "contained" : "outlined"} startIcon={<AddIcon />} aria-expanded={openForm === "add"} aria-controls="animal-add-form" onClick={() => toggleForm("add")}>{t("animals.addTitle")}</Button><Button variant={openForm === "attach" ? "contained" : "outlined"} startIcon={<LinkIcon />} aria-expanded={openForm === "attach"} aria-controls="animal-attach-form" disabled={animalsMissingEsp32.length === 0} onClick={() => toggleForm("attach")}>{t("animals.attachTitle")}</Button><Button variant="outlined" startIcon={<ChildFriendlyIcon />} onClick={() => navigate("/animals/births/new")}>{t("animals.declareBirth")}</Button></Stack> : null}
+    {canManage ? <Collapse in={openForm === "add"} onEntered={revealForm} sx={{ "&.MuiCollapse-hidden": { display: "none" } }} ><Paper id="animal-add-form" component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); createMutation.mutate(); }}><Stack spacing={2}>
       <Box><Typography variant="h6">{t("animals.addTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("animals.addDescription")}</Typography></Box>
       <Typography fontWeight={700}>{t("animals.animalDetails")}</Typography>
       <Grid container spacing={1.5}>
@@ -167,7 +167,7 @@ export function AnimalsPage() {
       {farmId && selectedFarm.data && !canCreateForSelectedFarm ? <Alert severity="warning">{t("animals.noPermission")}</Alert> : null}
       {createMutation.isError ? <Alert severity="error">{translateApiError(t, createMutation.error, creationError ?? t("animals.addError"))}</Alert> : null}
     </Stack></Paper></Collapse> : null}
-    {canManage && animalsMissingEsp32.length > 0 ? <Collapse in={openForm === "attach"} onEntered={revealForm}><Paper id="animal-attach-form" component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); repairDeviceMutation.mutate(); }}><Stack spacing={2}>
+    {canManage && animalsMissingEsp32.length > 0 ? <Collapse in={openForm === "attach"} onEntered={revealForm} sx={{ "&.MuiCollapse-hidden": { display: "none" } }} ><Paper id="animal-attach-form" component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }} onSubmit={(event) => { event.preventDefault(); repairDeviceMutation.mutate(); }}><Stack spacing={2}>
       <Box><Typography variant="h6">{t("animals.attachTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("animals.attachDescription")}</Typography></Box>
       <Grid container spacing={1.5}>
         <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="repair-animal">{t("common.animal")}</InputLabel><Select labelId="repair-animal" label={t("common.animal")} value={repairAnimalId} onChange={(event) => setRepairAnimalId(event.target.value)}>{animalsMissingEsp32.map((animal) => <MenuItem key={animal.id} value={animal.id}>{animal.name ?? animal.ear_tag} ({animal.ear_tag})</MenuItem>)}</Select></FormControl></Grid>
@@ -185,5 +185,5 @@ export function AnimalsPage() {
     <AnimalList animals={shownAnimals} />
     {animals.data?.length === 0 ? <Alert severity="info">{t("animals.empty")}</Alert> : null}
     {animals.data?.length && shownAnimals.length === 0 ? <Typography color="text.secondary">{t("movements.filterEmpty")}</Typography> : null}
-  </Stack></Container>;
+  </Stack>;
 }

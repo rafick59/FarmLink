@@ -38,6 +38,21 @@ class UserRead(BaseModel):
     roles: list[RoleRead] = Field(default_factory=list)
 
 
+class UserFarmLink(BaseModel):
+    """A farm the account is attached to, with its role there."""
+
+    farm_id: UUID
+    farm_name: str
+    role_name: str
+    active: bool
+
+
+class UserListItem(UserRead):
+    """An account as the administrator's list shows it: with its farms."""
+
+    farms: list[UserFarmLink] = Field(default_factory=list)
+
+
 class ProfileUpdate(BaseModel):
     """What every account changes about itself."""
 

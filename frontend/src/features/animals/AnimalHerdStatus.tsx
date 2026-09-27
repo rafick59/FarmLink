@@ -74,7 +74,7 @@ export function AnimalHerdStatus({ animal, canRecordMovements, canDelete }: Prop
     mutationFn: () => deleteAnimal(animal.id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["animals"] });
-      navigate("/animals", { replace: true });
+      navigate("/records", { replace: true });
     },
     onError: () => setConfirmDelete(false),
   });

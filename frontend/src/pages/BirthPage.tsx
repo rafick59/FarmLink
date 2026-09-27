@@ -86,7 +86,7 @@ export function BirthPage() {
     onSuccess: async (calf) => {
       await queryClient.invalidateQueries({ queryKey: ["animals"] });
       await queryClient.invalidateQueries({ queryKey: ["animal-family"] });
-      navigate(`/animals/${calf.id}`);
+      navigate(`/records/${calf.id}`);
     },
   });
 
@@ -94,7 +94,7 @@ export function BirthPage() {
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack spacing={3}>
         <Box>
-          <Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/animals")}>{t("common.backToAnimals")}</Button>
+          <Button variant="text" startIcon={<BackIcon />} onClick={() => navigate("/records")}>{t("records.backToList")}</Button>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
             <ChildFriendlyIcon color="primary" />
             <Typography variant="h4" component="h1">{t("birth.title")}</Typography>

@@ -9,10 +9,18 @@ import app.models  # noqa: F401  (every table must be known to find a user's his
 from app.core.exceptions import Conflict
 from app.core.security import get_password_hash
 from app.database.base import Base
+from app.models.farm import Farm, UserFarmPermission
 from app.models.user import User
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.user import AdminUserUpdate, UserCreate, UserPasswordUpdate
+from app.schemas.user import (
+    AdminUserUpdate,
+    UserCreate,
+    UserFarmLink,
+    UserListItem,
+    UserPasswordUpdate,
+    UserRead,
+)
 
 # Links that only describe access, not something the person did.
 ACCESS_LINKS = {("farm_members", "user_id"), ("user_roles", "user_id")}
@@ -26,6 +34,32 @@ class UserService:
 
     async def list_users(self) -> list[User]:
         return await self.users.list()
+
+    async def list_users_with_farms(self) -> list[UserListItem]:
+        """Every account with the farms it is attached to, in one query for all farms."""
+        users = await self.users.list()
+        statement = (
+            select(UserFarmPermission, Farm.name)
+            .join(Farm, Farm.id == UserFarmPermission.farm_id)
+            .where(UserFarmPermission.user_id.in_([user.id for user in users]))
+            .order_by(Farm.name)
+        )
+        links: dict[UUID, list[UserFarmLink]] = {}
+        for member, farm_name in await self.session.execute(statement):
+            links.setdefault(member.user_id, []).append(
+                UserFarmLink(
+                    farm_id=member.farm_id,
+                    farm_name=farm_name,
+                    role_name=member.role_name,
+                    active=member.active,
+                )
+            )
+        return [
+            UserListItem(
+                **UserRead.model_validate(user).model_dump(), farms=links.get(user.id, [])
+            )
+            for user in users
+        ]
 
     async def create_user(self, payload: UserCreate) -> User:
         existing = await self.users.get_by_email(payload.email)

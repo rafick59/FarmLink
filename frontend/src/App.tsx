@@ -5,7 +5,6 @@ import { InternalLayout } from "./layouts/InternalLayout";
 import { InvitationPage } from "./pages/InvitationPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
-import { AnimalsPage } from "./pages/AnimalsPage";
 import { BirthPage } from "./pages/BirthPage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { TasksPage } from "./pages/TasksPage";
@@ -58,16 +57,8 @@ export default function App() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/animals"
-        element={
-          <ProtectedRoute>
-            <InternalLayout>
-              <AnimalsPage />
-            </InternalLayout>
-          </ProtectedRoute>
-        }
-      />
+      {/* The herd lives in Registres now; old bookmarks keep working. */}
+      <Route path="/animals" element={<Navigate to="/records" replace />} />
       <Route
         path="/animals/births/new"
         element={

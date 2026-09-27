@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.permissions import FarmPermissionSnapshot
+from app.core.permissions import FARM_WORKER, FarmPermissionSnapshot
 from app.models.farm import UserFarmPermission
 
 
@@ -41,6 +41,16 @@ class FarmPermissionRepository:
             UserFarmPermission.user_id == user_id,
             UserFarmPermission.can_view.is_(True),
             UserFarmPermission.active.is_(True),
+        )
+        return set(await self.session.scalars(statement))
+
+    async def list_infrastructure_farm_ids(self, user_id: UUID) -> set[UUID]:
+        """Farms whose collars and gateways this account may see: never as a worker."""
+        statement = select(UserFarmPermission.farm_id).where(
+            UserFarmPermission.user_id == user_id,
+            UserFarmPermission.can_view.is_(True),
+            UserFarmPermission.active.is_(True),
+            UserFarmPermission.role_name != FARM_WORKER,
         )
         return set(await self.session.scalars(statement))
 

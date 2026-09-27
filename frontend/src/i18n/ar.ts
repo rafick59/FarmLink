@@ -300,6 +300,7 @@ export const ar: Messages = {
     notesOptional: "ملاحظات (اختياري)",
     saveEvent: "حفظ الحدث",
     chooseAnimal: "اختر حيوانًا لفتح سجله.",
+    backToList: "العودة إلى قائمة الحيوانات",
     quickEntry: "إدخال سريع",
     tabs: {
       overview: "البطاقة",
@@ -529,6 +530,7 @@ export const ar: Messages = {
     accounts: "الحسابات",
     accountsError: "تعذّر تحميل حسابات المستخدمين.",
     inactive: "معطّل",
+    noFarm: "لا توجد مزرعة مرتبطة",
     deactivate: "تعطيل",
     reactivate: "إعادة التفعيل",
     deactivateTitle: "تعطيل هذا الوصول؟",

@@ -1,5 +1,5 @@
 import { axiosClient } from "./axiosClient";
-import type { User } from "../types/auth";
+import type { ListedUser, User } from "../types/auth";
 
 export type UserCreatePayload = {
   email: string;
@@ -8,8 +8,8 @@ export type UserCreatePayload = {
   role_names: string[];
 };
 
-export async function getUsers(): Promise<User[]> {
-  const { data } = await axiosClient.get<User[]>("/users");
+export async function getUsers(): Promise<ListedUser[]> {
+  const { data } = await axiosClient.get<ListedUser[]>("/users");
   return data;
 }
 

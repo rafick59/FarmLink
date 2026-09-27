@@ -1,3 +1,4 @@
+import AgricultureIcon from "@mui/icons-material/Agriculture";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
@@ -692,6 +693,23 @@ export function UserManagementPage() {
                   <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ mt: 0.75 }}>
                     {user.is_active ? null : <Chip label={t("users.inactive")} size="small" color="warning" />}
                     {user.roles.map((role) => <Chip key={role.id} label={prettyRole(role.name)} size="small" variant="outlined" />)}
+                  </Stack>
+                  {/* The farm each account works on, and its role there. */}
+                  <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 0.75 }}>
+                    <AgricultureIcon fontSize="small" color="action" aria-hidden />
+                    {"farms" in user && user.farms.length > 0 ? (
+                      user.farms.map((link) => (
+                        <Chip
+                          key={link.farm_id}
+                          size="small"
+                          color={link.active ? "primary" : "warning"}
+                          variant={link.active ? "filled" : "outlined"}
+                          label={`${link.farm_name} · ${prettyRole(link.role_name)}${link.active ? "" : ` · ${t("users.inactive")}`}`}
+                        />
+                      ))
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">{t("users.noFarm")}</Typography>
+                    )}
                   </Stack>
                 </Box>
                 <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">

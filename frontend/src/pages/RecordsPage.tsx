@@ -9,11 +9,6 @@ import {
   Chip,
   CircularProgress,
   Container,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Paper,
-  Select,
   Stack,
   Tab,
   Tabs,
@@ -23,8 +18,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { getAnimal, getAnimals } from "../api/livestockApi";
-import { AnimalList } from "../features/animals/AnimalList";
+import { getAnimal } from "../api/livestockApi";
+import { BackIcon } from "../components/BackIcon";
+import { HerdPanel } from "../features/animals/HerdPanel";
 import { EditAnimalDialog } from "../features/animals/EditAnimalDialog";
 import { isVeterinarianOnly } from "../features/authentication/access";
 import { AnimalDocuments } from "../features/documents/AnimalDocuments";
@@ -51,7 +47,6 @@ export function RecordsPage() {
         ["SYSTEM_ADMIN", "FARM_OWNER", "FARM_MANAGER"].includes(role.name),
       ),
   );
-  const animals = useQuery({ queryKey: ["animals"], queryFn: getAnimals });
   const animalId = routeAnimalId ?? "";
   const animalQuery = useQuery({
     queryKey: ["animal", animalId],
@@ -79,29 +74,9 @@ export function RecordsPage() {
           </Typography>
         </Box>
 
-        <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
-          <FormControl fullWidth>
-            <InputLabel id="record-animal">{t("common.animal")}</InputLabel>
-            <Select
-              labelId="record-animal"
-              label={t("common.animal")}
-              value={animalId}
-              onChange={(event) => navigate(`/records/${event.target.value}`)}
-            >
-              {(animals.data ?? []).map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  {item.name ?? item.ear_tag} ({item.ear_tag})
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Paper>
 
         {!animalId ? (
-          <Stack spacing={2}>
-            <Typography color="text.secondary">{t("records.chooseAnimal")}</Typography>
-            <AnimalList animals={animals.data ?? []} />
-          </Stack>
+          <HerdPanel />
         ) : animalQuery.isPending ? (
           <CircularProgress aria-label={t("animalDetail.loading")} />
         ) : animalQuery.isError || !animal ? (
@@ -109,6 +84,14 @@ export function RecordsPage() {
         ) : (
           <>
             <Box>
+              <Button
+                variant="text"
+                startIcon={<BackIcon />}
+                onClick={() => navigate("/records")}
+                sx={{ mb: 1 }}
+              >
+                {t("records.backToList")}
+              </Button>
               <Stack
                 direction={{ xs: "column", sm: "row" }}
                 justifyContent="space-between"

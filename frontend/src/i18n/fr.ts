@@ -302,6 +302,7 @@ export const fr = {
     notesOptional: "Notes (facultatif)",
     saveEvent: "Enregistrer l'événement",
     chooseAnimal: "Choisissez un animal pour ouvrir son registre.",
+    backToList: "Retour à la liste des animaux",
     quickEntry: "Saisie rapide",
     tabs: {
       overview: "Fiche",
@@ -532,6 +533,7 @@ export const fr = {
     confirmDelete: "Supprimer le compte de {{name}} ? Cette action est définitive.",
     deleteError: "Impossible de supprimer le compte.",
     inactive: "Désactivé",
+    noFarm: "Aucune ferme attachée",
     deactivate: "Désactiver",
     reactivate: "Réactiver",
     deactivateTitle: "Désactiver cet accès ?",

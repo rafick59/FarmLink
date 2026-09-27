@@ -63,10 +63,22 @@ export function seesActs(user: User | null | undefined): boolean {
 }
 
 export function homePath(user: User | null | undefined): string {
-  return isVeterinarianOnly(user) ? "/animals" : "/dashboard";
+  return isVeterinarianOnly(user) ? "/records" : "/dashboard";
+}
+
+/** An account that is only an employee somewhere: it works with the animals, not the devices. */
+export function isWorkerOnly(user: User | null | undefined): boolean {
+  const names = roleNames(user);
+  return !isAdministrator(user) && names.length > 0 && names.every((name) => name === "FARM_WORKER");
+}
+
+/** Collars and gateways stay with the people who install them; the server filters them too. */
+export function seesInfrastructure(user: User | null | undefined): boolean {
+  return !isWorkerOnly(user);
 }
 
 export function canVisit(user: User | null | undefined, pathname: string): boolean {
+  if (!seesInfrastructure(user) && pathname.startsWith("/infrastructure")) return false;
   if (!isVeterinarianOnly(user)) return true;
   if (VETERINARIAN_EXCLUDED.some((path) => pathname.startsWith(path))) return false;
   return VETERINARIAN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

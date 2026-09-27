@@ -19,7 +19,7 @@ describe("veterinarian space", () => {
 
   it("gives a veterinarian-only account the animals and alerts pages", () => {
     expect(isVeterinarianOnly(vet)).toBe(true);
-    expect(homePath(vet)).toBe("/animals");
+    expect(homePath(vet)).toBe("/records");
     expect(canVisit(vet, "/animals")).toBe(true);
     expect(canVisit(vet, "/animals/1234")).toBe(true);
     // The animal's record (diagnoses, treatments, registers) is the vet's working screen.
@@ -28,6 +28,14 @@ describe("veterinarian space", () => {
     expect(canVisit(vet, "/alerts")).toBe(true);
     expect(canVisit(vet, "/profile")).toBe(true);
     expect(canVisit(vet, "/calendar")).toBe(true);
+  });
+
+  it("keeps the infrastructure away from an employee", () => {
+    const worker = account(["FARM_WORKER"]);
+    expect(canVisit(worker, "/infrastructure")).toBe(false);
+    expect(canVisit(worker, "/records")).toBe(true);
+    // Also a manager elsewhere: that farm's devices stay visible.
+    expect(canVisit(account(["FARM_WORKER", "FARM_MANAGER"]), "/infrastructure")).toBe(true);
   });
 
   it("keeps the other pages away from the veterinarian", () => {
