@@ -1,3 +1,4 @@
+import ViewQuiltOutlinedIcon from "@mui/icons-material/ViewQuiltOutlined";
 import NotificationsActiveOutlinedIcon from "@mui/icons-material/NotificationsActiveOutlined";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -18,6 +19,7 @@ import { FarmZoneMap } from "../components/map/FarmZoneMap";
 import { geometryToPoints } from "../components/map/mapGeometry";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditFarmDialog } from "../features/farms/EditFarmDialog";
+import { SectorsPanel } from "../features/farms/SectorsPanel";
 import { NotificationSettingsPanel } from "../features/notifications/NotificationSettingsPanel";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
@@ -86,6 +88,8 @@ export function FarmDetailPage() {
       {zonesQuery.isError ? <Alert severity="error">{t("farmDetail.zonesError")}</Alert> : null}{(zonesQuery.data ?? []).length === 0 ? <Typography color="text.secondary">{t("farmDetail.noZones")}</Typography> : null}
       {(zonesQuery.data ?? []).map((zone) => <Stack key={zone.id} direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1} sx={{ py: 1.25, borderTop: 1, borderColor: "divider" }}><Box><Typography fontWeight={700}>{zone.name}</Typography><Typography variant="body2" color="text.secondary">{zone.code ? `${zone.code} · ` : ""}{enumLabel("zoneType", zone.zone_type)}{zone.is_restricted ? ` · ${t("farmDetail.restricted")}` : ""}</Typography></Box>{administrator ? <Stack direction="row" spacing={1}><Button size="small" variant="outlined" onClick={() => { setEditingZone(zone); setZoneName(zone.name); setZoneType(zone.zone_type); setZoneRestricted(zone.is_restricted); setDraftPoints(geometryToPoints(zone.boundary)); setDrawingZone(true); setZoneError(""); }}>{t("farmDetail.editBoundary")}</Button><Button size="small" variant="outlined" color="error" startIcon={<DeleteOutlineIcon />} disabled={deleteZoneMutation.isPending} onClick={() => deleteZoneMutation.mutate(zone.id)}>{t("common.delete")}</Button></Stack> : null}</Stack>)}
     </Stack></Paper>
+    <SectionTitle icon={<ViewQuiltOutlinedIcon color="primary" />} title={t("sectors.title")} />
+    <SectorsPanel farmId={farm.id} canEdit={Boolean(farm.capabilities.can_edit_details)} />
     <SectionTitle icon={<RouterIcon color="primary" />} title={t("nav.infrastructure")} />
     <Grid container spacing={2}>{farm.lora_gateways.map((gateway) => <Grid item xs={12} md={6} key={gateway.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography fontWeight={700}>{gateway.name}</Typography><Typography variant="body2" color="text.secondary">{t("common.gatewayId", { value: gateway.hardware_id })} · {t("common.mqttClient", { value: gateway.network_address ?? t("common.notSet") })} · {gateway.frequency_band}{gateway.latitude != null && gateway.longitude != null ? ` · ${gateway.latitude.toFixed(5)}, ${gateway.longitude.toFixed(5)}` : ""}{gateway.last_seen_at ? ` · ${t("common.seenAt", { date: formatDateTime(gateway.last_seen_at) })}` : ""}</Typography></Box><Chip label={enumLabel("deviceStatus", gateway.status)} color={gateway.status === "online" ? "success" : "warning"} size="small" /></Stack></Paper></Grid>)}</Grid>
     <SectionTitle icon={<PeopleIcon color="primary" />} title={t("farmDetail.farmUsers")} />
