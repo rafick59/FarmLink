@@ -34,6 +34,7 @@ import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { canVisit, isAdministrator, isVeterinarianOnly } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { GlobalSearch } from "../features/search/GlobalSearch";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
 import { useAuthStore } from "../store/authStore";
@@ -140,6 +141,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
             <LanguageSwitcher />
             <ColorModeSwitcher />
+            <GlobalSearch />
             <NotificationBell />
             <IconButton
               aria-label={t("nav.profile")}

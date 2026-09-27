@@ -1035,6 +1035,16 @@ export const fr = {
     details: "Détails",
     notes: "Notes",
   },
+  globalSearch: {
+    open: "Rechercher partout (touche /)",
+    title: "Rechercher partout",
+    placeholder: "Animal, tâche, document, personne, ferme…",
+    close: "Fermer la recherche",
+    hint: "Tapez au moins 2 lettres : nom ou numéro d'un animal, titre d'une tâche ou d'un document, nom d'une personne…",
+    error: "La recherche n'a pas pu se faire. Réessayez.",
+    offline: "Hors connexion : la recherche reviendra avec le réseau de la ferme.",
+    groups: { animals: "Animaux", tasks: "Tâches", documents: "Documents", people: "Personnes", farms: "Fermes" },
+  },
   apiErrors: {
     motherFemale: "La mère doit être une femelle.",
     fatherMale: "Le père doit être un mâle.",

@@ -9,10 +9,11 @@ type SearchFieldProps = {
   /** What can be searched, e.g. « Nom, numéro, collier… ». */
   placeholder: string;
   label?: string;
+  autoFocus?: boolean;
 };
 
 /** The search bar of each page: large enough for a gloved thumb, cleared in one touch. */
-export function SearchField({ value, onChange, placeholder, label }: SearchFieldProps) {
+export function SearchField({ value, onChange, placeholder, label, autoFocus }: SearchFieldProps) {
   const { t } = useTranslation();
   return (
     <TextField
@@ -22,6 +23,7 @@ export function SearchField({ value, onChange, placeholder, label }: SearchField
       label={label ?? t("search.label")}
       placeholder={placeholder}
       fullWidth
+      autoFocus={autoFocus}
       inputProps={{ "aria-label": label ?? t("search.label"), enterKeyHint: "search" }}
       InputProps={{
         startAdornment: (
