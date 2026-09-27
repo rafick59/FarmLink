@@ -31,11 +31,20 @@ backups/
 *.dump
 *.sql.gz
 
-# Secrets locaux
+# Secrets locaux : .env et toutes ses variantes, à tous les niveaux du projet.
+# Seuls les modèles .env.example sont suivis, avec des valeurs factices uniquement.
+.env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+credentials*.json
+secrets/
 
 # Outils locaux de l'éditeur / de l'assistant
 .claude/
