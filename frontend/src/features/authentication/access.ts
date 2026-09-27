@@ -1,9 +1,9 @@
 import type { User } from "../../types/auth";
 
-/** Pages a veterinarian-only account uses; every other address leads back to the herd. */
-export const VETERINARIAN_PATHS = ["/animals", "/alerts", "/calendar", "/profile"] as const;
+/** Pages a veterinarian-only account uses; every other address leads back to the register. */
+export const VETERINARIAN_PATHS = ["/records", "/animals", "/alerts", "/calendar", "/profile"] as const;
 /** Inside the allowed sections, what a veterinarian never does (the server refuses it too). */
-const VETERINARIAN_EXCLUDED = ["/animals/births"];
+const VETERINARIAN_EXCLUDED = ["/animals/births", "/records/animals/new"];
 
 function roleNames(user: User | null | undefined): string[] {
   return user?.roles.map((role) => role.name) ?? [];
@@ -29,7 +29,7 @@ export function isReadOnly(user: User | null | undefined): boolean {
 }
 
 export function homePath(user: User | null | undefined): string {
-  return isVeterinarianOnly(user) ? "/animals" : "/dashboard";
+  return isVeterinarianOnly(user) ? "/records" : "/dashboard";
 }
 
 export function canVisit(user: User | null | undefined, pathname: string): boolean {

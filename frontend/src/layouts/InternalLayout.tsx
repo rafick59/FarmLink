@@ -5,7 +5,6 @@ import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
-import PetsIcon from "@mui/icons-material/Pets";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import PeopleIcon from "@mui/icons-material/People";
@@ -58,7 +57,6 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const fullNavigation = [
     { label: t("nav.dashboard"), path: "/dashboard", icon: <DashboardIcon /> },
     { label: t("nav.farms"), path: "/farms", icon: <MapIcon /> },
-    { label: t("nav.animals"), path: "/animals", icon: <PetsIcon /> },
     { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
     { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
@@ -74,7 +72,10 @@ export function InternalLayout({ children }: PropsWithChildren) {
     : fullNavigation;
   const activeItem = location.pathname.startsWith("/profile")
     ? { label: t("nav.profile") }
-    : navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
+    : navigation.find((item) => location.pathname.startsWith(item.path)) ??
+      // An animal's page belongs to the register.
+      (location.pathname.startsWith("/animals") ? navigation.find((item) => item.path === "/records") : undefined) ??
+      navigation[0];
   const navigationContent = (afterNavigate?: () => void) => (
     <>
       <Toolbar sx={{ gap: 1.5 }}>
@@ -93,7 +94,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
         {navigation.map((item) => (
           <ListItemButton
             key={item.path}
-            selected={location.pathname.startsWith(item.path)}
+            selected={"path" in activeItem && item.path === activeItem.path}
             onClick={() => {
               navigate(item.path);
               afterNavigate?.();

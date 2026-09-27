@@ -52,8 +52,9 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+      <Route path="/animals" element={<Navigate to="/records" replace />} />
       <Route
-        path="/animals"
+        path="/records/animals/new"
         element={
           <ProtectedRoute>
             <InternalLayout>

@@ -11,13 +11,19 @@ import {
   Paper,
   Select,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Typography,
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useSearchParams } from "react-router-dom";
+
 import { getAnimals, recordHealth, recordMilk, recordReproduction, recordWeight } from "../api/livestockApi";
+import { AnimalRegister } from "../features/animals/AnimalRegister";
+import { isReadOnly, isVeterinarianOnly } from "../features/authentication/access";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
@@ -31,6 +37,12 @@ export function RecordsPage() {
   const user = useAuthStore((state) => state.user);
   const roles = roleNames(user);
   const canManageHealth = Boolean(user?.is_superuser || roles.has("SYSTEM_ADMIN") || roles.has("FARM_OWNER") || roles.has("VETERINARIAN"));
+  // Adding animals: administrator, owner, manager (the server checks it again).
+  const canManageAnimals = Boolean(user?.is_superuser || roles.has("SYSTEM_ADMIN") || roles.has("FARM_OWNER") || roles.has("FARM_MANAGER"));
+  // Quick entry is for the farm's hands; a veterinarian records acts from the calendar.
+  const canEnter = !isReadOnly(user) && !isVeterinarianOnly(user);
+  const [params, setParams] = useSearchParams();
+  const tab = canEnter && params.get("tab") === "entry" ? "entry" : "animals";
   const animals = useQuery({ queryKey: ["animals"], queryFn: getAnimals });
   const [animalId, setAnimalId] = useState("");
   const [weight, setWeight] = useState("");
@@ -46,9 +58,18 @@ export function RecordsPage() {
   const error = weightMutation.isError || milkMutation.isError || healthMutation.isError || reproductionMutation.isError;
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
       <Stack spacing={3}>
-        <Box><Stack direction="row" spacing={1} alignItems="center"><AssignmentIcon color="primary" /><Typography variant="h4">{t("records.title")}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("records.subtitle")}</Typography></Box>
+        <Box><Stack direction="row" spacing={1} alignItems="center"><AssignmentIcon color="primary" /><Typography variant="h4" component="h1">{t("records.title")}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("register.subtitle")}</Typography></Box>
+        {canEnter ? (
+          <Tabs value={tab} onChange={(_, value: string) => setParams(value === "entry" ? { tab: "entry" } : {}, { replace: true })} variant="fullWidth" sx={{ borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 48, fontWeight: 700 } }}>
+            <Tab value="animals" label={t("register.tabAnimals")} />
+            <Tab value="entry" label={t("register.tabEntry")} />
+          </Tabs>
+        ) : null}
+        {tab === "animals" ? <AnimalRegister canManage={canManageAnimals} /> : null}
+        {tab === "entry" ? <>
+        <Typography color="text.secondary">{t("records.subtitle")}</Typography>
         <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
           <FormControl fullWidth><InputLabel id="record-animal">{t("common.animal")}</InputLabel><Select labelId="record-animal" label={t("common.animal")} value={animalId} onChange={(event) => setAnimalId(event.target.value)}>{(animals.data ?? []).map((animal) => <MenuItem key={animal.id} value={animal.id}>{animal.name ?? animal.ear_tag} ({animal.ear_tag})</MenuItem>)}</Select></FormControl>
         </Paper>
@@ -59,6 +80,7 @@ export function RecordsPage() {
           {canManageHealth ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); healthMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.health")}</Typography><TextField label={t("records.observation")} value={healthNote} onChange={(event) => setHealthNote(event.target.value)} multiline minRows={2} required /><Button type="submit" variant="contained" disabled={!animalId || !healthNote || healthMutation.isPending}>{t("records.saveHealth")}</Button></Stack></Paper> : null}
           {canManageHealth ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); reproductionMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.reproduction")}</Typography><FormControl fullWidth><InputLabel id="reproduction-event">{t("records.event")}</InputLabel><Select labelId="reproduction-event" label={t("records.event")} value={reproductionEvent} onChange={(event) => setReproductionEvent(event.target.value as typeof reproductionEvent)}>{["MATING", "INSEMINATION", "PREGNANCY", "BIRTH", "LACTATION"].map((eventType) => <MenuItem key={eventType} value={eventType}>{enumLabel("reproductionEvent", eventType)}</MenuItem>)}</Select></FormControl><TextField label={t("records.notesOptional")} value={reproductionNote} onChange={(event) => setReproductionNote(event.target.value)} multiline minRows={2} /><Button type="submit" variant="contained" disabled={!animalId || reproductionMutation.isPending}>{t("records.saveEvent")}</Button></Stack></Paper> : null}
         </Stack>
+        </> : null}
       </Stack>
     </Container>
   );

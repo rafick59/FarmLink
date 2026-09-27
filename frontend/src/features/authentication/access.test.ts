@@ -17,9 +17,10 @@ function account(roles: string[], superuser = false): User {
 describe("veterinarian space", () => {
   const vet = account(["VETERINARIAN"]);
 
-  it("gives a veterinarian-only account the animals and alerts pages", () => {
+  it("gives a veterinarian-only account the register, the animals and the alerts", () => {
     expect(isVeterinarianOnly(vet)).toBe(true);
-    expect(homePath(vet)).toBe("/animals");
+    expect(homePath(vet)).toBe("/records");
+    expect(canVisit(vet, "/records")).toBe(true);
     expect(canVisit(vet, "/animals")).toBe(true);
     expect(canVisit(vet, "/animals/1234")).toBe(true);
     expect(canVisit(vet, "/alerts")).toBe(true);
@@ -28,7 +29,7 @@ describe("veterinarian space", () => {
   });
 
   it("keeps the other pages away from the veterinarian", () => {
-    for (const path of ["/dashboard", "/farms", "/farms/1", "/infrastructure", "/records", "/users", "/animals/births/new"]) {
+    for (const path of ["/dashboard", "/farms", "/farms/1", "/infrastructure", "/users", "/animals/births/new", "/records/animals/new"]) {
       expect(canVisit(vet, path)).toBe(false);
     }
     expect(canVisit(vet, "/animalsX")).toBe(false);
