@@ -33,6 +33,27 @@ services:
     volumes:
       - ./infrastructure/mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
 
+  # Bus between the farm services (cameras…): NATS with JetStream (streams + KV store).
+  # Mosquitto stays for the collars (MQTT).
+  nats:
+    image: nats:2.10-alpine
+    command:
+      - "--jetstream"
+      - "--store_dir=/data"
+      - "--http_port=8222"
+      - "--user=${NATS_USER:-farmlink}"
+      - "--pass=${NATS_PASSWORD:-change-me}"
+    ports:
+      - "4222:4222"
+      - "127.0.0.1:8222:8222"
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8222/healthz?js-enabled-only=true"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./backend
@@ -41,6 +62,11 @@ services:
       APP_ENV: development
       DEBUG: "true"
       SECRET_KEY: ${SECRET_KEY:-change-me}
+      # Session tokens (RS256): see backend/app/core/jwt_keys.py.
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+      CAMERA_SERVICE_URL: ${CAMERA_SERVICE_URL:-http://camera-service:8100}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       DEVELOPMENT_ADMIN_EMAIL: ${DEVELOPMENT_ADMIN_EMAIL:-admin@farmpulse.dev}
       DEVELOPMENT_ADMIN_PASSWORD: ${DEVELOPMENT_ADMIN_PASSWORD:-FarmPulse123!}
       # The farm application always writes to its on-site database first.
@@ -103,3 +129,9 @@ services:
 volumes:
   postgis-data:
   backend-media:
+  nats-data:
+
+# One named network, joined by the other farm projects (farmlink-camera-service…).
+networks:
+  default:
+    name: farmlink-net

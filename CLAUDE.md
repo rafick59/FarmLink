@@ -133,6 +133,21 @@ farmlink/
 
 ---
 
+## 2 ter. SERVICES SÉPARÉS (décision du 27/09/2026)
+
+- **Caméras** : elles vivent dans le projet séparé `farmlink-camera-service`
+  (dossier `F:armlink-camera-service`, son propre dépôt), pas dans FarmLink.
+  FarmLink ne crée pas de table caméras.
+- **FarmLink possède** : utilisateurs, connexion, fermes, rôles, **secteurs**
+  (`sectors`, indépendants des zones de la carte ; gérés par le propriétaire).
+- **Connexion unique** : FarmLink signe les jetons en **RS256** (`JWT_PRIVATE_KEY`) avec
+  `platform_admin` et `farms: [{farm_id, role}]` ; les autres services n'ont que
+  `JWT_PUBLIC_KEY`.
+- **API interne** `/internal/*` (jeton `INTERNAL_SERVICE_TOKEN`), jamais exposée par nginx.
+  Un secteur contenant des caméras (ou si le service caméras ne répond pas) n'est pas supprimé.
+- **Bus** entre services : **NATS JetStream** (service `nats` du docker-compose, réseau
+  `farmlink-net`). Mosquitto (MQTT) reste pour les colliers.
+
 ## 2 bis. CARTE LEAFLET — adaptation obligatoire (NE PAS SUPPRIMER)
 
 Le projet contient déjà une carte Leaflet qui affiche la position des vaches / colliers.
