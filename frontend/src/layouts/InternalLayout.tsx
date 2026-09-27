@@ -1,6 +1,7 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -33,6 +34,8 @@ import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { canVisit, isAdministrator, isVeterinarianOnly } from "../features/authentication/access";
+import { NotificationBell } from "../features/notifications/NotificationBell";
+import { usesTasks } from "../features/tasks/taskHelpers";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
@@ -55,6 +58,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
     { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
+    ...(usesTasks(user) ? [{ label: t("nav.tasks"), path: "/tasks", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(canManageUsers ? [
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },
     ] : []),
@@ -122,13 +126,15 @@ export function InternalLayout({ children }: PropsWithChildren) {
             >
               <MenuIcon />
             </IconButton>
-            <Typography variant="h6" component="p" noWrap>
+            {/* On a phone the page's own heading names it; the bar keeps room for its buttons. */}
+            <Typography variant="h6" component="p" noWrap sx={{ display: { xs: "none", sm: "block" } }}>
               {activeItem.label}
             </Typography>
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
             <LanguageSwitcher />
             <ColorModeSwitcher />
+            <NotificationBell />
             <IconButton
               aria-label={t("nav.profile")}
               color={location.pathname.startsWith("/profile") ? "primary" : "inherit"}

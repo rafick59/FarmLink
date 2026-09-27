@@ -6,6 +6,7 @@ export const TYPE_GROUPS = {
   reproduction: ["REPRODUCTION", "BIRTH", "CALVING_EXPECTED"],
   milk: ["MILK", "MILK_RELEASE", "MEAT_RELEASE"],
   herd: ["MOVEMENT", "ANIMAL_ADDED"],
+  tasks: ["TASK_DUE", "TASK_DONE"],
   documents: ["DOCUMENT"],
   alerts: ["ALERT_CLOSED", "ALERT_FEEDBACK"],
   changes: ["AUDIT"],

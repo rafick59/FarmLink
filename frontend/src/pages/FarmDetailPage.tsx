@@ -1,3 +1,4 @@
+import NotificationsActiveOutlinedIcon from "@mui/icons-material/NotificationsActiveOutlined";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import UnarchiveOutlinedIcon from "@mui/icons-material/UnarchiveOutlined";
@@ -17,6 +18,7 @@ import { FarmZoneMap } from "../components/map/FarmZoneMap";
 import { geometryToPoints } from "../components/map/mapGeometry";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditFarmDialog } from "../features/farms/EditFarmDialog";
+import { NotificationSettingsPanel } from "../features/notifications/NotificationSettingsPanel";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 import type { FarmZone } from "../types/operations";
@@ -88,6 +90,7 @@ export function FarmDetailPage() {
     <Grid container spacing={2}>{farm.lora_gateways.map((gateway) => <Grid item xs={12} md={6} key={gateway.id}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography fontWeight={700}>{gateway.name}</Typography><Typography variant="body2" color="text.secondary">{t("common.gatewayId", { value: gateway.hardware_id })} · {t("common.mqttClient", { value: gateway.network_address ?? t("common.notSet") })} · {gateway.frequency_band}{gateway.latitude != null && gateway.longitude != null ? ` · ${gateway.latitude.toFixed(5)}, ${gateway.longitude.toFixed(5)}` : ""}{gateway.last_seen_at ? ` · ${t("common.seenAt", { date: formatDateTime(gateway.last_seen_at) })}` : ""}</Typography></Box><Chip label={enumLabel("deviceStatus", gateway.status)} color={gateway.status === "online" ? "success" : "warning"} size="small" /></Stack></Paper></Grid>)}</Grid>
     <SectionTitle icon={<PeopleIcon color="primary" />} title={t("farmDetail.farmUsers")} />
     <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack spacing={1.5}>{farm.capabilities.can_manage_users ? <><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography color="text.secondary">{t("farmDetail.manageMembers")}</Typography><Button variant="outlined" onClick={() => navigate("/users")}>{t("users.title")}</Button></Stack>{membersQuery.isPending ? <CircularProgress size={24} /> : null}{membersQuery.isError ? <Alert severity="error">{t("farmDetail.membersError")}</Alert> : null}{membersQuery.data?.map((member) => <Stack key={member.user_id} direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1} sx={{ py: 1.25, borderTop: 1, borderColor: "divider" }}><Box><Typography fontWeight={700}>{member.full_name}</Typography><Typography variant="body2" color="text.secondary">{member.email}</Typography></Box><Chip label={enumLabel("role", member.role_name)} color="primary" variant="outlined" size="small" /></Stack>)}</> : <Typography color="text.secondary">{t("farmDetail.teamManagedByOwner")}</Typography>}</Stack></Paper>
+    {farm.capabilities.can_edit_details ? <><SectionTitle icon={<NotificationsActiveOutlinedIcon color="primary" />} title={t("notifications.settings.title")} /><NotificationSettingsPanel farmId={farm.id} /></> : null}
   </Stack></Container>;
 }
 

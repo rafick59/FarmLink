@@ -49,11 +49,15 @@ function useDescribe() {
       MEAT_RELEASE: text(data.product),
       VACCINE_BOOSTER: text(data.vaccine),
       DEWORMING_DUE: text(data.product),
+      TASK_DUE: [text(data.title), data.due_time ? text(data.due_time) : "", data.priority === "URGENT" ? t("tasks.urgent") : ""].filter(Boolean).join(" · "),
+      TASK_DONE: [text(data.title), text(data.comment)].filter(Boolean).join(" · "),
       AUDIT: [text(data.member), text(data.animal), text(data.title), text(data.number)].filter(Boolean).join(" · "),
     };
     return { title, detail: details[item.type] ?? "" };
   };
 }
+
+const data = (item: CalendarItem) => item.data;
 
 export function DayItems({ items }: { items: CalendarItem[] }) {
   const { t } = useTranslation();
@@ -88,6 +92,11 @@ export function DayItems({ items }: { items: CalendarItem[] }) {
                 ) : null}
               </Stack>
               {detail ? <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{detail}</Typography> : null}
+              {data(item).task_id ? (
+                <Link component={RouterLink} to={`/tasks?task=${text(data(item).task_id)}`} underline="hover" variant="body2" sx={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+                  {t("tasks.open")}
+                </Link>
+              ) : null}
             </Box>
             {item.actor_name ? (
               <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
