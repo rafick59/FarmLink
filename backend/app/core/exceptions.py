@@ -22,5 +22,9 @@ class FileTooLarge(FarmPulseError):
     """Raised when an uploaded file exceeds the configured size."""
 
 
+class ServiceUnavailable(FarmPulseError):
+    """Raised when another farm service (cameras…) is needed and does not answer."""
+
+
 class SpatialRuleViolation(FarmPulseError):
     """Raised when PostGIS or topology rules reject a requested change."""

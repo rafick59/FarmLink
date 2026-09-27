@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.internal import router as internal_router
 from app.api.router import api_router
 from app.core.cache import close_redis
 from app.core.config import get_settings
@@ -46,3 +47,5 @@ app.add_middleware(
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 app.include_router(websocket_router)
+# Service to service, outside /api: nginx never exposes it.
+app.include_router(internal_router)

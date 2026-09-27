@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     JWT_PRIVATE_KEY: str | None = None
     JWT_PUBLIC_KEY: str | None = None
     JWT_ISSUER: str = "farmlink"
+    # The other farm services. FarmLink asks the camera service before deleting a sector;
+    # the camera service calls /internal/* with this token.
+    CAMERA_SERVICE_URL: str | None = "http://localhost:8100"
+    INTERNAL_SERVICE_TOKEN: str | None = None
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     INVITATION_EXPIRE_DAYS: int = 7

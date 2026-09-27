@@ -8,6 +8,7 @@ from app.core.exceptions import (
     FileTooLarge,
     PermissionDenied,
     ResourceNotFound,
+    ServiceUnavailable,
     SpatialRuleViolation,
     UnsupportedFile,
 )
@@ -21,6 +22,7 @@ _STATUS_CODES: dict[type[FarmPulseError], int] = {
     UnsupportedFile: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     FileTooLarge: 413,
     PdfUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE,
+    ServiceUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 
