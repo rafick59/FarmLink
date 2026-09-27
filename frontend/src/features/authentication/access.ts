@@ -1,7 +1,7 @@
 import type { User } from "../../types/auth";
 
 /** Pages a veterinarian-only account uses; every other address leads back to the herd. */
-export const VETERINARIAN_PATHS = ["/animals", "/records", "/alerts", "/calendar", "/profile"] as const;
+export const VETERINARIAN_PATHS = ["/animals", "/records", "/acts", "/alerts", "/calendar", "/profile"] as const;
 /** Inside the allowed sections, what a veterinarian never does (the server refuses it too). */
 const VETERINARIAN_EXCLUDED = ["/animals/births"];
 
@@ -55,6 +55,11 @@ export function canEditMedicalEntry(
   entryIsVerified: boolean,
 ): boolean {
   return entryIsVerified ? isVeterinarian(user) : canRecordDiagnoses(user);
+}
+
+/** The acts page: the veterinarian, and those who follow the herd's health. */
+export function seesActs(user: User | null | undefined): boolean {
+  return isAdministrator(user) || roleNames(user).some((name) => ["VETERINARIAN", "FARM_OWNER", "FARM_MANAGER"].includes(name));
 }
 
 export function homePath(user: User | null | undefined): string {

@@ -2,6 +2,7 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
+import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -33,7 +34,7 @@ import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
-import { canVisit, isAdministrator, isVeterinarianOnly } from "../features/authentication/access";
+import { canVisit, isAdministrator, isVeterinarianOnly, seesActs } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
@@ -62,6 +63,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
     { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
     { label: t("nav.infrastructure"), path: "/infrastructure", icon: <SensorsIcon /> },
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
+    ...(seesActs(user) ? [{ label: t("nav.acts"), path: "/acts", icon: <MedicalServicesOutlinedIcon /> }] : []),
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
     ...(usesTasks(user) ? [{ label: t("nav.tasks"), path: "/tasks", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(canManageUsers ? [
@@ -121,7 +123,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
           color: "text.primary",
         }}
       >
-        <Toolbar sx={{ justifyContent: "space-between" }}>
+        <Toolbar sx={{ justifyContent: "space-between", px: { xs: 1, sm: 2 }, gap: 1 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
             <IconButton
               aria-label={t("nav.openNavigation")}
@@ -136,7 +138,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
               {activeItem.label}
             </Typography>
           </Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 1 }, flexShrink: 0 }}>
             <LanguageSwitcher />
             <ColorModeSwitcher />
             <NotificationBell />

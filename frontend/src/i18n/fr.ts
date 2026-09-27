@@ -91,6 +91,7 @@ export const fr = {
     system: "Automatique (selon l'appareil)",
   },
   nav: {
+    acts: "Actes",
     calendar: "Calendrier",
     tasks: "Tâches",
     profile: "Mon profil",
@@ -609,6 +610,9 @@ export const fr = {
     descendantsGeneration: "Descendants – génération {{value}}",
   },
   calendar: {
+    previousDocument: "Précédent",
+    nextDocument: "Suivant",
+    openDocuments: "Voir les documents ({{count}})",
     title: "Calendrier",
     subtitle: "Ce que chacun a fait, jour par jour, et ce qui est prévu.",
     subtitleHealth: "L'activité de santé de la ferme, jour par jour, et ce qui est prévu.",
@@ -1054,6 +1058,15 @@ export const fr = {
     label: "Rechercher",
     clear: "Effacer la recherche",
     noResult: "Aucun résultat pour « {{query}} ».",
+  },
+  acts: {
+    title: "Actes vétérinaires",
+    subtitle: "Vaccins, vermifuges, traitements, diagnostics, dépistages et visites, du plus récent au plus ancien.",
+    searchPlaceholder: "Animal, produit, maladie, vétérinaire…",
+    empty: "Aucun acte sur cette période.",
+    loadError: "Impossible de charger les actes.",
+    since: "Actes depuis le {{date}}",
+    older: "Voir les 3 mois d'avant",
   },
   apiErrors: {
     motherFemale: "La mère doit être une femelle.",

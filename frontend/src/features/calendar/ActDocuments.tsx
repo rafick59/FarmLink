@@ -1,6 +1,8 @@
+import AttachFileIcon from "@mui/icons-material/AttachFile";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
-import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
-import { Box, ButtonBase, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,13 +10,13 @@ import type { CalendarDocument } from "../../api/calendarApi";
 import { fetchDocumentBlob } from "../../api/documentsApi";
 
 /** A private file shown from a local blob address, freed when no longer on screen. */
-function useBlobUrl(documentId: string, part: "file" | "thumbnail", enabled: boolean): string | null | "error" {
+function useBlobUrl(documentId: string): string | null | "error" {
   const [url, setUrl] = useState<string | null | "error">(null);
   useEffect(() => {
-    if (!enabled) return undefined;
     let objectUrl: string | null = null;
     let alive = true;
-    fetchDocumentBlob(documentId, part)
+    setUrl(null);
+    fetchDocumentBlob(documentId, "file")
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob);
         if (alive) setUrl(objectUrl);
@@ -24,55 +26,24 @@ function useBlobUrl(documentId: string, part: "file" | "thumbnail", enabled: boo
       alive = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [documentId, part, enabled]);
+  }, [documentId]);
   return url;
 }
 
-function Thumbnail({ document, onOpen }: { document: CalendarDocument; onOpen: () => void }) {
-  const url = useBlobUrl(document.id, "thumbnail", document.has_thumbnail);
-  const pdf = document.mime_type === "application/pdf";
-  return (
-    <ButtonBase
-      onClick={onOpen}
-      aria-label={`${document.title} (${document.number})`}
-      sx={{
-        width: 128,
-        height: 96,
-        borderRadius: 1.5,
-        overflow: "hidden",
-        border: 1,
-        borderColor: "divider",
-        bgcolor: "action.hover",
-        flexShrink: 0,
-        position: "relative",
-        "&.Mui-focusVisible": { outline: 3, outlineColor: "primary.main" },
-      }}
-    >
-      {url && url !== "error" ? (
-        <Box component="img" src={url} alt="" sx={{ width: "100%", height: "100%", objectFit: "contain" }} />
-      ) : document.has_thumbnail && url === null ? (
-        <CircularProgress size={20} />
-      ) : (
-        <PictureAsPdfOutlinedIcon color="action" />
-      )}
-      {pdf ? (
-        <Box component="span" sx={{ position: "absolute", insetInlineStart: 4, bottom: 4, px: 0.5, borderRadius: 0.5, fontSize: "0.6875rem", fontWeight: 700, bgcolor: "background.paper" }}>
-          PDF
-        </Box>
-      ) : null}
-    </ButtonBase>
-  );
-}
-
-/** The full image, large; a PDF opens in a new tab (the phone's reader). */
-function Viewer({ document, onClose }: { document: CalendarDocument; onClose: () => void }) {
+/** The documents of an act, one after the other, large; a PDF in the viewer. */
+function Viewer({ documents, onClose }: { documents: CalendarDocument[]; onClose: () => void }) {
   const { t } = useTranslation();
-  const url = useBlobUrl(document.id, "file", true);
+  const [index, setIndex] = useState(0);
+  const document = documents[index];
+  const url = useBlobUrl(document.id);
+  const several = documents.length > 1;
+  const flip = { transform: (theme: { direction: string }) => (theme.direction === "rtl" ? "scaleX(-1)" : undefined) };
   return (
     <Dialog open onClose={onClose} fullScreen>
       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, paddingInlineEnd: 1 }}>
         <Typography component="span" variant="h6" sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-          {document.title} · <span dir="ltr">{document.number}</span>
+          {document.title} · <Box component="bdi" dir="ltr">{document.number}</Box>
+          {several ? <Typography component="span" color="text.secondary"> ({index + 1}/{documents.length})</Typography> : null}
         </Typography>
         <IconButton aria-label={t("vetAct.close")} onClick={onClose} sx={{ width: 44, height: 44 }}>
           <CloseIcon />
@@ -83,28 +54,44 @@ function Viewer({ document, onClose }: { document: CalendarDocument; onClose: ()
         {url === "error" ? <Typography color="error">{t("calendar.documentError")}</Typography> : null}
         {url && url !== "error" ? (
           document.mime_type === "application/pdf" ? (
-            <Box component="iframe" src={url} title={document.title} sx={{ width: "100%", height: "100%", minHeight: "80vh", border: 0 }} />
+            <Box component="iframe" src={url} title={document.title} sx={{ width: "100%", height: "100%", minHeight: "78vh", border: 0 }} />
           ) : (
-            <Box component="img" src={url} alt={document.title} sx={{ maxWidth: "100%", maxHeight: "85vh", objectFit: "contain" }} />
+            <Box component="img" src={url} alt={document.title} sx={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }} />
           )
         ) : null}
       </DialogContent>
+      {several ? (
+        <Stack direction="row" justifyContent="space-between" sx={{ p: 1.5 }}>
+          <Button startIcon={<ChevronLeftIcon sx={flip} />} disabled={index === 0} onClick={() => setIndex(index - 1)} sx={{ minHeight: 44 }}>
+            {t("calendar.previousDocument")}
+          </Button>
+          <Button endIcon={<ChevronRightIcon sx={flip} />} disabled={index === documents.length - 1} onClick={() => setIndex(index + 1)} sx={{ minHeight: 44 }}>
+            {t("calendar.nextDocument")}
+          </Button>
+        </Stack>
+      ) : null}
     </Dialog>
   );
 }
 
-/** The documents of an act, as thumbnails on its calendar line. */
+/** A small paperclip with the number of documents; a touch opens them. */
 export function ActDocuments({ documents }: { documents: CalendarDocument[] }) {
-  const [open, setOpen] = useState<CalendarDocument | null>(null);
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   if (!documents.length) return null;
   return (
     <>
-      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
-        {documents.map((document) => (
-          <Thumbnail key={document.id} document={document} onOpen={() => setOpen(document)} />
-        ))}
-      </Stack>
-      {open ? <Viewer document={open} onClose={() => setOpen(null)} /> : null}
+      <Button
+        size="small"
+        variant="text"
+        onClick={() => setOpen(true)}
+        startIcon={<AttachFileIcon sx={{ fontSize: "1.1rem !important" }} />}
+        aria-label={t("calendar.openDocuments", { count: documents.length })}
+        sx={{ minWidth: 44, minHeight: 44, px: 1, flexShrink: 0, fontWeight: 700 }}
+      >
+        {documents.length}
+      </Button>
+      {open ? <Viewer documents={documents} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
