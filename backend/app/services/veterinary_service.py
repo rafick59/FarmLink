@@ -434,6 +434,7 @@ class VeterinaryService:
                 animal_id=None,
                 animal_label=None,
                 data={"reason": visit.reason, "animals": len(visit.animals)},
+                day=visit.done_at,
             )
         await self.session.commit()
         await publish(notes)
@@ -490,6 +491,7 @@ class VeterinaryService:
                 "other_label": diagnosis.other_label,
                 "severity": diagnosis.severity,
             },
+            day=diagnosis.diagnosed_at,
         )
 
     @staticmethod

@@ -7,6 +7,17 @@ from uuid import UUID
 from pydantic import BaseModel
 
 
+class CalendarDocument(BaseModel):
+    """A document attached to an act (prescription, vaccine label, lab result…)."""
+
+    id: UUID
+    number: str
+    title: str
+    doc_type: str
+    mime_type: str
+    has_thumbnail: bool
+
+
 class CalendarItem(BaseModel):
     """One action done on the farm, or one thing planned there."""
 
@@ -22,6 +33,7 @@ class CalendarItem(BaseModel):
     animal_label: str | None
     overdue: bool = False  # a planned thing whose date has passed
     data: dict[str, Any] = {}
+    documents: list[CalendarDocument] = []
 
 
 class CalendarPerson(BaseModel):

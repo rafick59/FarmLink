@@ -159,7 +159,7 @@ async def test_vet_acts_reach_owner_and_manager(
         i for i in (await inbox(api, team["owner"]))["items"] if i["kind"] == "VET_DIAGNOSIS"
     )
     assert diagnosis["data"]["by"] == team["vet"].full_name
-    assert diagnosis["link"] == f"/animals/{setting.animal.id}"
+    assert diagnosis["link"].startswith("/calendar?day=")
     assert kinds(await inbox(api, team["worker"])) == []
     assert kinds(await inbox(api, team["vet"])) == []
 

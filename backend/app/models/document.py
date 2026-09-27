@@ -64,6 +64,15 @@ class Document(Base, TimestampMixin):
     visit_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("vet_visits.id", ondelete="SET NULL"), nullable=True
     )
+    vaccination_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vaccinations.id", ondelete="SET NULL"), nullable=True
+    )
+    deworming_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dewormings.id", ondelete="SET NULL"), nullable=True
+    )
+    screening_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screenings.id", ondelete="SET NULL"), nullable=True
+    )
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
