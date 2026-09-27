@@ -19,7 +19,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import SpatialRuleViolation
@@ -41,7 +41,12 @@ from app.models.health_records import (
 from app.models.task import FarmTask, TaskStatus
 from app.models.user import User
 from app.models.veterinary import AnimalWatch, Diagnosis, Treatment, VetVisit
-from app.schemas.calendar import CalendarItem, CalendarPerson, CalendarRead
+from app.schemas.calendar import (
+    CalendarDocument,
+    CalendarItem,
+    CalendarPerson,
+    CalendarRead,
+)
 from app.services.reproduction_indicators import Event, compute
 from app.services.veterinary_service import VeterinaryService
 
@@ -64,10 +69,29 @@ HEALTH_TYPES = {
 }
 HEALTH_AUDIT_PREFIXES = ("treatment.", "watch.", "thresholds.", "document.")
 TASK_TYPES = {"TASK_DUE", "TASK_DONE"}
+# The document column that ties a file to each kind of act.
+ACT_DOCUMENT_LINKS = {
+    "DIAGNOSIS": "diagnosis_id",
+    "TREATMENT": "treatment_id",
+    "VISIT": "visit_id",
+    "VACCINATION": "vaccination_id",
+    "DEWORMING": "deworming_id",
+    "SCREENING": "screening_id",
+}
 REGISTERS = (
-    ("VACCINATION", Vaccination, "administered_on", ("vaccine", "disease")),
-    ("DEWORMING", Deworming, "administered_on", ("product",)),
-    ("SCREENING", Screening, "tested_on", ("disease", "result")),
+    (
+        "VACCINATION",
+        Vaccination,
+        "administered_on",
+        ("vaccine", "disease", "dose", "batch_number", "booster_due_on", "notes"),
+    ),
+    ("DEWORMING", Deworming, "administered_on", ("product", "dose", "next_due_on", "notes")),
+    (
+        "SCREENING",
+        Screening,
+        "tested_on",
+        ("disease", "result", "sample_type", "laboratory", "notes"),
+    ),
     ("CLINICAL_EXAM", ClinicalExam, "examined_at", ("temperature_c",)),
     ("MASTITIS", MastitisRecord, "detected_on", ("quarter", "cmt_score")),
     ("LAMENESS", LamenessRecord, "observed_on", ("limb", "score")),
@@ -141,6 +165,7 @@ class CalendarService:
         if types:
             items = [item for item in items if item.type in types]
 
+        items = await self._attach_documents(items)
         items.sort(
             key=lambda item: (item.day, item.at or datetime.combine(item.day, time.max, _zone()))
         )
@@ -211,6 +236,42 @@ class CalendarService:
             data={key: _plain(value) for key, value in (data or {}).items()},
         )
 
+    async def _attach_documents(self, items: list[CalendarItem]) -> list[CalendarItem]:
+        """Each act shows its documents on its own line; they are not listed twice."""
+        acts: dict[tuple[str, str], CalendarItem] = {}
+        for item in items:
+            column = ACT_DOCUMENT_LINKS.get(item.type)
+            if column and item.kind == "done":
+                acts[(column, item.id.split(":", 1)[1])] = item
+        if not acts:
+            return items
+        filters = [
+            getattr(Document, column).in_([UUID(key) for (name, key) in acts if name == column])
+            for column in {name for (name, _) in acts}
+        ]
+        attached: set[str] = set()
+        for document in await self.session.scalars(
+            select(Document)
+            .where(Document.farm_id == self.farm_id, Document.deleted_at.is_(None), or_(*filters))
+            .order_by(Document.created_at)
+        ):
+            for column in ACT_DOCUMENT_LINKS.values():
+                act = acts.get((column, str(getattr(document, column) or "")))
+                if act is None:
+                    continue
+                act.documents.append(
+                    CalendarDocument(
+                        id=document.id,
+                        number=document.number,
+                        title=document.title,
+                        doc_type=document.doc_type,
+                        mime_type=document.mime_type,
+                        has_thumbnail=document.thumbnail_path is not None,
+                    )
+                )
+                attached.add(f"document:{document.id}")
+        return [item for item in items if item.id not in attached]
+
     def _datetime_range(self, column):
         return (column >= self.low) & (column < self.high)
 
@@ -246,6 +307,7 @@ class CalendarService:
                         "diagnosis": row.diagnosis,
                         "other_label": row.other_label,
                         "severity": row.severity,
+                        "notes": row.notes,
                     },
                 )
             )
@@ -262,7 +324,18 @@ class CalendarService:
                     row.created_at,
                     row.recorded_by,
                     row.animal_id,
-                    {"product": row.product, "verified": row.verified_by_vet},
+                    {
+                        "product": row.product,
+                        "verified": row.verified_by_vet,
+                        "route": row.route,
+                        "dose": row.dose,
+                        "start_date": row.start_date,
+                        "end_date": row.end_date,
+                        "milk_withdrawal_days": row.milk_withdrawal_days,
+                        "meat_withdrawal_days": row.meat_withdrawal_days,
+                        "milk_free_on": row.milk_free_on,
+                        "notes": row.notes,
+                    },
                 )
             )
         for item_type, model, date_field, fields in REGISTERS:
@@ -377,7 +450,12 @@ class CalendarService:
                     row.done_at,
                     row.vet_id,
                     None,
-                    {"reason": row.reason, "animals": len(row.animals)},
+                    {
+                        "reason": row.reason,
+                        "notes": row.notes,
+                        "animals": len(row.animals),
+                        "animal_labels": [animal.name or animal.ear_tag for animal in row.animals],
+                    },
                 )
             )
         for row in await self.session.scalars(

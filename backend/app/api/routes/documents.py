@@ -39,6 +39,7 @@ def _meta(
     diagnosis_id: UUID | None,
     treatment_id: UUID | None,
     visit_id: UUID | None,
+    health_links: dict[str, UUID | None] | None = None,
 ) -> DocumentMeta:
     try:
         return DocumentMeta.model_validate(
@@ -50,6 +51,7 @@ def _meta(
                 "diagnosis_id": diagnosis_id,
                 "treatment_id": treatment_id,
                 "visit_id": visit_id,
+                **(health_links or {}),
             }
         )
     except ValidationError as error:
@@ -79,9 +81,23 @@ class MetaForm:
         diagnosis_id: Annotated[UUID | None, Form()] = None,
         treatment_id: Annotated[UUID | None, Form()] = None,
         visit_id: Annotated[UUID | None, Form()] = None,
+        vaccination_id: Annotated[UUID | None, Form()] = None,
+        deworming_id: Annotated[UUID | None, Form()] = None,
+        screening_id: Annotated[UUID | None, Form()] = None,
     ) -> None:
         self.meta = _meta(
-            doc_type, title, document_date, tags, diagnosis_id, treatment_id, visit_id
+            doc_type,
+            title,
+            document_date,
+            tags,
+            diagnosis_id,
+            treatment_id,
+            visit_id,
+            {
+                "vaccination_id": vaccination_id,
+                "deworming_id": deworming_id,
+                "screening_id": screening_id,
+            },
         )
 
 

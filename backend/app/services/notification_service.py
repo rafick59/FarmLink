@@ -8,14 +8,16 @@ it is configured (see push_service).
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import FARM_MANAGER, FARM_OWNER
+from app.core.time import FARM_TIMEZONE, farm_today
 from app.models.farm import Farm, UserFarmPermission
 from app.models.notification import Notification
 from app.models.user import User
@@ -103,6 +105,14 @@ async def deciders(session: AsyncSession, farm_id: UUID) -> list[UUID]:
     return list(rows)
 
 
+def _farm_day(moment: date | datetime | None) -> date:
+    if moment is None:
+        return farm_today()
+    if isinstance(moment, datetime):
+        return moment.astimezone(ZoneInfo(FARM_TIMEZONE)).date()
+    return moment
+
+
 async def notify_vet_act(
     session: AsyncSession,
     *,
@@ -112,15 +122,19 @@ async def notify_vet_act(
     animal_id: UUID | None,
     animal_label: str | None,
     data: dict[str, Any],
+    day: date | datetime | None = None,
 ) -> list[Notification]:
-    """A veterinarian's act (diagnosis, treatment, screening, analysis, visit)."""
+    """A veterinarian's act (diagnosis, treatment, vaccine, screening, analysis, visit).
+
+    The link opens the calendar on the act's day: its data and documents are there.
+    """
     return await notify(
         session,
         farm_id=farm_id,
         user_ids=await deciders(session, farm_id),
         kind=kind,
         data={"by": vet.full_name, "animal": animal_label, **data},
-        link=f"/animals/{animal_id}" if animal_id else "/calendar",
+        link=f"/calendar?day={_farm_day(day).isoformat()}",
         exclude=vet.id,
     )
 

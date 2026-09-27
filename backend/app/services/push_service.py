@@ -33,6 +33,8 @@ TITLES: dict[str, dict[str, str]] = {
         "VET_DIAGNOSIS": "Diagnostic du vétérinaire",
         "VET_TREATMENT": "Traitement prescrit",
         "VET_SCREENING": "Résultat de dépistage",
+        "VET_VACCINATION": "Vaccin fait par le vétérinaire",
+        "VET_DEWORMING": "Vermifuge donné par le vétérinaire",
         "VET_LAB_RESULT": "Résultat d'analyse",
         "VET_VISIT_DONE": "Visite du vétérinaire faite",
     },
@@ -44,6 +46,8 @@ TITLES: dict[str, dict[str, str]] = {
         "VET_DIAGNOSIS": "تشخيص البيطري",
         "VET_TREATMENT": "علاج موصوف",
         "VET_SCREENING": "نتيجة كشف",
+        "VET_VACCINATION": "تلقيح من البيطري",
+        "VET_DEWORMING": "دواء ديدان من البيطري",
         "VET_LAB_RESULT": "نتيجة تحليل",
         "VET_VISIT_DONE": "تمّت زيارة البيطري",
     },
@@ -61,7 +65,10 @@ def push_message(notification: Notification, language: str) -> dict[str, Any]:
     """Title, short text and link shown by the phone."""
     titles = TITLES.get(language, TITLES["fr"])
     data = notification.data or {}
-    parts = [data.get("animal"), data.get("title") or data.get("product") or data.get("reason")]
+    parts = [
+        data.get("animal"),
+        data.get("title") or data.get("vaccine") or data.get("product") or data.get("reason"),
+    ]
     return {
         "title": titles.get(notification.kind, "FarmPulse"),
         "body": " · ".join(str(part) for part in parts if part),

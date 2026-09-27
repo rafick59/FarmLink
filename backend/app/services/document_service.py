@@ -21,6 +21,7 @@ from app.core.permissions import FARM_OWNER, READ_ONLY, SYSTEM_ADMIN, VETERINARI
 from app.core.time import farm_today
 from app.models.animal import Animal, AnimalOrigin
 from app.models.document import Document, DocumentCounter, DocumentSource
+from app.models.health_records import Deworming, Screening, Vaccination
 from app.models.user import User
 from app.models.veterinary import Diagnosis, Treatment, VetVisit
 from app.schemas.document import DocumentMeta, DocumentRead
@@ -86,6 +87,9 @@ class DocumentService:
             diagnosis_id=meta.diagnosis_id,
             treatment_id=meta.treatment_id,
             visit_id=meta.visit_id,
+            vaccination_id=meta.vaccination_id,
+            deworming_id=meta.deworming_id,
+            screening_id=meta.screening_id,
             uploaded_by=user.id,
         )
         self.session.add(document)
@@ -193,6 +197,9 @@ class DocumentService:
         document.diagnosis_id = meta.diagnosis_id
         document.treatment_id = meta.treatment_id
         document.visit_id = meta.visit_id
+        document.vaccination_id = meta.vaccination_id
+        document.deworming_id = meta.deworming_id
+        document.screening_id = meta.screening_id
         await record_action(
             self.session,
             actor=user,
@@ -260,10 +267,13 @@ class DocumentService:
             raise SpatialRuleViolation("An ancestor never lived on the farm")
 
     async def _check_links(self, farm_id: UUID, animal_id: UUID | None, meta: DocumentMeta) -> None:
-        """Linked diagnosis, treatment and visit belong to the same farm (and animal)."""
+        """Linked acts (diagnosis, treatment, vaccine…) belong to the same farm (and animal)."""
         for model, linked_id in (
             (Diagnosis, meta.diagnosis_id),
             (Treatment, meta.treatment_id),
+            (Vaccination, meta.vaccination_id),
+            (Deworming, meta.deworming_id),
+            (Screening, meta.screening_id),
         ):
             if linked_id is None:
                 continue
@@ -298,6 +308,9 @@ def document_read(document: Document, api_prefix: str) -> DocumentRead:
         diagnosis_id=document.diagnosis_id,
         treatment_id=document.treatment_id,
         visit_id=document.visit_id,
+        vaccination_id=document.vaccination_id,
+        deworming_id=document.deworming_id,
+        screening_id=document.screening_id,
         uploaded_by=document.uploaded_by,
         created_at=document.created_at,
         file_url=f"{base}/file",

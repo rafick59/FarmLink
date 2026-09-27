@@ -60,6 +60,14 @@ REGISTERS = (
 )
 
 
+# The veterinarian's entries the owner and the manager are told about.
+VET_ACTS: dict[type, tuple[str, tuple[str, ...], str]] = {
+    Screening: ("VET_SCREENING", ("disease", "result"), "tested_on"),
+    Vaccination: ("VET_VACCINATION", ("vaccine", "disease"), "administered_on"),
+    Deworming: ("VET_DEWORMING", ("product",), "administered_on"),
+}
+
+
 class HealthRecordService:
     """Every member except read-only may fill the health registers; the author's
     role is stored so a veterinarian's entry can be told from a breeder's."""
@@ -89,15 +97,18 @@ class HealthRecordService:
         )
         self.session.add(record)
         notes = []
-        if register.model is Screening and role == VETERINARIAN:
+        vet_act = VET_ACTS.get(register.model) if role == VETERINARIAN else None
+        if vet_act is not None:
+            kind, fields, date_field = vet_act
             notes = await notify_vet_act(
                 self.session,
                 vet=user,
                 farm_id=animal.farm_id,
-                kind="VET_SCREENING",
+                kind=kind,
                 animal_id=animal.id,
                 animal_label=animal.name or animal.ear_tag,
-                data={"disease": values.get("disease"), "result": values.get("result")},
+                data={field: values.get(field) for field in fields},
+                day=values.get(date_field),
             )
         await self.session.commit()
         await publish(notes)

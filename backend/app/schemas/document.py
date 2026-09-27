@@ -22,6 +22,9 @@ class DocumentMeta(BaseModel):
     diagnosis_id: UUID | None = None
     treatment_id: UUID | None = None
     visit_id: UUID | None = None
+    vaccination_id: UUID | None = None
+    deworming_id: UUID | None = None
+    screening_id: UUID | None = None
 
     @field_validator("title")
     @classmethod
@@ -57,6 +60,9 @@ class DocumentRead(BaseModel):
     diagnosis_id: UUID | None
     treatment_id: UUID | None
     visit_id: UUID | None
+    vaccination_id: UUID | None
+    deworming_id: UUID | None
+    screening_id: UUID | None
     uploaded_by: UUID | None
     created_at: datetime
     file_url: str
