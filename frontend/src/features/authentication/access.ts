@@ -1,7 +1,7 @@
 import type { User } from "../../types/auth";
 
 /** Pages a veterinarian-only account uses; every other address leads back to the herd. */
-export const VETERINARIAN_PATHS = ["/animals", "/alerts", "/profile"] as const;
+export const VETERINARIAN_PATHS = ["/animals", "/records", "/alerts", "/profile"] as const;
 /** Inside the allowed sections, what a veterinarian never does (the server refuses it too). */
 const VETERINARIAN_EXCLUDED = ["/animals/births"];
 
@@ -26,6 +26,35 @@ export function isVeterinarianOnly(user: User | null | undefined): boolean {
 export function isReadOnly(user: User | null | undefined): boolean {
   const names = roleNames(user);
   return !isAdministrator(user) && names.length > 0 && names.every((name) => name === "READ_ONLY");
+}
+
+export function isVeterinarian(user: User | null | undefined): boolean {
+  return roleNames(user).includes("VETERINARIAN");
+}
+
+/**
+ * Who may write a medical conclusion: administrator, farm owner and veterinarian.
+ * Mirrors the server, which alone decides; the interface only hides what would be refused.
+ */
+export function canRecordDiagnoses(user: User | null | undefined): boolean {
+  const names = roleNames(user);
+  return isAdministrator(user) || names.includes("FARM_OWNER") || names.includes("VETERINARIAN");
+}
+
+/** The health registers are open to every member except read-only accounts. */
+export function canRecordHealthRegisters(user: User | null | undefined): boolean {
+  return Boolean(user) && !isReadOnly(user);
+}
+
+/**
+ * A veterinarian's entry stays the veterinarian's to change, on the server too;
+ * anyone else may still correct their own unverified notes.
+ */
+export function canEditMedicalEntry(
+  user: User | null | undefined,
+  entryIsVerified: boolean,
+): boolean {
+  return entryIsVerified ? isVeterinarian(user) : canRecordDiagnoses(user);
 }
 
 export function homePath(user: User | null | undefined): string {

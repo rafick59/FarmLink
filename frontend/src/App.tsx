@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 
 import { LoginPage } from "./features/authentication/LoginPage";
 import { InternalLayout } from "./layouts/InternalLayout";
@@ -6,7 +6,6 @@ import { InvitationPage } from "./pages/InvitationPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AnimalsPage } from "./pages/AnimalsPage";
-import { AnimalDetailPage } from "./pages/AnimalDetailPage";
 import { BirthPage } from "./pages/BirthPage";
 import { RecordsPage } from "./pages/RecordsPage";
 import { FarmDetailPage } from "./pages/FarmDetailPage";
@@ -17,6 +16,12 @@ import { UserManagementPage } from "./pages/UserManagementPage";
 import { homePath } from "./features/authentication/access";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { useAuthStore } from "./store/authStore";
+
+/** Anyone landing on the old animal address is sent to that animal's record. */
+function AnimalRecordRedirect() {
+  const { animalId } = useParams<{ animalId: string }>();
+  return <Navigate to={`/records/${animalId}`} replace />;
+}
 
 export default function App() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
@@ -70,18 +75,20 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+      {/* An animal's details now live in its record; the old address keeps working. */}
+      <Route path="/animals/:animalId" element={<AnimalRecordRedirect />} />
       <Route
-        path="/animals/:animalId"
+        path="/records"
         element={
           <ProtectedRoute>
             <InternalLayout>
-              <AnimalDetailPage />
+              <RecordsPage />
             </InternalLayout>
           </ProtectedRoute>
         }
       />
       <Route
-        path="/records"
+        path="/records/:animalId"
         element={
           <ProtectedRoute>
             <InternalLayout>

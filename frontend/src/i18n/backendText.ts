@@ -61,6 +61,39 @@ export function translateApiError(t: TFunction, error: unknown, fallback: string
   return fallback;
 }
 
+// Alertes : le backend enregistre un titre et un message anglais fixes, avec les
+// paramètres (boucle, zone, message) insérés dans le texte ; on les en ressort ici.
+const alertTitles = {
+  "Animal outside farm boundary": "alertText.boundaryExit",
+  "Animal entered a restricted zone": "alertText.restrictedZone",
+  "Cross-farm IoT message rejected": "alertText.crossFarm",
+  "Tracker battery needs attention": "alertText.lowBattery",
+} as const;
+
+const alertMessages: Array<[RegExp, string]> = [
+  [/^(?<tag>.+) reported a position outside its farm boundary\.$/, "alertText.boundaryExitMessage"],
+  [/^(?<tag>.+) entered (?<zone>.+)\.$/, "alertText.restrictedZoneMessage"],
+  [
+    /^Message (?<id>.+) was rejected because its ESP32 belongs to another farm\.$/,
+    "alertText.crossFarmMessage",
+  ],
+  [/^The demonstration tracker battery is below the preferred threshold\.$/, "alertText.lowBatteryMessage"],
+];
+
+export function translateAlertTitle(t: TFunction, title: string) {
+  const key = alertTitles[title as keyof typeof alertTitles];
+  return key ? t(key) : title;
+}
+
+export function translateAlertMessage(t: TFunction, message: string | null) {
+  if (!message) return "";
+  for (const [pattern, key] of alertMessages) {
+    const match = pattern.exec(message);
+    if (match) return (t as unknown as (key: string, values?: object) => string)(key, match.groups);
+  }
+  return message;
+}
+
 export function translateMetricLabel(t: TFunction, label: string) {
   const key = metricLabels[label as keyof typeof metricLabels];
   return key ? t(key) : label;

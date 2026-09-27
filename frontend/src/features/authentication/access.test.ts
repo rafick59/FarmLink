@@ -22,12 +22,15 @@ describe("veterinarian space", () => {
     expect(homePath(vet)).toBe("/animals");
     expect(canVisit(vet, "/animals")).toBe(true);
     expect(canVisit(vet, "/animals/1234")).toBe(true);
+    // The animal's record (diagnoses, treatments, registers) is the vet's working screen.
+    expect(canVisit(vet, "/records")).toBe(true);
+    expect(canVisit(vet, "/records/1234")).toBe(true);
     expect(canVisit(vet, "/alerts")).toBe(true);
     expect(canVisit(vet, "/profile")).toBe(true);
   });
 
   it("keeps the other pages away from the veterinarian", () => {
-    for (const path of ["/dashboard", "/farms", "/farms/1", "/infrastructure", "/records", "/users", "/animals/births/new"]) {
+    for (const path of ["/dashboard", "/farms", "/farms/1", "/infrastructure", "/users", "/animals/births/new"]) {
       expect(canVisit(vet, path)).toBe(false);
     }
     expect(canVisit(vet, "/animalsX")).toBe(false);
