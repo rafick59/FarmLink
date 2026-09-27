@@ -25,3 +25,17 @@ docker-data/
 # Documents déposés ou générés (données de la ferme, jamais dans git)
 backend/media/
 media/
+
+# Sauvegardes de base : comptes, empreintes de mots de passe, données de la ferme
+backups/
+*.dump
+*.sql.gz
+
+# Secrets locaux
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Outils locaux de l'éditeur / de l'assistant
+.claude/

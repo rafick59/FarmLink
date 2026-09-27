@@ -4,6 +4,7 @@ import { Alert, Box, Button, Chip, Container, Paper, Stack, Typography } from "@
 import { useTranslation } from "react-i18next";
 
 import { getAlerts, updateAlert } from "../api/livestockApi";
+import { translateAlertMessage, translateAlertTitle } from "../i18n/backendText";
 import { useFormatters } from "../i18n/format";
 import { isAdministrator, isReadOnly } from "../features/authentication/access";
 import { useAuthStore } from "../store/authStore";
@@ -33,7 +34,7 @@ export function AlertsPage() {
         {(alerts.data ?? []).map((alertItem) => (
           <Paper key={alertItem.id} elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2}>
-              <Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="h6">{alertItem.title}</Typography><Chip size="small" label={enumLabel("alertSeverity", alertItem.severity)} color={alertItem.severity === "CRITICAL" ? "error" : "warning"} /></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{alertItem.message}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{formatDateTime(alertItem.occurred_at)} · {enumLabel("alertType", alertItem.alert_type)}</Typography></Box>
+              <Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="h6">{translateAlertTitle(t, alertItem.title)}</Typography><Chip size="small" label={enumLabel("alertSeverity", alertItem.severity)} color={alertItem.severity === "CRITICAL" ? "error" : "warning"} /></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{translateAlertMessage(t, alertItem.message)}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{formatDateTime(alertItem.occurred_at)} · {enumLabel("alertType", alertItem.alert_type)}</Typography></Box>
               {canUpdate && !["RESOLVED", "DISMISSED"].includes(alertItem.status) ? <Stack direction="row" spacing={1} alignItems="start"><Button size="small" variant="outlined" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "READ" })}>{t("alerts.markRead")}</Button><Button size="small" variant="contained" onClick={() => updateMutation.mutate({ id: alertItem.id, status: "RESOLVED" })}>{t("alerts.resolve")}</Button></Stack> : <Chip label={enumLabel("alertStatus", alertItem.status)} size="small" variant="outlined" />}
             </Stack>
           </Paper>

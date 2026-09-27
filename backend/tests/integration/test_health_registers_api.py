@@ -61,6 +61,41 @@ async def test_register_records_its_author_and_rejects_bad_input(
 
 
 @pytest.mark.parametrize("register", list(VALID))
+async def test_register_entries_can_be_corrected(
+    api: AsyncClient, setting: Setting, make_user: MakeUser, register: str
+) -> None:
+    """Everyone but a read-only member corrects an entry; a vet's entry stays the vet's."""
+    vet = await make_user("VETERINARIAN", setting.home)
+    owner = await make_user("FARM_OWNER", setting.home)
+    reader = await make_user("READ_ONLY", setting.home)
+    url = f"/animals/{setting.animal.id}/{register}"
+
+    own = (await api.post(url, json=VALID[register], headers=auth(owner))).json()
+    corrected = await api.put(
+        f"{url}/{own['id']}", json={**VALID[register], "notes": "Corrigé"}, headers=auth(owner)
+    )
+    assert corrected.status_code == 200, corrected.text
+    assert corrected.json()["notes"] == "Corrigé"
+    assert corrected.json()["id"] == own["id"]
+
+    # The register's own rules are checked again on a correction.
+    assert (
+        await api.put(f"{url}/{own['id']}", json=INVALID[register], headers=auth(owner))
+    ).status_code == 422
+    assert (
+        await api.put(f"{url}/{own['id']}", json=VALID[register], headers=auth(reader))
+    ).status_code == 403
+
+    signed = (await api.post(url, json=VALID[register], headers=auth(vet))).json()
+    assert (
+        await api.put(f"{url}/{signed['id']}", json=VALID[register], headers=auth(owner))
+    ).status_code == 403
+    assert (
+        await api.put(f"{url}/{signed['id']}", json=VALID[register], headers=auth(vet))
+    ).status_code == 200
+
+
+@pytest.mark.parametrize("register", list(VALID))
 async def test_register_is_private_and_read_only_members_cannot_write(
     api: AsyncClient, setting: Setting, make_user: MakeUser, register: str
 ) -> None:

@@ -37,10 +37,12 @@ class DiagnosisRead(BaseModel):
     animal_id: UUID
     alert_id: UUID | None
     vet_id: UUID | None
+    recorded_by: UUID | None
     diagnosed_at: datetime
     diagnosis: str
     other_label: str | None
     severity: str
+    verified_by_vet: bool
     notes: str | None
 
 

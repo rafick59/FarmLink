@@ -6,6 +6,9 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 5173,
+    // Les événements inotify ne traversent pas un montage Docker depuis Windows :
+    // sans scrutation, Vite garde en cache les modules et ignore les fichiers modifiés.
+    watch: { usePolling: true, interval: 300 },
     proxy: {
       "/api": {
         target: "http://backend:8000",

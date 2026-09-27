@@ -1,6 +1,6 @@
 [project]
 name = "farmpulse-backend"
-version = "0.1.0"
+version = "0.5.0"
 description = "FarmPulse internal smart farming backend"
 requires-python = ">=3.10"
 dependencies = [
@@ -20,7 +20,8 @@ dependencies = [
   "python-jose[cryptography]>=3.3.0",
   "python-multipart>=0.0.9",
   "redis>=5.0.8",
-  "sqlalchemy>=2.0.32",
+  # The asyncio extra pulls in greenlet, which SQLAlchemy 2.1 no longer installs by default.
+  "sqlalchemy[asyncio]>=2.0.32",
   "tzdata>=2024.1",
   "uvicorn[standard]>=0.30.6",
   "weasyprint>=62",
@@ -57,8 +58,8 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
-python_version = "3.10"
-plugins = ["sqlalchemy.ext.mypy.plugin"]
+python_version = "3.12"
+# SQLAlchemy 2.1 dropped its mypy plugin; the Mapped[] annotations type-check on their own.
 check_untyped_defs = true
 ignore_missing_imports = true
 warn_unused_configs = true

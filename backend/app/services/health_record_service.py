@@ -8,8 +8,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import PermissionDenied, SpatialRuleViolation
-from app.core.permissions import READ_ONLY
+from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.core.permissions import READ_ONLY, VETERINARIAN
 from app.models.animal import AnimalOrigin
 from app.models.health_records import (
     AnimalRecordMixin,
@@ -87,6 +87,23 @@ class HealthRecordService:
             **values,
         )
         self.session.add(record)
+        await self.session.commit()
+        return record
+
+    async def update(
+        self, register: Register, animal_id: UUID, record_id: UUID, data: BaseModel, user: User
+    ) -> AnimalRecordMixin:
+        """Correct an entry. A veterinarian's entry stays the veterinarian's to change."""
+        record = await self.session.get(register.model, record_id)
+        if record is None or record.animal_id != animal_id:
+            raise ResourceNotFound("Record not found")
+        role = await self.members.member_role(record.farm_id, user)
+        if role == READ_ONLY:
+            raise PermissionDenied("Read-only members cannot fill the health registers")
+        if record.recorded_role == VETERINARIAN and role != VETERINARIAN:
+            raise PermissionDenied("Only a veterinarian can change a veterinarian's entry")
+        for field, value in data.model_dump(exclude_unset=True).items():
+            setattr(record, field, value)
         await self.session.commit()
         return record
 

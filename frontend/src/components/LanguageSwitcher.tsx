@@ -1,9 +1,17 @@
+import { keyframes } from "@emotion/react";
 import TranslateIcon from "@mui/icons-material/Translate";
 import { Box, Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 
 import { changeLanguage, languages, type Language } from "../i18n";
+import { motion } from "../theme/theme";
+
+// L'icône pivote dans le sens de lecture de la langue choisie.
+const iconTurn = keyframes`
+  from { transform: rotate(-30deg) scale(0.8); }
+  to { transform: none; }
+`;
 
 /** Sélecteur FR / العربية. `onDark` pour les fonds sombres (page de connexion). */
 export function LanguageSwitcher({ onDark = false }: { onDark?: boolean }) {
@@ -11,7 +19,17 @@ export function LanguageSwitcher({ onDark = false }: { onDark?: boolean }) {
 
   return (
     <Stack direction="row" spacing={1} alignItems="center">
-      <TranslateIcon aria-hidden fontSize="small" sx={{ display: { xs: "none", sm: "inline-block" } }} />
+      <Box
+        key={i18n.language}
+        sx={{
+          display: { xs: "none", sm: "inline-flex" },
+          "@media (prefers-reduced-motion: no-preference)": {
+            animation: `${iconTurn} ${motion.duration.base}ms ${motion.easing.decelerate}`,
+          },
+        }}
+      >
+        <TranslateIcon aria-hidden fontSize="small" />
+      </Box>
       <ToggleButtonGroup
         exclusive
         size="small"
@@ -27,6 +45,10 @@ export function LanguageSwitcher({ onDark = false }: { onDark?: boolean }) {
             px: 1.5,
             fontWeight: 700,
             textTransform: "none",
+            transition: `background-color ${motion.duration.quick}ms ${motion.easing.standard}, color ${motion.duration.quick}ms ${motion.easing.standard}, transform ${motion.duration.quick}ms ${motion.easing.standard}`,
+            "&:active": {
+              transform: "scale(0.94)",
+            },
             ...(onDark && {
               color: alpha(theme.palette.common.white, 0.85),
               borderColor: alpha(theme.palette.common.white, 0.4),

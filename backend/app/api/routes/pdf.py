@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -21,7 +21,7 @@ router = APIRouter()
 
 Session = Annotated[AsyncSession, Depends(get_async_session)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
-CREATED = {"response_model": DocumentRead, "status_code": status.HTTP_201_CREATED}
+CREATED: dict[str, Any] = {"response_model": DocumentRead, "status_code": status.HTTP_201_CREATED}
 
 
 @router.post("/animals/{animal_id}/pdf/record", **CREATED)

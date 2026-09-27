@@ -41,6 +41,8 @@ from app.schemas.veterinary import (
 OPEN_BEFORE_DIAGNOSIS = {"ACTIVE", "READ"}
 # Roles that may note a treatment themselves; it stays « not verified » until a vet checks it.
 TREATMENT_NOTE_ROLES = {FARM_OWNER, FARM_MANAGER, FARM_WORKER, SYSTEM_ADMIN}
+# Same principle for a diagnosis, but restricted to the owner and administrators.
+DIAGNOSIS_NOTE_ROLES = {FARM_OWNER, SYSTEM_ADMIN}
 
 
 async def active_watch(session: AsyncSession, animal_id: UUID) -> AnimalWatch | None:
@@ -89,8 +91,10 @@ class VeterinaryService:
         self, animal_id: UUID, data: AnimalDiagnosisCreate, user: User
     ) -> Diagnosis:
         animal = await self.get_animal(animal_id)
-        await self._require_veterinarian(animal.farm_id, user)
+        verified = await self._diagnosis_author(animal.farm_id, user)
         if data.alert_id is not None:
+            # Settling an alert stays a veterinary verdict.
+            await self._require_veterinarian(animal.farm_id, user)
             alert = await self._alert(data.alert_id)
             if alert.animal_id != animal.id:
                 raise SpatialRuleViolation("This alert is about another animal")
@@ -99,10 +103,32 @@ class VeterinaryService:
         else:
             alert = None
 
-        diagnosis = self._new_diagnosis(animal.farm_id, animal.id, data.alert_id, data, user)
+        diagnosis = self._new_diagnosis(
+            animal.farm_id, animal.id, data.alert_id, data, user, verified
+        )
         self.session.add(diagnosis)
         if alert is not None:
             self._apply_verdict(alert, diagnosis, user)
+        await self.session.commit()
+        return diagnosis
+
+    async def update_diagnosis(
+        self, animal_id: UUID, diagnosis_id: UUID, data: DiagnosisCreate, user: User
+    ) -> Diagnosis:
+        """Correct a diagnosis. A veterinarian's conclusion stays the veterinarian's to change."""
+        diagnosis = await self.session.get(Diagnosis, diagnosis_id)
+        if diagnosis is None or diagnosis.animal_id != animal_id:
+            raise ResourceNotFound("Diagnosis not found")
+        verified = await self._diagnosis_author(diagnosis.farm_id, user)
+        if diagnosis.verified_by_vet and not verified:
+            raise PermissionDenied("Only a veterinarian can change a verified diagnosis")
+
+        diagnosis.diagnosis = data.diagnosis.value
+        diagnosis.other_label = data.other_label
+        diagnosis.severity = data.severity.value
+        diagnosis.notes = data.notes
+        if data.diagnosed_at is not None:
+            diagnosis.diagnosed_at = data.diagnosed_at
         await self.session.commit()
         return diagnosis
 
@@ -401,16 +427,19 @@ class VeterinaryService:
         alert_id: UUID | None,
         data: DiagnosisCreate,
         user: User,
+        verified: bool = True,
     ) -> Diagnosis:
         return Diagnosis(
             farm_id=farm_id,
             animal_id=animal_id,
             alert_id=alert_id,
-            vet_id=user.id,
+            vet_id=user.id if verified else None,
+            recorded_by=user.id,
             diagnosed_at=data.diagnosed_at or datetime.now(timezone.utc),
             diagnosis=data.diagnosis.value,
             other_label=data.other_label,
             severity=data.severity.value,
+            verified_by_vet=verified,
             notes=data.notes,
         )
 
@@ -439,9 +468,19 @@ class VeterinaryService:
         return member.role_name
 
     async def _require_veterinarian(self, farm_id: UUID, user: User) -> None:
-        # A medical act: only the farm's veterinarians, system administrators included.
+        # A veterinary verdict (settling an alert, reinforced watch) stays the vet's alone,
+        # system administrators included. Recording a plain diagnosis is wider: see below.
         if await self.member_role(farm_id, user) != VETERINARIAN:
             raise PermissionDenied("Only a veterinarian of this farm can do this")
+
+    async def _diagnosis_author(self, farm_id: UUID, user: User) -> bool:
+        """True when a veterinarian writes it (verified), False for an owner's note."""
+        role = await self.member_role(farm_id, user)
+        if role == VETERINARIAN:
+            return True
+        if role in DIAGNOSIS_NOTE_ROLES:
+            return False
+        raise PermissionDenied("You cannot record diagnoses for this farm")
 
     async def get_animal(self, animal_id: UUID) -> Animal:
         animal = await self.session.get(Animal, animal_id)

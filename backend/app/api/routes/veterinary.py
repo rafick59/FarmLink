@@ -91,6 +91,23 @@ async def add_diagnosis(
     return DiagnosisRead.model_validate(diagnosis)
 
 
+@router.put("/animals/{animal_id}/diagnoses/{diagnosis_id}", response_model=DiagnosisRead)
+async def update_diagnosis(
+    animal_id: UUID,
+    diagnosis_id: UUID,
+    data: DiagnosisCreate,
+    session: Session,
+    user: CurrentUser,
+) -> DiagnosisRead:
+    try:
+        diagnosis = await VeterinaryService(session).update_diagnosis(
+            animal_id, diagnosis_id, data, user
+        )
+    except FarmPulseError as error:
+        raise http_error(error) from error
+    return DiagnosisRead.model_validate(diagnosis)
+
+
 @router.get("/animals/{animal_id}/treatments", response_model=list[TreatmentRead])
 async def list_treatments(
     animal_id: UUID, session: Session, user: CurrentUser

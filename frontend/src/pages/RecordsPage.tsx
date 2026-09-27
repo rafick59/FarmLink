@@ -1,9 +1,13 @@
 import AssignmentIcon from "@mui/icons-material/Assignment";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import ChildFriendlyIcon from "@mui/icons-material/ChildFriendly";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
   Box,
   Button,
+  Chip,
+  CircularProgress,
   Container,
   FormControl,
   InputLabel,
@@ -11,54 +15,180 @@ import {
   Paper,
   Select,
   Stack,
-  TextField,
+  Tab,
+  Tabs,
   Typography,
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate, useParams } from "react-router-dom";
 
-import { getAnimals, recordHealth, recordMilk, recordReproduction, recordWeight } from "../api/livestockApi";
+import { getAnimal, getAnimals } from "../api/livestockApi";
+import { AnimalList } from "../features/animals/AnimalList";
+import { EditAnimalDialog } from "../features/animals/EditAnimalDialog";
+import { isVeterinarianOnly } from "../features/authentication/access";
+import { AnimalDocuments } from "../features/documents/AnimalDocuments";
+import { AnimalOverview } from "../features/records/AnimalOverview";
+import { DiagnosesPanel } from "../features/records/DiagnosesPanel";
+import { HealthRegistersPanel } from "../features/records/HealthRegistersPanel";
+import { QuickEntryPanel } from "../features/records/QuickEntryPanel";
+import { TreatmentsPanel } from "../features/records/TreatmentsPanel";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
-function roleNames(user: ReturnType<typeof useAuthStore.getState>["user"]) {
-  return new Set(user?.roles.map((role) => role.name) ?? []);
-}
+type TabName = "overview" | "health" | "registers" | "documents" | "quick";
+const TABS: TabName[] = ["overview", "health", "registers", "documents", "quick"];
 
 export function RecordsPage() {
   const { t } = useTranslation();
-  const { enumLabel } = useFormatters();
+  const { enumLabel, breedLabel } = useFormatters();
+  const navigate = useNavigate();
+  const { animalId: routeAnimalId } = useParams<{ animalId: string }>();
   const user = useAuthStore((state) => state.user);
-  const roles = roleNames(user);
-  const canManageHealth = Boolean(user?.is_superuser || roles.has("SYSTEM_ADMIN") || roles.has("FARM_OWNER") || roles.has("VETERINARIAN"));
+  const canManage = Boolean(
+    user?.is_superuser ||
+      user?.roles.some((role) =>
+        ["SYSTEM_ADMIN", "FARM_OWNER", "FARM_MANAGER"].includes(role.name),
+      ),
+  );
   const animals = useQuery({ queryKey: ["animals"], queryFn: getAnimals });
-  const [animalId, setAnimalId] = useState("");
-  const [weight, setWeight] = useState("");
-  const [milk, setMilk] = useState("");
-  const [healthNote, setHealthNote] = useState("");
-  const [reproductionEvent, setReproductionEvent] = useState<"MATING" | "INSEMINATION" | "PREGNANCY" | "BIRTH" | "LACTATION">("MATING");
-  const [reproductionNote, setReproductionNote] = useState("");
-  const now = () => new Date().toISOString();
-  const weightMutation = useMutation({ mutationFn: () => recordWeight({ animal_id: animalId, weight_kg: Number(weight), measured_at: now() }), onSuccess: () => setWeight("") });
-  const milkMutation = useMutation({ mutationFn: () => recordMilk({ animal_id: animalId, quantity_litres: Number(milk), produced_at: now() }), onSuccess: () => setMilk("") });
-  const healthMutation = useMutation({ mutationFn: () => recordHealth({ animal_id: animalId, record_type: "OBSERVATION", details: healthNote, recorded_at: now() }), onSuccess: () => setHealthNote("") });
-  const reproductionMutation = useMutation({ mutationFn: () => recordReproduction({ animal_id: animalId, event_type: reproductionEvent, details: reproductionNote || undefined, occurred_at: now() }), onSuccess: () => setReproductionNote("") });
-  const error = weightMutation.isError || milkMutation.isError || healthMutation.isError || reproductionMutation.isError;
+  const animalId = routeAnimalId ?? "";
+  const animalQuery = useQuery({
+    queryKey: ["animal", animalId],
+    queryFn: () => getAnimal(animalId),
+    enabled: Boolean(animalId),
+  });
+  const [tab, setTab] = useState<TabName>("overview");
+  const [editing, setEditing] = useState(false);
+
+  const animal = animalQuery.data;
+  const offFarm = animal?.origin === "ANCESTOR";
+  // An off-farm ancestor only ever has its lineage: never leave a hidden tab selected.
+  const activeTab: TabName = offFarm ? "overview" : tab;
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
       <Stack spacing={3}>
-        <Box><Stack direction="row" spacing={1} alignItems="center"><AssignmentIcon color="primary" /><Typography variant="h4">{t("records.title")}</Typography></Stack><Typography color="text.secondary" sx={{ mt: 1 }}>{t("records.subtitle")}</Typography></Box>
+        <Box>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <AssignmentIcon color="primary" />
+            <Typography variant="h4">{t("records.title")}</Typography>
+          </Stack>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            {t("records.subtitle")}
+          </Typography>
+        </Box>
+
         <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
-          <FormControl fullWidth><InputLabel id="record-animal">{t("common.animal")}</InputLabel><Select labelId="record-animal" label={t("common.animal")} value={animalId} onChange={(event) => setAnimalId(event.target.value)}>{(animals.data ?? []).map((animal) => <MenuItem key={animal.id} value={animal.id}>{animal.name ?? animal.ear_tag} ({animal.ear_tag})</MenuItem>)}</Select></FormControl>
+          <FormControl fullWidth>
+            <InputLabel id="record-animal">{t("common.animal")}</InputLabel>
+            <Select
+              labelId="record-animal"
+              label={t("common.animal")}
+              value={animalId}
+              onChange={(event) => navigate(`/records/${event.target.value}`)}
+            >
+              {(animals.data ?? []).map((item) => (
+                <MenuItem key={item.id} value={item.id}>
+                  {item.name ?? item.ear_tag} ({item.ear_tag})
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         </Paper>
-        {error ? <Alert severity="error">{t("records.saveError")}</Alert> : null}
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-          <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); weightMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.weight")}</Typography><TextField label={t("records.weightKg")} type="number" value={weight} onChange={(event) => setWeight(event.target.value)} inputProps={{ min: 0.1, step: 0.1 }} required /><Button type="submit" variant="contained" disabled={!animalId || !weight || weightMutation.isPending}>{t("records.saveWeight")}</Button></Stack></Paper>
-          <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); milkMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.milk")}</Typography><TextField label={t("records.litres")} type="number" value={milk} onChange={(event) => setMilk(event.target.value)} inputProps={{ min: 0.01, step: 0.01 }} required /><Button type="submit" variant="contained" disabled={!animalId || !milk || milkMutation.isPending}>{t("records.saveMilk")}</Button></Stack></Paper>
-          {canManageHealth ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); healthMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.health")}</Typography><TextField label={t("records.observation")} value={healthNote} onChange={(event) => setHealthNote(event.target.value)} multiline minRows={2} required /><Button type="submit" variant="contained" disabled={!animalId || !healthNote || healthMutation.isPending}>{t("records.saveHealth")}</Button></Stack></Paper> : null}
-          {canManageHealth ? <Paper component="form" elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider", flex: 1 }} onSubmit={(event) => { event.preventDefault(); reproductionMutation.mutate(); }}><Stack spacing={1.5}><Typography variant="h6">{t("records.reproduction")}</Typography><FormControl fullWidth><InputLabel id="reproduction-event">{t("records.event")}</InputLabel><Select labelId="reproduction-event" label={t("records.event")} value={reproductionEvent} onChange={(event) => setReproductionEvent(event.target.value as typeof reproductionEvent)}>{["MATING", "INSEMINATION", "PREGNANCY", "BIRTH", "LACTATION"].map((eventType) => <MenuItem key={eventType} value={eventType}>{enumLabel("reproductionEvent", eventType)}</MenuItem>)}</Select></FormControl><TextField label={t("records.notesOptional")} value={reproductionNote} onChange={(event) => setReproductionNote(event.target.value)} multiline minRows={2} /><Button type="submit" variant="contained" disabled={!animalId || reproductionMutation.isPending}>{t("records.saveEvent")}</Button></Stack></Paper> : null}
-        </Stack>
+
+        {!animalId ? (
+          <Stack spacing={2}>
+            <Typography color="text.secondary">{t("records.chooseAnimal")}</Typography>
+            <AnimalList animals={animals.data ?? []} />
+          </Stack>
+        ) : animalQuery.isPending ? (
+          <CircularProgress aria-label={t("animalDetail.loading")} />
+        ) : animalQuery.isError || !animal ? (
+          <Alert severity="error">{t("animalDetail.notFound")}</Alert>
+        ) : (
+          <>
+            <Box>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                justifyContent="space-between"
+                spacing={1}
+              >
+                <Box>
+                  <Typography variant="h5">{animal.name ?? animal.ear_tag}</Typography>
+                  <Typography color="text.secondary">
+                    {animal.ear_tag} · {enumLabel("species", animal.species)}
+                    {animal.sex ? ` · ${enumLabel("sex", animal.sex)}` : ""}
+                    {animal.breed ? ` · ${breedLabel(animal.breed)}` : ""}
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                  {offFarm ? (
+                    <Chip label={t("pedigree.offFarm")} variant="outlined" />
+                  ) : (
+                    <Chip
+                      label={enumLabel("animalStatus", animal.status)}
+                      color={animal.status === "ACTIVE" ? "success" : "warning"}
+                    />
+                  )}
+                </Stack>
+              </Stack>
+              {canManage ? (
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
+                  <Button
+                    variant="outlined"
+                    startIcon={<EditOutlinedIcon />}
+                    onClick={() => setEditing(true)}
+                  >
+                    {t("editAnimal.button")}
+                  </Button>
+                  {animal.sex === "FEMALE" && !offFarm ? (
+                    <Button
+                      variant="contained"
+                      startIcon={<ChildFriendlyIcon />}
+                      onClick={() => navigate(`/animals/births/new?mother=${animal.id}`)}
+                    >
+                      {t("animals.declareBirth")}
+                    </Button>
+                  ) : null}
+                </Stack>
+              ) : null}
+            </Box>
+            {editing ? (
+              <EditAnimalDialog animal={animal} open={editing} onClose={() => setEditing(false)} />
+            ) : null}
+
+            <Tabs
+              value={activeTab}
+              onChange={(_, value: TabName) => setTab(value)}
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+            >
+              {TABS.filter((name) => !(offFarm && name !== "overview"))
+                .filter((name) => !(name === "quick" && isVeterinarianOnly(user)))
+                .map((name) => (
+                  <Tab
+                    key={name}
+                    value={name}
+                    label={t(`records.tabs.${name}`)}
+                    sx={{ minHeight: 48 }}
+                  />
+                ))}
+            </Tabs>
+
+            {activeTab === "overview" ? <AnimalOverview animal={animal} /> : null}
+            {activeTab === "health" ? (
+              <Stack spacing={4}>
+                <DiagnosesPanel animalId={animal.id} />
+                <TreatmentsPanel animalId={animal.id} />
+              </Stack>
+            ) : null}
+            {activeTab === "registers" ? <HealthRegistersPanel animalId={animal.id} /> : null}
+            {activeTab === "documents" ? <AnimalDocuments animalId={animal.id} /> : null}
+            {activeTab === "quick" ? <QuickEntryPanel animalId={animal.id} /> : null}
+          </>
+        )}
       </Stack>
     </Container>
   );
