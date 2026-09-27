@@ -43,6 +43,8 @@ import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 import type { User } from "../types/auth";
 import type { FarmMember, FarmMemberRole } from "../types/operations";
+import { SearchField } from "../features/search/SearchField";
+import { matchesSearch } from "../features/search/searchText";
 
 type ManagedFarmRole = "FARM_MANAGER" | "FARM_WORKER";
 
@@ -130,6 +132,10 @@ export function UserManagementPage() {
           : member.role_name === "FARM_WORKER",
       ),
     [isFarmOwner, membersQuery.data],
+  );
+  const [memberQuery, setMemberQuery] = useState("");
+  const shownMembers = managedMembers.filter((member) =>
+    matchesSearch(memberQuery, [member.full_name, member.email, member.phone, prettyRole(member.role_name)]),
   );
   const passwordTargets = useMemo(() => {
     // Only the farm's own staff: a veterinarian's account is managed by the veterinarian.
@@ -385,7 +391,13 @@ export function UserManagementPage() {
               {managedMembers.length === 0 && !membersQuery.isPending ? (
                 <Typography color="text.secondary">{t("users.noEmployees")}</Typography>
               ) : null}
-              {managedMembers.map((member) => (
+              {managedMembers.length > 1 ? (
+                <SearchField value={memberQuery} onChange={setMemberQuery} placeholder={t("users.searchPlaceholder")} />
+              ) : null}
+              {memberQuery && shownMembers.length === 0 ? (
+                <Typography color="text.secondary">{t("search.noResult", { query: memberQuery })}</Typography>
+              ) : null}
+              {shownMembers.map((member) => (
                 <Stack
                   key={member.user_id}
                   direction={{ xs: "column", sm: "row" }}

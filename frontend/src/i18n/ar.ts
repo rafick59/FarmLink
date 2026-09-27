@@ -237,6 +237,7 @@ export const ar: Messages = {
     noPackets: "لم يُسجَّل أي استقبال حزم لهذا الجهاز.",
   },
   alerts: {
+    searchPlaceholder: "العنوان، الحيوان، النوع، الخطورة…",
     title: "التنبيهات",
     subtitle: "تنبيهات مزارعك: الحيوانات والمواقع والأجهزة والشبكة.",
     loadError: "تعذّر تحميل التنبيهات.",
@@ -263,6 +264,7 @@ export const ar: Messages = {
     saveEvent: "حفظ الحدث",
   },
   farms: {
+    searchPlaceholder: "الاسم، الرمز، المدينة، المالك…",
     title: "المزارع",
     description: "اعرض حدود المزارع ومناطقها وتغطيتها.",
     loading: "جارٍ تحميل المزارع",
@@ -377,6 +379,7 @@ export const ar: Messages = {
     },
   },
   users: {
+    searchPlaceholder: "الاسم، البريد، الهاتف، الدور…",
     title: "إدارة المستخدمين",
     noPermission: "ليست لديك صلاحية إدارة المستخدمين.",
     managerSubtitle: "اعرض فريق مزرعتك وأدر الحسابات التي يسمح بها دورك.",
@@ -756,6 +759,7 @@ export const ar: Messages = {
     },
   },
   tasks: {
+    searchPlaceholder: "العنوان، الشخص، الحيوان…",
     title: "المهام",
     subtitle: "الأعمال المسندة والمستلمة في الضيعة، مع تاريخها.",
     give: "إسناد مهمة",

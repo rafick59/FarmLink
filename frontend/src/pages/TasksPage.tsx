@@ -30,6 +30,8 @@ import { TaskDialog } from "../features/tasks/TaskDialog";
 import { TASK_ROLES, canManageTask, isMyTask, useApiErrorText, whatsappLink } from "../features/tasks/taskHelpers";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
+import { SearchField } from "../features/search/SearchField";
+import { matchesSearch } from "../features/search/searchText";
 
 type Scope = "mine" | "given" | "all";
 type Show = "open" | "done";
@@ -86,9 +88,22 @@ export function TasksPage() {
     if (highlighted) highlightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [highlighted, show]);
 
+  const [query, setQuery] = useState("");
   const visible = useMemo(
-    () => (tasks.data ?? []).filter((task) => (show === "done" ? task.status === "DONE" : task.status !== "DONE")),
-    [tasks.data, show],
+    () =>
+      (tasks.data ?? []).filter(
+        (task) =>
+          (show === "done" ? task.status === "DONE" : task.status !== "DONE") &&
+          matchesSearch(query, [
+            task.title,
+            task.description,
+            task.assigned_to_name,
+            task.assigned_by_name,
+            task.completion_comment,
+            ...task.animals.map((animal) => animal.label),
+          ]),
+      ),
+    [tasks.data, show, query],
   );
 
   const refresh = () => {
@@ -159,6 +174,8 @@ export function TasksPage() {
           </ToggleButtonGroup>
         </Stack>
 
+        {tasks.data?.length || query ? <SearchField value={query} onChange={setQuery} placeholder={t("tasks.searchPlaceholder")} /> : null}
+
         {tasks.isPending && farmId ? (
           <Stack spacing={2}>{[0, 1, 2].map((index) => <Skeleton key={index} variant="rounded" height={140} />)}</Stack>
         ) : null}
@@ -171,7 +188,7 @@ export function TasksPage() {
         {tasks.isSuccess && visible.length === 0 ? (
           <Box sx={{ py: 6, textAlign: "center" }}>
             <ChecklistOutlinedIcon sx={{ fontSize: 48, color: "text.secondary" }} />
-            <Typography color="text.secondary" sx={{ mt: 1 }}>{show === "done" ? t("tasks.emptyDone") : t("tasks.empty")}</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>{query ? t("search.noResult", { query }) : show === "done" ? t("tasks.emptyDone") : t("tasks.empty")}</Typography>
           </Box>
         ) : null}
 

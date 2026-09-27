@@ -239,6 +239,7 @@ export const fr = {
     noPackets: "Aucune réception de paquet n'a été enregistrée pour cet appareil.",
   },
   alerts: {
+    searchPlaceholder: "Titre, animal, type, gravité…",
     title: "Alertes",
     subtitle: "Alertes de vos fermes : animaux, positions, appareils et réseau.",
     loadError: "Impossible de charger les alertes.",
@@ -265,6 +266,7 @@ export const fr = {
     saveEvent: "Enregistrer l'événement",
   },
   farms: {
+    searchPlaceholder: "Nom, code, ville, propriétaire…",
     title: "Fermes",
     description: "Consultez les contours des fermes, leurs zones et leur couverture.",
     loading: "Chargement des fermes",
@@ -382,6 +384,7 @@ export const fr = {
     },
   },
   users: {
+    searchPlaceholder: "Nom, e-mail, téléphone, rôle…",
     title: "Gestion des utilisateurs",
     noPermission: "Vous n'avez pas le droit de gérer les utilisateurs.",
     managerSubtitle: "Consultez l'équipe de votre ferme et gérez les comptes autorisés par votre rôle.",
@@ -761,6 +764,7 @@ export const fr = {
     },
   },
   tasks: {
+    searchPlaceholder: "Titre, personne, animal…",
     title: "Tâches",
     subtitle: "Les travaux donnés et reçus à la ferme, avec leur date.",
     give: "Donner une tâche",

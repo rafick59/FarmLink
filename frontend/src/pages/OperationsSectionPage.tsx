@@ -14,6 +14,8 @@ import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 import type { DeviceStatus, NewLoRaNode } from "../types/infrastructure";
 import type { Farm, InfrastructureSummary } from "../types/operations";
+import { SearchField } from "../features/search/SearchField";
+import { matchesSearch } from "../features/search/searchText";
 
 type SectionKey = "farms" | "infrastructure";
 type OperationsResponse = Farm[] | InfrastructureSummary;
@@ -55,10 +57,16 @@ function FarmSection({ farms, showArchived, onShowArchivedChange }: { farms: Far
   const { enumLabel } = useFormatters();
   const navigate = useNavigate();
   const administrator = isAdministrator(useAuthStore((state) => state.user));
+  const [query, setQuery] = useState("");
+  const shown = farms.filter((farm) =>
+    matchesSearch(query, [farm.name, farm.code, farm.owner_name, farm.address, farm.city, farm.region, farm.country, enumLabel("farmStatus", farm.status)]),
+  );
   return <Stack spacing={2}>
     {administrator ? <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}><FormControlLabel control={<Switch checked={showArchived} onChange={(event) => onShowArchivedChange(event.target.checked)} />} label={t("farms.showArchived")} /><Button variant="contained" onClick={() => navigate("/farms/new")}>{t("farms.create")}</Button></Stack> : null}
     {farms.length > 0 ? <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmBoundariesMap farms={farms} /></Paper> : null}
-    {farms.map((farm) => <Paper key={farm.id} elevation={0} component={RouterLink} to={`/farms/${farm.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", display: "block", color: "inherit", textDecoration: "none", opacity: farm.status === "archived" ? 0.75 : 1, "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="body2" color="primary">{t("farms.open")}</Typography><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" /></Stack></Stack></Paper>)}
+    {farms.length > 0 ? <SearchField value={query} onChange={setQuery} placeholder={t("farms.searchPlaceholder")} /> : null}
+    {query && shown.length === 0 ? <Typography color="text.secondary">{t("search.noResult", { query })}</Typography> : null}
+    {shown.map((farm) => <Paper key={farm.id} elevation={0} component={RouterLink} to={`/farms/${farm.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", display: "block", color: "inherit", textDecoration: "none", opacity: farm.status === "archived" ? 0.75 : 1, "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="body2" color="primary">{t("farms.open")}</Typography><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" /></Stack></Stack></Paper>)}
     {farms.length === 0 ? <Alert severity="info">{t("farms.empty")}</Alert> : null}
   </Stack>;
 }
