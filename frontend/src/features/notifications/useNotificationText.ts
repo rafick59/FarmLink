@@ -28,6 +28,8 @@ export function useNotificationText() {
       VET_DIAGNOSIS: `${animal}${diagnosis} — ${text(data.by)}`,
       VET_TREATMENT: `${animal}${text(data.product)}${data.milk_free_on ? ` · ${t("notifications.body.milkFree", { date: formatDate(text(data.milk_free_on)) })}` : ""}`,
       VET_SCREENING: `${animal}${text(data.disease)} · ${text(data.result)}`,
+      VET_VACCINATION: `${animal}${[text(data.vaccine), text(data.disease)].filter(Boolean).join(" · ")} — ${text(data.by)}`,
+      VET_DEWORMING: `${animal}${text(data.product)} — ${text(data.by)}`,
       VET_LAB_RESULT: `${animal}${text(data.title)}`,
       VET_VISIT_DONE: `${text(data.by)} : ${text(data.reason)}`,
     };

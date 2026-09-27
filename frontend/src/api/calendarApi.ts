@@ -9,6 +9,15 @@ export type MyFarm = {
   critical_alerts: number;
 };
 
+export type CalendarDocument = {
+  id: string;
+  number: string;
+  title: string;
+  doc_type: string;
+  mime_type: string;
+  has_thumbnail: boolean;
+};
+
 export type CalendarItem = {
   id: string;
   kind: "done" | "todo";
@@ -22,6 +31,8 @@ export type CalendarItem = {
   animal_label: string | null;
   overdue: boolean;
   data: Record<string, unknown>;
+  /** Documents attached to the act (photos, prescriptions, results…). */
+  documents?: CalendarDocument[];
 };
 
 export type CalendarPerson = { id: string; name: string; role: string | null };
