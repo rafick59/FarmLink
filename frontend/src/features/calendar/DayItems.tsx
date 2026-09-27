@@ -6,6 +6,7 @@ import { Link as RouterLink } from "react-router-dom";
 
 import type { CalendarItem } from "../../api/calendarApi";
 import { useFormatters } from "../../i18n/format";
+import { ActDocuments } from "./ActDocuments";
 import { auditKey } from "./calendarModel";
 import { RoleBadge } from "./RoleBadge";
 
@@ -13,6 +14,35 @@ const TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digi
 
 function text(value: unknown): string {
   return value === null || value === undefined || value === "" ? "" : String(value);
+}
+
+type Fact = { label: string; value: string };
+
+/** Every detail of a veterinary act, shown on its line for the owner and the manager. */
+function useActFacts() {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatters();
+  const tx = t as unknown as (key: string, options?: object) => string;
+  return (item: CalendarItem): Fact[] => {
+    const data = item.data;
+    const fact = (key: string, value: unknown): Fact | null => (text(value) ? { label: tx(`vetAct.fields.${key}`), value: text(value) } : null);
+    const day = (key: string, value: unknown) => (text(value) ? fact(key, formatDate(text(value))) : null);
+    const facts: Record<string, (Fact | null)[]> = {
+      VACCINATION: [fact("disease", data.disease), fact("dose", data.dose), fact("batch_number", data.batch_number), day("booster_due_on", data.booster_due_on)],
+      DEWORMING: [fact("dose", data.dose), day("next_due_on", data.next_due_on)],
+      TREATMENT: [
+        fact("route", data.route ? tx(`vetAct.routes.${text(data.route)}`) : ""),
+        fact("dose", data.dose),
+        day("end_date", data.end_date),
+        fact("milk_withdrawal_days", data.milk_withdrawal_days),
+        fact("meat_withdrawal_days", data.meat_withdrawal_days),
+      ],
+      DIAGNOSIS: [fact("severity", data.severity ? tx(`vetAct.severity.${text(data.severity)}`) : "")],
+      SCREENING: [fact("result", data.result ? tx(`vetAct.results.${text(data.result)}`) : ""), fact("sample_type", data.sample_type), fact("laboratory", data.laboratory)],
+      VISIT: [fact("animalsSeen", Array.isArray(data.animal_labels) ? data.animal_labels.join(", ") : "")],
+    };
+    return (facts[item.type] ?? []).filter((value): value is Fact => value !== null);
+  };
 }
 
 /** One readable line per item: the action and its key detail, in the user's language. */
@@ -27,9 +57,9 @@ function useDescribe() {
     const details: Record<string, string> = {
       DIAGNOSIS: text(data.other_label) || t(`calendar.diagnosis.${text(data.diagnosis)}`, { defaultValue: text(data.diagnosis) }),
       TREATMENT: `${text(data.product)} · ${data.verified ? t("calendar.prescribed") : t("calendar.noted")}`,
-      VACCINATION: [text(data.vaccine), text(data.disease)].filter(Boolean).join(" · "),
+      VACCINATION: text(data.vaccine),
       DEWORMING: text(data.product),
-      SCREENING: [text(data.disease), text(data.result)].filter(Boolean).join(" · "),
+      SCREENING: text(data.disease),
       MASTITIS: [text(data.quarter), data.cmt_score ? `CMT ${text(data.cmt_score)}` : ""].filter(Boolean).join(" · "),
       LAMENESS: data.score ? `${t("calendar.score")} ${text(data.score)}/5` : "",
       CLINICAL_EXAM: data.temperature_c ? `${text(data.temperature_c)} °C` : "",
@@ -58,15 +88,19 @@ function useDescribe() {
 }
 
 const data = (item: CalendarItem) => item.data;
+const ACT_TYPES = new Set(["DIAGNOSIS", "TREATMENT", "VACCINATION", "DEWORMING", "SCREENING", "VISIT"]);
 
 export function DayItems({ items }: { items: CalendarItem[] }) {
   const { t } = useTranslation();
   const describe = useDescribe();
+  const actFacts = useActFacts();
   if (items.length === 0) return <Typography color="text.secondary">{t("calendar.nothingThisDay")}</Typography>;
   return (
     <Stack component="ul" spacing={0} sx={{ listStyle: "none", p: 0, m: 0 }}>
       {items.map((item) => {
         const { title, detail } = describe(item);
+        const facts = item.kind === "done" ? actFacts(item) : [];
+        const notes = item.kind === "done" && ACT_TYPES.has(item.type) ? text(item.data.notes) : "";
         return (
           <Stack
             component="li"
@@ -92,6 +126,18 @@ export function DayItems({ items }: { items: CalendarItem[] }) {
                 ) : null}
               </Stack>
               {detail ? <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{detail}</Typography> : null}
+              {facts.length ? (
+                <Box component="dl" sx={{ m: 0, mt: 0.5, display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.25 }}>
+                  {facts.map((entry) => (
+                    <Box key={entry.label} sx={{ display: "flex", gap: 0.5, fontSize: "0.9375rem" }}>
+                      <Box component="dt" sx={{ color: "text.secondary" }}>{entry.label} :</Box>
+                      <Box component="dd" dir="auto" sx={{ m: 0, fontWeight: 600, unicodeBidi: "isolate" }}>{entry.value}</Box>
+                    </Box>
+                  ))}
+                </Box>
+              ) : null}
+              {notes ? <Typography variant="body2" dir="auto" sx={{ mt: 0.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notes}</Typography> : null}
+              <ActDocuments documents={item.documents ?? []} />
               {data(item).task_id ? (
                 <Link component={RouterLink} to={`/tasks?task=${text(data(item).task_id)}`} underline="hover" variant="body2" sx={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
                   {t("tasks.open")}

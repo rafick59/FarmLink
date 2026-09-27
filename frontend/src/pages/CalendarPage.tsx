@@ -1,4 +1,5 @@
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutlined";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
@@ -24,10 +25,14 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 
 import { getFarmCalendar, getMyFarms } from "../api/calendarApi";
 import { brandColors } from "../components/brand/brandColors";
 import { DayItems } from "../features/calendar/DayItems";
+import { VetActDialog } from "../features/calendar/VetActDialog";
+import { isAdministrator } from "../features/authentication/access";
+import { useAuthStore } from "../store/authStore";
 import { RoleBadge } from "../features/calendar/RoleBadge";
 import {
   TYPE_GROUPS,
@@ -52,8 +57,13 @@ export function CalendarPage() {
   const today = todayIsoDate();
 
   const [farmId, setFarmId] = useState("");
-  const [month, setMonth] = useState(monthOf(today));
-  const [selectedDay, setSelectedDay] = useState<string>(today);
+  // A notification opens the calendar on the day of the act (?day=YYYY-MM-DD).
+  const [params] = useSearchParams();
+  const linkedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get("day") ?? "") ? (params.get("day") as string) : null;
+  const [month, setMonth] = useState(monthOf(linkedDay ?? today));
+  const [selectedDay, setSelectedDay] = useState<string>(linkedDay ?? today);
+  const user = useAuthStore((state) => state.user);
+  const [addingAct, setAddingAct] = useState(false);
   const [person, setPerson] = useState("");
   const [role, setRole] = useState("");
   const [kind, setKind] = useState<Kind>("all");
@@ -86,6 +96,18 @@ export function CalendarPage() {
   const dayLabel = (day: string) =>
     new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
   const scope = calendar.data?.scope;
+  // The veterinarian (or the administrator, to help) records acts from here.
+  const canAddAct = Boolean(farmId) && (scope === "health" || isAdministrator(user));
+
+  useEffect(() => {
+    if (!linkedDay) return;
+    setMonth(monthOf(linkedDay));
+    setSelectedDay(linkedDay);
+  }, [linkedDay]);
+  useEffect(() => {
+    if (!linkedDay || wide || !calendar.data) return;
+    document.getElementById(`day-${linkedDay}`)?.scrollIntoView({ block: "start" });
+  }, [linkedDay, wide, calendar.data]);
   const roles = [...new Set((calendar.data?.people ?? []).map((item) => item.role).filter(Boolean))] as string[];
 
   const goTo = (target: string) => {
@@ -101,6 +123,11 @@ export function CalendarPage() {
             <CalendarMonthOutlinedIcon color="primary" />
             <Typography variant="h4" component="h1">{t("calendar.title")}</Typography>
           </Stack>
+          {canAddAct ? (
+            <Button variant="contained" startIcon={<MedicalServicesOutlinedIcon />} onClick={() => setAddingAct(true)} sx={{ mt: 2, minHeight: 48 }}>
+              {t("vetAct.add")}
+            </Button>
+          ) : null}
           <Typography color="text.secondary" sx={{ mt: 1 }}>
             {scope === "health" ? t("calendar.subtitleHealth") : scope === "own" ? t("calendar.subtitleOwn") : t("calendar.subtitle")}
           </Typography>
@@ -229,7 +256,7 @@ export function CalendarPage() {
           // Phone: an agenda, day by day, only the days with something.
           <Stack spacing={1.5}>
             {[...days.keys()].sort().map((day) => (
-              <Paper key={day} elevation={0} component="section" aria-label={dayLabel(day)} sx={{ p: 2, border: 1, borderColor: day === today ? "primary.main" : "divider" }}>
+              <Paper key={day} id={`day-${day}`} elevation={0} component="section" aria-label={dayLabel(day)} sx={{ p: 2, border: 1, borderColor: day === today ? "primary.main" : "divider" }}>
                 <Typography variant="subtitle1" component="h2" fontWeight={700} sx={{ textTransform: "capitalize" }}>
                   {dayLabel(day)}{day === today ? ` · ${t("calendar.today")}` : ""}
                 </Typography>
@@ -241,6 +268,16 @@ export function CalendarPage() {
         )}
         {wide && calendar.data && days.size === 0 ? <Typography color="text.secondary">{t("calendar.emptyMonth")}</Typography> : null}
       </Stack>
+      <VetActDialog
+        open={addingAct}
+        farmId={farmId}
+        day={wide ? selectedDay : today}
+        onClose={() => setAddingAct(false)}
+        onSaved={(day) => {
+          setMonth(monthOf(day));
+          setSelectedDay(day);
+        }}
+      />
     </Container>
   );
 }

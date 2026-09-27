@@ -27,6 +27,9 @@ export type FarmDocument = {
   diagnosis_id: string | null;
   treatment_id: string | null;
   visit_id: string | null;
+  vaccination_id?: string | null;
+  deworming_id?: string | null;
+  screening_id?: string | null;
   uploaded_by: string | null;
   created_at: string;
   file_url: string;
@@ -38,4 +41,11 @@ export type DocumentUpload = {
   title: string;
   document_date?: string;
   tags?: string;
+  /** The act this document belongs to (one at most). */
+  diagnosis_id?: string;
+  treatment_id?: string;
+  visit_id?: string;
+  vaccination_id?: string;
+  deworming_id?: string;
+  screening_id?: string;
 };
