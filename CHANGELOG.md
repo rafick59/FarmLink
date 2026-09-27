@@ -2,6 +2,37 @@
 
 Format : une section par version, la plus récente en haut. Voir `docs/versioning.md`.
 
+## [0.5.1] — 2026-09-27
+
+### Ajouté
+- Journal des modifications : qui a changé quoi, et quand.
+- Calendrier d'activité par jour et par mois, avec les rappels prévus.
+- Tâches de la ferme (propriétaire → gérant / employé, gérant → employé).
+- Notifications : cloche, page « Tâches », réglages, interrupteurs de l'administrateur ;
+  application installable et notifications du téléphone (locales et Web Push).
+- Actes du vétérinaire avec photos et documents, saisis depuis le calendrier ;
+  page « Actes ».
+- Barre de recherche commune (sans accents, majuscules ni voyelles courtes arabes).
+- Liste des utilisateurs : ferme et rôle de chaque compte.
+- Téléphone facultatif à la création d'un compte ou d'un employé.
+
+### Modifié
+- L'écran Registres remplace l'écran Animaux : création d'un animal et de son collier,
+  association d'un collier, déclaration de naissance et liste du troupeau au même endroit ;
+  `/animals` redirige vers Registres.
+- Administrateur : le mot de passe d'un compte se change dans le dialogue « Modifier ».
+- « Donner une tâche » devient « Créer une tâche ».
+
+### Sécurité
+- L'infrastructure (colliers, passerelles) est cachée aux employés, dans l'interface et
+  sur le serveur.
+- `.gitignore` exclut toutes les variantes de `.env`, les certificats, les clés et les
+  fichiers d'identifiants ; `.env.example` ne contient plus de mot de passe.
+
+### Base de données
+- Migrations `20260926_0027` à `20260927_0032` (journal, tâches, notifications,
+  abonnements Web Push, documents des actes, fusion avec la migration du diagnostic).
+
 ## [0.5.0] — 2026-09-27
 
 ### Ajouté
