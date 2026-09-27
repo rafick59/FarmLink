@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     SECRET_KEY: str = "change-me"
+    # Session tokens are signed with RS256: FarmLink keeps the private key, the other farm
+    # services (cameras…) get the public one. One-line PEM, see app/core/jwt_keys.py.
+    JWT_PRIVATE_KEY: str | None = None
+    JWT_PUBLIC_KEY: str | None = None
+    JWT_ISSUER: str = "farmlink"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     INVITATION_EXPIRE_DAYS: int = 7

@@ -30,7 +30,7 @@ async def login(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return service.issue_token_pair(user)
+    return await service.issue_token_pair(user)
 
 
 @router.post("/refresh", response_model=TokenPair)
@@ -64,7 +64,7 @@ async def refresh(
             detail="Invalid authentication credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return service.issue_token_pair(user)
+    return await service.issue_token_pair(user)
 
 
 @router.get("/me", response_model=UserRead)

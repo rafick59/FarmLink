@@ -9,8 +9,9 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.core.config import get_settings
+from app.core.jwt_keys import signing_key, verifying_key
 
-ALGORITHM = "HS256"
+ALGORITHM = "RS256"
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
@@ -33,6 +34,7 @@ def create_token(
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
+        "iss": settings.JWT_ISSUER,
         "sub": subject,
         "type": token_type,
         "iat": int(now.timestamp()),
@@ -40,7 +42,7 @@ def create_token(
     }
     if extra_claims:
         payload.update(extra_claims)
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(payload, signing_key(), algorithm=ALGORITHM)
 
 
 def create_access_token(subject: str, extra_claims: dict[str, Any] | None = None) -> str:
@@ -65,7 +67,9 @@ def create_refresh_token(subject: str) -> str:
 def decode_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     try:
-        return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+        return jwt.decode(
+            token, verifying_key(), algorithms=[ALGORITHM], issuer=settings.JWT_ISSUER
+        )
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

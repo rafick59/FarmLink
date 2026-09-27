@@ -195,7 +195,9 @@ class InvitationService:
         await self.session.commit()
 
         tokens = (
-            None if current_user is not None else AuthService(self.session).issue_token_pair(user)
+            None
+            if current_user is not None
+            else await AuthService(self.session).issue_token_pair(user)
         )
         return InvitationAccepted(
             farm_id=farm.id, farm_name=farm.name, role_name=profile.role_name, tokens=tokens
