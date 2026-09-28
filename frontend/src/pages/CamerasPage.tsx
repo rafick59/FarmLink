@@ -4,6 +4,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
 import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
+import SensorsIcon from "@mui/icons-material/Sensors";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import WifiOffIcon from "@mui/icons-material/WifiOff";
@@ -73,7 +74,8 @@ export function CamerasPage() {
 
   const access = useQuery({ queryKey: ["camera-access", farmId], queryFn: () => getCameraAccess(farmId), enabled: Boolean(farmId) });
   const sectors = useQuery({ queryKey: ["camera-sectors", farmId], queryFn: () => getCameraSectors(farmId), enabled: Boolean(farmId) });
-  const cameras = useQuery({ queryKey: ["cameras", farmId], queryFn: () => getCameras(farmId), enabled: Boolean(farmId) });
+  // Refreshed every 15 s: the reading state changes on its own (reader).
+  const cameras = useQuery({ queryKey: ["cameras", farmId], queryFn: () => getCameras(farmId), enabled: Boolean(farmId), refetchInterval: 15_000 });
   const canManage = Boolean(access.data?.can_manage);
   const sectorName = useMemo(() => new Map((sectors.data ?? []).map((sector) => [sector.id, sector.name])), [sectors.data]);
   const shown = visibleCameras(cameras.data ?? [], sectorId, query, matchesSearch);
@@ -197,11 +199,30 @@ export function CamerasPage() {
                   </Stack>
                   <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
                     <Chip size="small" variant="outlined" icon={<VisibilityOutlinedIcon />} label={camera.analysis_enabled ? t("cameras.analysisOn") : t("cameras.analysisOff")} color={camera.analysis_enabled ? "success" : "default"} />
+                    {camera.analysis_enabled ? (
+                      <Chip
+                        size="small"
+                        icon={<SensorsIcon />}
+                        color={camera.reading?.state === "reading" ? "success" : camera.reading?.state === "reconnecting" ? "warning" : "default"}
+                        label={
+                          camera.reading?.state === "reading"
+                            ? t("cameras.reading.on", { fps: camera.reading.fps ?? 1, width: camera.reading.width ?? "" })
+                            : camera.reading?.state === "reconnecting"
+                              ? t("cameras.reading.reconnecting")
+                              : camera.reading?.state === "starting"
+                                ? t("cameras.reading.starting")
+                                : t("cameras.reading.none")
+                        }
+                      />
+                    ) : null}
                     {camera.flux_info?.resolution ? <Chip size="small" variant="outlined" label={`${camera.flux_info.codec?.toUpperCase() ?? ""} ${camera.flux_info.resolution}`} /> : null}
                   </Stack>
                   <Typography variant="body2" color="text.secondary">
                     {camera.last_test_at ? t("cameras.lastTest", { when: formatDateTime(camera.last_test_at) }) : t("cameras.neverTested")}
                   </Typography>
+                  {camera.analysis_enabled && camera.reading?.state === "reconnecting" && camera.reading.error ? (
+                    <Alert severity="warning" sx={{ py: 0 }}>{camera.reading.error}</Alert>
+                  ) : null}
                   {camera.statut === "erreur" && camera.last_error ? <Alert severity="error" sx={{ py: 0 }}>{camera.last_error}</Alert> : null}
                   <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
                     {canManage ? (

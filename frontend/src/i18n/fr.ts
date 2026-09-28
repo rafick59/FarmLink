@@ -1101,6 +1101,12 @@ export const fr = {
     },
   },
   cameras: {
+    reading: {
+      on: "Lecture pour l'analyse · {{fps}} img/s · {{width}} px",
+      starting: "Lecture en démarrage…",
+      reconnecting: "Lecture coupée : reconnexion…",
+      none: "Lecteur arrêté : les images ne partent pas à l'analyse",
+    },
     title: "Caméras",
     subtitleManage: "Les caméras de la ferme, par secteur : ajoutez-les, testez leur flux, lancez l'analyse.",
     subtitleView: "Les caméras de la ferme, par secteur, et leur dernier aperçu.",

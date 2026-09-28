@@ -33,8 +33,20 @@ export type Camera = {
   last_error: string | null;
   flux_info: { codec: string | null; resolution: string | null; fps: number | null } | null;
   has_snapshot: boolean;
+  /** What the reader says of this camera (null: not being read for the analysis). */
+  reading: CameraReading | null;
   created_at: string;
   updated_at: string;
+};
+
+export type CameraReading = {
+  state: "starting" | "reading" | "reconnecting" | "stopped";
+  since: string | null;
+  error: string | null;
+  fps: number | null;
+  width: number | null;
+  frames: number | null;
+  last_frame_at: string | null;
 };
 
 export type CameraPayload = {
