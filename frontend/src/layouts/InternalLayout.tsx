@@ -1,6 +1,7 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -63,6 +64,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
     { label: t("nav.alerts"), path: "/alerts", icon: <WarningAmberIcon /> },
     ...(seesActs(user) ? [{ label: t("nav.acts"), path: "/acts", icon: <MedicalServicesOutlinedIcon /> }] : []),
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
+    { label: t("nav.cameras"), path: "/cameras", icon: <VideocamOutlinedIcon /> },
     ...(usesTasks(user) ? [{ label: t("nav.tasks"), path: "/tasks", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(canManageUsers ? [
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },

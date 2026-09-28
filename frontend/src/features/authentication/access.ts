@@ -1,7 +1,7 @@
 import type { User } from "../../types/auth";
 
 /** Pages a veterinarian-only account uses; every other address leads back to the herd. */
-export const VETERINARIAN_PATHS = ["/animals", "/records", "/acts", "/alerts", "/calendar", "/profile"] as const;
+export const VETERINARIAN_PATHS = ["/animals", "/records", "/acts", "/alerts", "/calendar", "/cameras", "/profile"] as const;
 /** Inside the allowed sections, what a veterinarian never does (the server refuses it too). */
 const VETERINARIAN_EXCLUDED = ["/animals/births"];
 

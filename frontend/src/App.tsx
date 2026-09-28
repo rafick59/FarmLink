@@ -7,6 +7,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { BirthPage } from "./pages/BirthPage";
 import { CalendarPage } from "./pages/CalendarPage";
+import { CamerasPage } from "./pages/CamerasPage";
 import { TasksPage } from "./pages/TasksPage";
 import { ActsPage } from "./pages/ActsPage";
 import { RecordsPage } from "./pages/RecordsPage";
@@ -157,6 +158,16 @@ export default function App() {
           <ProtectedRoute>
             <InternalLayout>
               <TasksPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/cameras"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <CamerasPage />
             </InternalLayout>
           </ProtectedRoute>
         }
