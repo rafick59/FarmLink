@@ -136,8 +136,10 @@ farmlink/
 ## 2 ter. SERVICES SÉPARÉS (décision du 27/09/2026)
 
 - **Caméras** : elles vivent dans le projet séparé `farmlink-camera-service`
-  (dossier `F:armlink-camera-service`, son propre dépôt), pas dans FarmLink.
-  FarmLink ne crée pas de table caméras.
+  (dossier `F:\farmlink-camera-service`, son propre dépôt), pas dans FarmLink.
+  FarmLink ne crée pas de table caméras. **Un dossier par micro-service** dans ce dépôt :
+  `camera-api/` (caméras, :8100), `reader/` (images pour l'IA sur NATS), `live/`
+  (vidéo en direct WebRTC via MediaMTX, routée par nginx sous `/live/`), plus tard `processor/`.
 - **FarmLink possède** : utilisateurs, connexion, fermes, rôles, **secteurs**
   (`sectors`, indépendants des zones de la carte ; gérés par le propriétaire).
 - **Connexion unique** : FarmLink signe les jetons en **RS256** (`JWT_PRIVATE_KEY`) avec
