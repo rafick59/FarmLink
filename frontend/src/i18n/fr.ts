@@ -1109,7 +1109,7 @@ export const fr = {
     },
     live: {
       watch: "Direct",
-      stop: "Arrêter",
+      stop: "Arrêter le direct",
       connecting: "Connexion au direct…",
       on: "En direct",
       cut: "Le direct est coupé (réseau ou caméra).",

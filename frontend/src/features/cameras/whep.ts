@@ -61,9 +61,12 @@ export async function openWhep(url: string, options: Options): Promise<WhepSessi
   try {
     pc.addTransceiver("video", { direction: "recvonly" });
     pc.addTransceiver("audio", { direction: "recvonly" });
+    // One stream for all the tracks: the gateway sends them one by one, without a stream id.
+    const stream = new MediaStream();
     pc.ontrack = (event) => {
       playing = true;
-      options.onTrack(event.streams[0] ?? new MediaStream([event.track]));
+      stream.addTrack(event.track);
+      options.onTrack(stream);
     };
     pc.onconnectionstatechange = () => {
       if (!closed && playing && ["failed", "disconnected", "closed"].includes(pc.connectionState)) {
