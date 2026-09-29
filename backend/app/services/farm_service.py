@@ -9,7 +9,12 @@ from geoalchemy2.functions import ST_GeomFromGeoJSON, ST_SetSRID
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.core.exceptions import (
+    Conflict,
+    PermissionDenied,
+    ResourceNotFound,
+    SpatialRuleViolation,
+)
 from app.core.permissions import (
     FARM_OWNER,
     FarmPermissionSnapshot,
@@ -50,6 +55,7 @@ from app.schemas.farm import (
     LoRaGatewayRead,
     PolygonGeometry,
 )
+from app.services import camera_client
 from app.services.audit import changes_between, record_action, snapshot
 from app.services.sync_service import SyncService
 
@@ -398,6 +404,12 @@ class FarmService:
         self._require_zone_editor(user, await self._require_farm_access(zone.farm_id, user))
         if await self.repository.count_zones(zone.farm_id) <= 1:
             raise SpatialRuleViolation("Every farm must keep at least one zone")
+        # A camera's crossing line may go from or to this zone: refused while one does,
+        # and when the camera service cannot say.
+        lines = await camera_client.lines_using_zone(zone.id)
+        if lines:
+            used_by = ", ".join(f"{item['line']} ({item['camera']})" for item in lines)
+            raise Conflict(f"Zone used by crossing line(s): {used_by}")
         await self.session.delete(zone)
         await self.session.commit()
 

@@ -249,3 +249,14 @@ class FarmFeatureCollectionRead(BaseModel):
 
 class FarmMemberStatus(BaseModel):
     active: bool
+
+
+class InternalZone(BaseModel):
+    """What another farm service (cameras) needs to know about a map zone."""
+
+    model_config = {"from_attributes": True}
+
+    id: UUID
+    farm_id: UUID
+    name: str
+    zone_type: str

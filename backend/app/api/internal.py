@@ -16,6 +16,8 @@ from app.api.dependencies import get_async_session
 from app.api.errors import http_error
 from app.core.config import get_settings
 from app.core.exceptions import FarmPulseError
+from app.repositories.farm_repository import FarmRepository
+from app.schemas.farm import InternalZone
 from app.schemas.sector import InternalSector
 from app.services.sector_service import SectorService
 
@@ -45,3 +47,19 @@ async def internal_sector(farm_id: UUID, sector_id: UUID, session: Session) -> I
 @router.get("/farms/{farm_id}/sectors", response_model=list[InternalSector])
 async def internal_sectors(farm_id: UUID, session: Session) -> list[InternalSector]:
     return await SectorService(session).internal_list(farm_id)
+
+
+@router.get("/farms/{farm_id}/zones", response_model=list[InternalZone])
+async def internal_zones(farm_id: UUID, session: Session) -> list[InternalZone]:
+    """The farm's map zones (a camera's crossing line goes from one to another)."""
+    rows = await FarmRepository(session).list_zone_rows(farm_id)
+    return [InternalZone.model_validate(dict(row)) for row in rows]
+
+
+@router.get("/farms/{farm_id}/zones/{zone_id}", response_model=InternalZone)
+async def internal_zone(farm_id: UUID, zone_id: UUID, session: Session) -> InternalZone:
+    """404 when the zone does not exist or belongs to another farm."""
+    zone = await FarmRepository(session).get_zone(zone_id)
+    if zone is None or zone.farm_id != farm_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found on this farm")
+    return InternalZone.model_validate(zone)

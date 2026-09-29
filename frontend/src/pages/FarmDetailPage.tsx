@@ -20,6 +20,7 @@ import { geometryToPoints } from "../components/map/mapGeometry";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditFarmDialog } from "../features/farms/EditFarmDialog";
 import { SectorsPanel } from "../features/farms/SectorsPanel";
+import { zoneDeleteMessage } from "../features/farms/zoneErrors";
 import { NotificationSettingsPanel } from "../features/notifications/NotificationSettingsPanel";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
@@ -62,7 +63,7 @@ export function FarmDetailPage() {
   const zoneBoundary = () => ({ type: "Polygon" as const, coordinates: [[...draftPoints, draftPoints[0]]] });
   const createZoneMutation = useMutation({ mutationFn: (payload: Parameters<typeof createFarmZone>[1]) => createFarmZone(farmId ?? "", payload), onSuccess: () => { clearZoneDraft(); void refreshMap(); }, onError: () => setZoneError(t("farmDetail.zoneSaveError")) });
   const updateZoneMutation = useMutation({ mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof updateFarmZone>[1] }) => updateFarmZone(id, payload), onSuccess: () => { clearZoneDraft(); void refreshMap(); }, onError: () => setZoneError(t("farmDetail.zoneUpdateError")) });
-  const deleteZoneMutation = useMutation({ mutationFn: deleteFarmZone, onSuccess: () => void refreshMap(), onError: () => setZoneError(t("farmDetail.zoneDeleteError")) });
+  const deleteZoneMutation = useMutation({ mutationFn: deleteFarmZone, onSuccess: () => void refreshMap(), onError: (error) => setZoneError(zoneDeleteMessage(error, t)) });
   const saveZone = () => {
     if (!zoneName.trim()) { setZoneError(t("farmDetail.zoneNameRequired")); return; }
     if (!editingZone && draftPoints.length < 3) { setZoneError(t("farmDetail.zoneNeedsPoints")); return; }

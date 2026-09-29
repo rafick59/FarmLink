@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_async_session, get_current_user
-from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.api.errors import http_error
+from app.core.exceptions import (
+    FarmPulseError,
+    PermissionDenied,
+    ResourceNotFound,
+    SpatialRuleViolation,
+)
 from app.models.user import User
 from app.schemas.farm import FarmZoneRead, FarmZoneUpdate
 from app.services.farm_service import FarmService
@@ -68,8 +74,7 @@ async def delete_zone(
 ) -> Response:
     try:
         await FarmService(session).delete_zone(zone_id, administrator)
-    except ResourceNotFound as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except PermissionDenied as error:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
+    except FarmPulseError as error:
+        # 404, 403, 422 (last zone), 409 (used by a camera line), 503 (camera service down).
+        raise http_error(error) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
