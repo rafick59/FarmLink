@@ -137,3 +137,24 @@ export async function fetchCameraSnapshot(farmId: string, cameraId: string): Pro
 export async function getCameraAudit(farmId: string, cameraId: string): Promise<CameraAuditEntry[]> {
   return (await axiosClient.get<CameraAuditEntry[]>(`${farm(farmId)}/${cameraId}/audit`)).data;
 }
+
+/**
+ * Live video (farmlink-camera-service/live): WebRTC from the MediaMTX gateway.
+ * Behind nginx it is /live; on the developer's PC (or a phone on the farm WiFi) the gateway
+ * listens on port 8889 of the same machine as FarmPulse.
+ */
+export const liveBaseUrl = (): string =>
+  import.meta.env.VITE_LIVE_URL ?? `${window.location.protocol}//${window.location.hostname}:8889`;
+
+export type LiveTicket = {
+  camera_id: string;
+  path: string;
+  whep_path: string;
+  ticket: string;
+  expires_at: string;
+};
+
+/** A short ticket to watch this camera (every member of the farm). */
+export async function getLiveTicket(farmId: string, cameraId: string): Promise<LiveTicket> {
+  return (await axiosClient.post<LiveTicket>(`${farm(farmId)}/${cameraId}/live`)).data;
+}

@@ -3,6 +3,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
+import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
 import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
@@ -26,7 +27,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 
@@ -44,6 +45,7 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CameraAuditDialog } from "../features/cameras/CameraAuditDialog";
 import { CameraDialog } from "../features/cameras/CameraDialog";
+import { CameraLive } from "../features/cameras/CameraLive";
 import { CameraSnapshot, CameraStatusChip } from "../features/cameras/CameraParts";
 import { useCameraError } from "../features/cameras/cameraErrors";
 import { visibleCameras } from "../features/cameras/cameraModel";
@@ -66,6 +68,9 @@ export function CamerasPage() {
   const [removing, setRemoving] = useState<Camera | null>(null);
   const [journal, setJournal] = useState<Camera | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // The camera watched live (one at a time: the farm WiFi carries one video per viewer).
+  const [live, setLive] = useState<string | null>(null);
+  const closeLive = useCallback(() => setLive(null), []);
 
   const farms = useQuery({ queryKey: ["me", "farms"], queryFn: getMyFarms });
   useEffect(() => {
@@ -184,10 +189,16 @@ export function CamerasPage() {
           {shown.map((camera) => {
             const busy = [retest, toggle, analysis].some((mutation) => mutation.isPending && mutation.variables?.id === camera.id);
             const canAnalyse = camera.statut === "ok";
+            const canWatch = camera.enabled && camera.statut === "ok" && online;
+            const watching = live === camera.id && canWatch;
             return (
               <Paper key={camera.id} variant="outlined" sx={{ p: 2, opacity: camera.enabled ? 1 : 0.8 }}>
                 <Stack spacing={1.25}>
-                  <CameraSnapshot farmId={farmId} cameraId={camera.id} available={camera.has_snapshot} version={camera.version} />
+                  {watching ? (
+                    <CameraLive farmId={farmId} cameraId={camera.id} onClose={closeLive} />
+                  ) : (
+                    <CameraSnapshot farmId={farmId} cameraId={camera.id} available={camera.has_snapshot} version={camera.version} />
+                  )}
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                     <Box sx={{ minWidth: 0 }}>
                       <Typography variant="h6" component="h2" sx={{ overflowWrap: "anywhere" }}>{camera.nom}</Typography>
@@ -225,6 +236,11 @@ export function CamerasPage() {
                   ) : null}
                   {camera.statut === "erreur" && camera.last_error ? <Alert severity="error" sx={{ py: 0 }}>{camera.last_error}</Alert> : null}
                   <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+                    {canWatch && !watching ? (
+                      <Button size="small" variant="contained" startIcon={<PlayCircleOutlineIcon />} onClick={() => setLive(camera.id)} sx={{ minHeight: 44 }}>
+                        {t("cameras.live.watch")}
+                      </Button>
+                    ) : null}
                     {canManage ? (
                       <>
                         <Button size="small" startIcon={busy && retest.isPending ? <CircularProgress size={16} /> : <NetworkCheckIcon />} onClick={() => retest.mutate(camera)} disabled={busy} sx={{ minHeight: 44 }}>
