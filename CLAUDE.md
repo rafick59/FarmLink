@@ -161,6 +161,10 @@ La carte doit donc évoluer d'une carte de **points GPS** vers une carte de **zo
 - **Fond de carte hors-ligne** : pas de tuiles OpenStreetMap en ligne (pas d'internet garanti).
   Au choix : image du plan / vue aérienne de la ferme en `ImageOverlay` (CRS.Simple ou calée
   sur des coordonnées), ou tuiles pré-téléchargées servies par nginx. Demander à l'utilisateur lequel.
+  **Décision (30/09/2026)** : image de la ferme (plan / photo de drone verticale) envoyée par le
+  propriétaire ou l'admin, ré-encodée en WebP, calée par 4 points (homographie), 5 versions
+  gardées (`map_backgrounds`, `/api/v1/farms/{ferme}/map/…`, image `/api/v1/map/bg/{hash}.webp`).
+  Les tuiles viendront plus tard comme nouveau type de `MapBackground` (`features/mapBackground`).
 - **Zones** en polygones colorés par type, avec un badge : nombre de vaches + pire état
   présent (normal / à surveiller / alerte).
 - **Vaches** : marqueurs regroupés à l'intérieur de leur zone (jamais présentés comme une
