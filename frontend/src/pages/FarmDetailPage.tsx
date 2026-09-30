@@ -9,10 +9,11 @@ import PeopleIcon from "@mui/icons-material/People";
 import RouterIcon from "@mui/icons-material/Router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { getMyFarms } from "../api/calendarApi";
 import { createFarmZone, deleteFarmZone, getFarm, getFarmMembers, getFarmZones, setFarmArchived, updateFarmZone } from "../api/farmApi";
 import { BackIcon } from "../components/BackIcon";
 import { FarmZoneMap } from "../components/map/FarmZoneMap";
@@ -20,6 +21,11 @@ import { geometryToPoints } from "../components/map/mapGeometry";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditFarmDialog } from "../features/farms/EditFarmDialog";
 import { SectorsPanel } from "../features/farms/SectorsPanel";
+import { useOnline } from "../features/documents/documentHelpers";
+import { FarmBackgroundLayers } from "../features/mapBackground/FarmBackgroundLayers";
+import { FarmBackgroundPanel } from "../features/mapBackground/FarmBackgroundPanel";
+import { useFarmBackground } from "../features/mapBackground/useFarmBackground";
+import type { Point } from "../features/mapBackground/homography";
 import { zoneDeleteMessage } from "../features/farms/zoneErrors";
 import { NotificationSettingsPanel } from "../features/notifications/NotificationSettingsPanel";
 import { useFormatters } from "../i18n/format";
@@ -58,6 +64,12 @@ export function FarmDetailPage() {
   });
   const membersQuery = useQuery({ queryKey: ["farm-members", farmId], queryFn: () => getFarmMembers(farmId ?? ""), enabled: Boolean(farmId && farmQuery.data?.capabilities.can_manage_users) });
   const zonesQuery = useQuery({ queryKey: ["farm-zones", farmId], queryFn: () => getFarmZones(farmId ?? ""), enabled: Boolean(farmId) });
+  const online = useOnline();
+  const myFarms = useQuery({ queryKey: ["me", "farms"], queryFn: getMyFarms });
+  // The map's background image: sent and set by the owner and the administrators.
+  const canEditBackground = administrator || myFarms.data?.find((item) => item.farm_id === farmId)?.role_name === "FARM_OWNER";
+  const farmRing = useMemo(() => (farmQuery.data?.boundary.coordinates[0] ?? []) as Point[], [farmQuery.data]);
+  const background = useFarmBackground(farmId ?? "", farmRing);
   const refreshMap = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["farm", farmId] }), queryClient.invalidateQueries({ queryKey: ["farm-zones", farmId] })]);
   const clearZoneDraft = () => { setDraftPoints([]); setDrawingZone(false); setZoneName(""); setZoneType("PASTURE"); setZoneRestricted(false); setEditingZone(null); setZoneError(""); };
   const zoneBoundary = () => ({ type: "Polygon" as const, coordinates: [[...draftPoints, draftPoints[0]]] });
@@ -81,7 +93,7 @@ export function FarmDetailPage() {
     {archiveMutation.isError ? <Alert severity="error">{t("farmEdit.archiveError")}</Alert> : null}
     {editingFarm ? <EditFarmDialog farm={farm} onClose={() => setEditingFarm(false)} /> : null}
     <ConfirmDialog open={confirmArchive} title={farm.status === "archived" ? t("farmEdit.restoreTitle") : t("farmEdit.archiveTitle")} message={farm.status === "archived" ? t("farmEdit.restoreText", { name: farm.name }) : t("farmEdit.archiveText", { name: farm.name })} confirmLabel={farm.status === "archived" ? t("farmEdit.restore") : t("farmEdit.archive")} cancelLabel={t("documents.cancel")} destructive={farm.status !== "archived"} pending={archiveMutation.isPending} onConfirm={() => archiveMutation.mutate(farm.status !== "archived")} onClose={() => setConfirmArchive(false)} />
-    <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmZoneMap farm={farm} zones={zonesQuery.data ?? []} draftPoints={draftPoints} editable={administrator} drawing={drawingZone} onDraftPointsChange={(points) => { setDraftPoints(points); setZoneError(""); }} /></Paper>
+    <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmZoneMap farm={farm} zones={zonesQuery.data ?? []} draftPoints={draftPoints} editable={administrator} drawing={drawingZone} onDraftPointsChange={(points) => { setDraftPoints(points); setZoneError(""); }}><FarmBackgroundLayers state={background} zones={zonesQuery.data ?? []} /></FarmZoneMap><Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}><FarmBackgroundPanel farmId={farm.id} state={background} canEdit={canEditBackground} online={online} /></Box></Paper>
     <Grid container spacing={2}><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.loraGateways")} value={farm.lora_gateway_count} /></Grid><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.zones")} value={farm.zone_count} /></Grid><Grid item xs={12} md={4}><SummaryCard label={t("farmDetail.farmStatus")} value={enumLabel("farmStatus", farm.status)} /></Grid></Grid>
     <SectionTitle icon={<MapOutlinedIcon color="primary" />} title={t("farmDetail.farmZones")} />
     <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack spacing={2}>

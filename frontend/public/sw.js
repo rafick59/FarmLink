@@ -1,7 +1,9 @@
 /* FarmPulse service worker: installable app, offline shell, phone notifications.
-   Never caches the API or the live events: the farm's data always comes from the server. */
+   Never caches the API or the live events: the farm's data always comes from the server.
+   One exception: the farm map's background image, whose address changes with its content. */
 const SHELL = "farmpulse-shell-v1";
 const ASSETS = "farmpulse-assets-v1";
+const MAP_IMAGES = "farmpulse-map-images-v1";
 const SHELL_FILES = ["/", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -12,7 +14,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== SHELL && key !== ASSETS).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => ![SHELL, ASSETS, MAP_IMAGES].includes(key)).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -21,6 +23,24 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  // The map's image (/api/v1/map/bg/<hash>.webp): a saved copy is always right, and the map
+  // keeps its background without the farm's WiFi. Only a successful answer is kept.
+  if (/^\/api\/v1\/map\/bg\/[0-9a-f]{64}\.webp$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then(
+        (saved) =>
+          saved ||
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(MAP_IMAGES).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          }),
+      ),
+    );
+    return;
+  }
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/ws/")) return;
 
   // Pages: the network first (fresh app), the saved shell when the farm's WiFi is down.

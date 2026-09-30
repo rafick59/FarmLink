@@ -1,0 +1,56 @@
+/* The farm map's background image and its setting handles. */
+.map-bg-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* 44 px to touch, a smaller visible dot inside. */
+.map-bg-handle {
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.map-bg-handle span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #075e35;
+  color: #075e35;
+  font: 700 13px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.map-bg-handle:focus-visible {
+  outline: none;
+}
+.map-bg-handle:focus-visible span {
+  background: #075e35;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgb(7 94 53 / 35%);
+}
+
+.map-bg-loupe {
+  position: absolute;
+  z-index: 1200;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #ffffff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.map-bg-loupe-cross {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#b3261e, #b3261e) center / 2px 26px no-repeat,
+    linear-gradient(#b3261e, #b3261e) center / 26px 2px no-repeat;
+}

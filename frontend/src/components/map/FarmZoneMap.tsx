@@ -1,5 +1,5 @@
 import { divIcon } from "leaflet";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { GeoJSON, MapContainer, Marker, Polygon, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { Feature, Polygon as GeoJsonPolygon } from "geojson";
@@ -39,19 +39,22 @@ function DraftVertices({ points, onChange }: { points: [number, number][]; onCha
 
 function feature(geometry: PolygonGeometry, name: string): Feature<GeoJsonPolygon> { return { type: "Feature", properties: { name }, geometry }; }
 
-export function FarmZoneMap({ farm, zones, draftPoints, editable, drawing, onDraftPointsChange }: {
+export function FarmZoneMap({ farm, zones, draftPoints, editable, drawing, onDraftPointsChange, children }: {
   farm: FarmTopology;
   zones: FarmZone[];
   draftPoints: [number, number][];
   editable: boolean;
   drawing: boolean;
   onDraftPointsChange: (points: [number, number][]) => void;
+  /** Extra layers (the farm's background image and its setting handles). */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { formatDateTime, enumLabel } = useFormatters();
   const draftPositions = draftPoints.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
   return <MapContainer center={geometryToPositions(farm.boundary)[0]} zoom={14} style={{ height: mapHeight, width: "100%" }}>
     <SatelliteMapLayers />
+    {children}
     <FitBoundary boundary={farm.boundary} />
     <GeoJSON data={feature(farm.boundary, farm.name)} style={farmPathStyle} />
     {zones.map((zone, index) => <GeoJSON key={zone.id} data={feature(zone.boundary, zone.name)} style={zonePathStyle(index)} onEachFeature={(_, layer) => layer.bindTooltip(`${zone.name} · ${enumLabel("zoneType", zone.zone_type)}`)} />)}
