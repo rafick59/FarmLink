@@ -52,6 +52,17 @@ class Settings(BaseSettings):
     # Uploaded and generated files (relative paths are resolved from the working directory).
     MEDIA_ROOT: str = "media"
     MAX_UPLOAD_MB: int = 10
+    # The farm map's background image (plan, drone photo): sent up to MAP_BACKGROUND_MAX_MB
+    # (keep nginx's client_max_body_size above it), refused beyond MAP_BACKGROUND_MAX_PIXELS,
+    # shrunk to MAP_BACKGROUND_MAX_SIDE and kept in WebP (aiming at MAP_BACKGROUND_TARGET_MB),
+    # in MAP_BACKGROUND_DIR (never served by nginx). The last MAP_BACKGROUND_KEEP versions stay.
+    MAP_BACKGROUND_MAX_MB: int = 25
+    MAP_BACKGROUND_MAX_PIXELS: int = 100_000_000
+    MAP_BACKGROUND_MAX_SIDE: int = 6000
+    MAP_BACKGROUND_WEBP_QUALITY: int = 85
+    MAP_BACKGROUND_TARGET_MB: int = 3
+    MAP_BACKGROUND_DIR: str = "media/map-backgrounds"
+    MAP_BACKGROUND_KEEP: int = 5
     # Windows only: folder of the Pango DLLs (e.g. C:/msys64/mingw64/bin); auto-detected if empty.
     WEASYPRINT_DLL_DIRECTORIES: str | None = None
     # Web Push (phone notifications when the app is closed). Empty = off; the app still

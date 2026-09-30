@@ -14,6 +14,7 @@ from app.models.health_records import (
 )
 from app.models.infrastructure import InfrastructureDevice, LoRaGateway
 from app.models.invitation import FarmInvitation
+from app.models.map_background import MapBackground
 from app.models.notification import Notification, PushSubscription
 from app.models.sector import Sector
 from app.models.site import FarmSite
@@ -68,6 +69,7 @@ __all__ = [
     "FarmInvitation",
     "FarmSite",
     "FarmZone",
+    "MapBackground",
     "Sector",
     "GatewayReception",
     "HealthThreshold",

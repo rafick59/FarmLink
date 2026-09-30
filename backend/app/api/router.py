@@ -11,6 +11,7 @@ from app.api.routes import (
     healthcheck,
     infrastructure,
     invitations,
+    map_backgrounds,
     maps,
     me,
     notifications,
@@ -49,6 +50,7 @@ api_router.include_router(notifications.router, tags=["notifications"])
 api_router.include_router(sectors.router, tags=["sectors"])
 api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
 api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
+api_router.include_router(map_backgrounds.router, tags=["map-background"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(operations.router, prefix="/operations", tags=["operations"])
 api_router.include_router(site.router, prefix="/site", tags=["site"])
