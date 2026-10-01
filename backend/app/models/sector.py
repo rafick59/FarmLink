@@ -12,7 +12,8 @@ from app.database.base import Base, TimestampMixin, uuid_pk
 class Sector(Base, TimestampMixin):
     """A part of the farm the owner names (« Bâtiment A », « Parcours nord »…).
 
-    Independent from the map zones. The cameras (farmlink-camera-service) are placed in
+    A map zone may belong to one sector (optional); a sector groups several zones.
+    The cameras (farmlink-camera-service) are placed in
     a sector; that service keeps the cameras, FarmLink keeps the sectors.
     """
 

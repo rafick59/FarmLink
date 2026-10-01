@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     # the camera service calls /internal/* with this token.
     CAMERA_SERVICE_URL: str | None = "http://localhost:8100"
     INTERNAL_SERVICE_TOKEN: str | None = None
+    # NATS (bus between the farm services): the camera notifier's notifications (entrée /
+    # sortie) are read here and delivered to the people. Not set → nothing is read.
+    NATS_URL: str | None = None
+    NATS_USER: str | None = None
+    NATS_PASSWORD: str | None = None
+    NOTIFICATION_STREAM: str = "NOTIFICATIONS"
+    NOTIFICATION_DURABLE: str = "farmlink-notifications"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     INVITATION_EXPIRE_DAYS: int = 7

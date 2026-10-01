@@ -37,6 +37,7 @@ TITLES: dict[str, dict[str, str]] = {
         "VET_DEWORMING": "Vermifuge donné par le vétérinaire",
         "VET_LAB_RESULT": "Résultat d'analyse",
         "VET_VISIT_DONE": "Visite du vétérinaire faite",
+        "CAMERA_PASSAGE": "Passage devant une caméra",
     },
     "ar": {
         "TASK_ASSIGNED": "مهمة جديدة لك",
@@ -50,6 +51,7 @@ TITLES: dict[str, dict[str, str]] = {
         "VET_DEWORMING": "دواء ديدان من البيطري",
         "VET_LAB_RESULT": "نتيجة تحليل",
         "VET_VISIT_DONE": "تمّت زيارة البيطري",
+        "CAMERA_PASSAGE": "مرور أمام كاميرا",
     },
 }
 GONE = {404, 410}  # the phone unsubscribed or the app was removed
@@ -61,8 +63,51 @@ def is_configured() -> bool:
     return bool(settings.VAPID_PUBLIC_KEY and settings.VAPID_PRIVATE_KEY)
 
 
+# A camera passage: « Entrée — Étable » / « Personne · Porte nord · fakhry ».
+PASSAGE_WORDS: dict[str, dict[str, str]] = {
+    "fr": {
+        "entree": "Entrée",
+        "sortie": "Sortie",
+        "humain": "Personne",
+        "vache": "Vache",
+        "mouton": "Mouton",
+        "chevre": "Chèvre",
+        "chien": "Chien",
+        "vehicule": "Véhicule",
+    },
+    "ar": {
+        "entree": "دخول",
+        "sortie": "خروج",
+        "humain": "شخص",
+        "vache": "بقرة",
+        "mouton": "خروف",
+        "chevre": "ماعز",
+        "chien": "كلب",
+        "vehicule": "عربة",
+    },
+}
+
+
+def passage_message(notification: Notification, language: str) -> dict[str, Any]:
+    words = PASSAGE_WORDS.get(language, PASSAGE_WORDS["fr"])
+    data = notification.data or {}
+    direction = str(data.get("direction") or "")
+    zone = data.get("zone_to") if direction == "entree" else data.get("zone_from")
+    title = words.get(direction, direction)
+    subject = words.get(str(data.get("subject") or ""), data.get("subject"))
+    parts = [subject, data.get("line_name"), data.get("camera_name")]
+    return {
+        "title": f"{title} — {zone}" if zone else title,
+        "body": " · ".join(str(part) for part in parts if part),
+        "link": notification.link or "/cameras",
+        "tag": str(notification.id),
+    }
+
+
 def push_message(notification: Notification, language: str) -> dict[str, Any]:
     """Title, short text and link shown by the phone."""
+    if notification.kind == "CAMERA_PASSAGE":
+        return passage_message(notification, language)
     titles = TITLES.get(language, TITLES["fr"])
     data = notification.data or {}
     parts = [

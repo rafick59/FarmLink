@@ -29,6 +29,13 @@ class FarmZone(Base, TimestampMixin):
     entry_alert_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     exit_alert_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The sector of the farm it belongs to (optional, one at most).
+    sector_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("sectors.id", ondelete="RESTRICT", name="fk_farm_zones_sector_id"),
+        nullable=True,
+        index=True,
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

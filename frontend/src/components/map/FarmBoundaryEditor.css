@@ -65,3 +65,31 @@
   box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
   cursor: grab;
 }
+
+/* A camera on the farm map: its colour follows its state (the popup gives the label). */
+.farm-map-camera {
+  background: transparent;
+  border: 0;
+}
+
+.farm-map-camera span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  background: #475569;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+}
+
+.farm-map-camera svg {
+  width: 20px;
+  height: 20px;
+  fill: #ffffff;
+}
+
+.farm-map-camera--ok span { background: #15803d; }
+.farm-map-camera--brouillon span { background: #1d4ed8; }
+.farm-map-camera--erreur span { background: #b91c1c; }
+.farm-map-camera--selected span { outline: 3px solid #f59e0b; outline-offset: 1px; }

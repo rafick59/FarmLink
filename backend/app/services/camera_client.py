@@ -34,9 +34,10 @@ async def cameras_in_sector(sector_id: UUID) -> int:
 
 
 async def lines_using_zone(zone_id: UUID) -> list[dict[str, str]]:
-    """The crossing lines of the cameras going from or to this zone
-    ([{camera, line}]). Unreachable service → ServiceUnavailable: a zone is never
-    deleted without knowing, or a line would point to a vanished zone."""
+    """The camera drawings that use this zone: crossing lines going from or to it, places
+    drawn in it, and the cameras watching it ([{camera, name}]). Unreachable service →
+    ServiceUnavailable: a zone is never deleted without knowing, or a drawing would point to
+    a vanished zone."""
     settings = get_settings()
     if not settings.CAMERA_SERVICE_URL or not settings.INTERNAL_SERVICE_TOKEN:
         raise ServiceUnavailable("Camera service not configured")
@@ -47,10 +48,17 @@ async def lines_using_zone(zone_id: UUID) -> list[dict[str, str]]:
                 url, headers={"Authorization": f"Bearer {settings.INTERNAL_SERVICE_TOKEN}"}
             )
             response.raise_for_status()
+            body = response.json()
             return [
-                {"camera": str(item["camera_name"]), "line": str(item["line_name"])}
-                for item in response.json()["lines"]
+                {"camera": str(item["camera_name"]), "name": str(item["line_name"])}
+                for item in body["lines"]
+            ] + [
+                {"camera": str(item["camera_name"]), "name": str(item["place_name"])}
+                for item in body.get("places", [])
+            ] + [
+                {"camera": str(item["camera_name"]), "name": "watched zone"}
+                for item in body.get("cameras", [])
             ]
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
-        logger.warning("Camera service unreachable for a zone's lines: %s", type(error).__name__)
+        logger.warning("Camera service unreachable for a zone's drawings: %s", type(error).__name__)
         raise ServiceUnavailable("Camera service unreachable") from error

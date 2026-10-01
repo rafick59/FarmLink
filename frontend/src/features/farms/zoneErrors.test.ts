@@ -15,9 +15,15 @@ const refused = (status: number, detail: string) =>
   });
 
 describe("why a zone was not deleted", () => {
-  it("names the crossing lines that use it", () => {
-    expect(zoneDeleteMessage(refused(409, "Zone used by crossing line(s): Porte nord (Entrée), Couloir (Sud)"), t)).toBe(
-      'farmDetail.zoneUsedByLines {"lines":"Porte nord (Entrée), Couloir (Sud)"}',
+  it("names the camera lines and places that use it", () => {
+    expect(zoneDeleteMessage(refused(409, "Zone used by camera drawing(s): Porte nord (Entrée), Auge (Sud)"), t)).toBe(
+      'farmDetail.zoneUsedByLines {"lines":"Porte nord (Entrée), Auge (Sud)"}',
+    );
+  });
+
+  it("names the cameras watching it", () => {
+    expect(zoneDeleteMessage(refused(409, "Zone used by camera drawing(s): watched zone (Étable nord)"), t)).toBe(
+      'farmDetail.zoneUsedByLines {"lines":"farmDetail.watchedZone (Étable nord)"}',
     );
   });
 

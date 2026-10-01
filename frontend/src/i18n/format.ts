@@ -61,6 +61,17 @@ export function useFormatters() {
     }).format(date);
   };
 
+  /** Heure seule, avec les secondes (passages devant une caméra), au fuseau de la ferme. */
+  const formatTime = (value: string | Date) =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+      numberingSystem: "latn",
+    }).format(typeof value === "string" ? new Date(value) : value);
+
   /** Date seule (ex. date de naissance « 2024-03-12 ») affichée jj/mm/aaaa, sans décalage de fuseau. */
   const formatDate = (isoDate: string) => {
     const { year, month, day } = parseIsoDate(isoDate);
@@ -96,5 +107,5 @@ export function useFormatters() {
   /** Race : libellé traduit pour un code de la liste, nom saisi tel quel sinon. */
   const breedLabel = (breed: string) => translate(`enums.breed.${breed}`, { defaultValue: breed });
 
-  return { formatDateTime, formatDate, formatAge, todayIsoDate, enumLabel, breedLabel };
+  return { formatDateTime, formatTime, formatDate, formatAge, todayIsoDate, enumLabel, breedLabel };
 }

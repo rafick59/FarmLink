@@ -14,6 +14,8 @@ import { RecordsPage } from "./pages/RecordsPage";
 import { FarmDetailPage } from "./pages/FarmDetailPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { FarmCreatePage } from "./pages/FarmCreatePage";
+import { EventsPage } from "./pages/EventsPage";
+import { FarmEditPage } from "./pages/FarmEditPage";
 import { OperationsSectionPage } from "./pages/OperationsSectionPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
 import { homePath } from "./features/authentication/access";
@@ -103,6 +105,16 @@ export default function App() {
         }
       />
       <Route
+        path="/farms/:farmId/modifier"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <FarmEditPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/farms/:farmId"
         element={
           <ProtectedRoute>
@@ -158,6 +170,16 @@ export default function App() {
           <ProtectedRoute>
             <InternalLayout>
               <TasksPage />
+            </InternalLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/evenements"
+        element={
+          <ProtectedRoute>
+            <InternalLayout>
+              <EventsPage />
             </InternalLayout>
           </ProtectedRoute>
         }

@@ -1,4 +1,5 @@
 import DashboardIcon from "@mui/icons-material/Dashboard";
+import EventNoteOutlinedIcon from "@mui/icons-material/EventNoteOutlined";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
@@ -7,14 +8,15 @@ import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutl
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
+import MenuOpenIcon from "@mui/icons-material/MenuOpen";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import PeopleIcon from "@mui/icons-material/People";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   AppBar,
+  Avatar,
   Box,
-  Button,
   Divider,
   Drawer,
   IconButton,
@@ -22,11 +24,15 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  Menu,
+  MenuItem,
   Toolbar,
+  Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import { useState, type PropsWithChildren } from "react";
+import { alpha, useTheme, type Theme } from "@mui/material/styles";
+import { useState, type PropsWithChildren, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -36,18 +42,67 @@ import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesInfrastructure } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { PassageToasts } from "../features/notifications/PassageToasts";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
+const railWidth = 76;
+const collapsedKey = "farmpulse.sidebarCollapsed";
+
+/** The sidebar's folded state is a per-viewer convenience: kept in this browser when it can be. */
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(collapsedKey) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveCollapsed(value: boolean) {
+  try {
+    localStorage.setItem(collapsedKey, value ? "1" : "0");
+  } catch {
+    // Private window or blocked storage: the sidebar simply opens unfolded next time.
+  }
+}
+
+const initials = (name: string | undefined) =>
+  (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+
+const sidebarPaper = (theme: Theme) => ({
+  backgroundColor: theme.palette.farm.sidebar,
+  backgroundImage: `linear-gradient(170deg, ${theme.palette.farm.sidebar} 0%, ${theme.palette.primary.dark} 100%)`,
+  color: theme.palette.common.white,
+  borderRight: 0,
+  overflowX: "hidden" as const,
+  "& .MuiListItemButton-root": {
+    minHeight: 48,
+    mx: 1.25,
+    mb: 0.5,
+    borderRadius: 2.5,
+    color: alpha(theme.palette.common.white, 0.82),
+    transition: theme.transitions.create(["background-color", "color"], { duration: theme.transitions.duration.shorter }),
+    "& .MuiListItemIcon-root": { color: "inherit" },
+    "&.Mui-selected, &.Mui-selected:hover": {
+      backgroundColor: alpha(theme.palette.common.white, 0.16),
+      color: theme.palette.common.white,
+    },
+    "&:hover": { backgroundColor: alpha(theme.palette.common.white, 0.09), color: theme.palette.common.white },
+  },
+});
 
 export function InternalLayout({ children }: PropsWithChildren) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const desktop = useMediaQuery(theme.breakpoints.up("md"));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
   const clearSession = useAuthStore((state) => state.clearSession);
   // A shared phone stops receiving the notifications of the person leaving.
   const signOut = () => {
+    setAccountAnchor(null);
     void forgetPushSubscription().finally(clearSession);
   };
   const user = useAuthStore((state) => state.user);
@@ -56,7 +111,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const canManageUsers = isAdministrator(user) || Boolean(
     user?.roles.some((role) => role.name === "FARM_MANAGER" || role.name === "FARM_OWNER"),
   );
-  const fullNavigation = [
+  const fullNavigation: Array<{ label: string; path: string; icon: ReactElement }> = [
     { label: t("nav.dashboard"), path: "/dashboard", icon: <DashboardIcon /> },
     { label: t("nav.farms"), path: "/farms", icon: <MapIcon /> },
     { label: t("nav.records"), path: "/records", icon: <AssignmentIcon /> },
@@ -65,6 +120,8 @@ export function InternalLayout({ children }: PropsWithChildren) {
     ...(seesActs(user) ? [{ label: t("nav.acts"), path: "/acts", icon: <MedicalServicesOutlinedIcon /> }] : []),
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
     { label: t("nav.cameras"), path: "/cameras", icon: <VideocamOutlinedIcon /> },
+    // For the tests: every line passage of a farm, with its frame (administrator only).
+    ...(isAdministrator(user) ? [{ label: t("nav.events"), path: "/evenements", icon: <EventNoteOutlinedIcon /> }] : []),
     ...(usesTasks(user) ? [{ label: t("nav.tasks"), path: "/tasks", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(canManageUsers ? [
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },
@@ -74,40 +131,102 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const navigation = isVeterinarianOnly(user)
     ? fullNavigation.filter((item) => canVisit(user, item.path))
     : fullNavigation;
-  const activeItem = location.pathname.startsWith("/profile")
-    ? { label: t("nav.profile") }
+  const onProfile = location.pathname.startsWith("/profile");
+  const activeItem = onProfile
+    ? { label: t("nav.profile"), icon: <AccountCircleOutlinedIcon /> }
     : navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
-  const navigationContent = (afterNavigate?: () => void) => (
-    <>
-      <Toolbar sx={{ gap: 1.5 }}>
-        <FarmPulseMark size={40} tone="dark" />
-        <Box>
-          <Typography variant="h6" sx={{ fontFamily: "'Bricolage Grotesque', system-ui, sans-serif", fontWeight: 800, letterSpacing: "-0.02em" }} dir="ltr">
+  const roleLabel = isAdministrator(user) ? t("nav.platformAdmin") : user?.email ?? t("nav.internalAccess");
+
+  const toggleNavigation = () => {
+    if (!desktop) {
+      setMobileNavigationOpen(true);
+      return;
+    }
+    setCollapsed((current) => {
+      saveCollapsed(!current);
+      return !current;
+    });
+    // Maps and charts follow the new width once the sidebar has finished moving.
+    window.setTimeout(() => window.dispatchEvent(new Event("resize")), theme.transitions.duration.standard + 50);
+  };
+
+  // `rail`: only the icons are shown (the folded desktop sidebar), their names as tooltips.
+  const navigationContent = (rail: boolean, afterNavigate?: () => void) => (
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <Box
+        component="button"
+        type="button"
+        onClick={() => { navigate("/dashboard"); afterNavigate?.(); }}
+        aria-label={t("nav.dashboard")}
+        sx={{
+          all: "unset",
+          cursor: "pointer",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 1,
+          px: 1,
+          pt: rail ? 2 : 3,
+          pb: rail ? 2 : 2.5,
+          "&:focus-visible": { outline: `2px solid ${brandColors.meadowLight}`, outlineOffset: -4, borderRadius: 2 },
+        }}
+      >
+        <Box sx={{ transition: theme.transitions.create("transform"), "&:hover": { transform: "scale(1.04)" } }}>
+          <FarmPulseMark size={rail ? 44 : 76} tone="dark" />
+        </Box>
+        {rail ? null : (
+          <Typography
+            variant="h5"
+            component="p"
+            dir="ltr"
+            sx={{ fontFamily: "'Bricolage Grotesque', system-ui, sans-serif", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1, textAlign: "center" }}
+          >
             Farm<Box component="span" sx={{ color: brandColors.meadowLight }}>Pulse</Box>
           </Typography>
-          <Typography variant="caption" sx={(theme) => ({ color: alpha(theme.palette.common.white, 0.72) })}>
-            {user?.full_name ?? t("nav.internalAccess")}
-          </Typography>
-        </Box>
-      </Toolbar>
-      <Divider sx={(theme) => ({ borderColor: alpha(theme.palette.common.white, 0.16) })} />
-      <List>
-        {navigation.map((item) => (
-          <ListItemButton
-            key={item.path}
-            selected={location.pathname.startsWith(item.path)}
-            onClick={() => {
-              navigate(item.path);
-              afterNavigate?.();
-            }}
-          >
-            <ListItemIcon sx={{ color: "inherit", minWidth: 40 }}>{item.icon}</ListItemIcon>
-            <ListItemText primary={item.label} />
-          </ListItemButton>
-        ))}
+        )}
+      </Box>
+      <Divider sx={{ borderColor: alpha(theme.palette.common.white, 0.14), mx: 2 }} />
+      <List component="nav" aria-label={t("nav.mainNavigation")} sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden", py: 1.5 }}>
+        {navigation.map((item) => {
+          const button = (
+            <ListItemButton
+              key={item.path}
+              selected={location.pathname.startsWith(item.path)}
+              aria-label={rail ? item.label : undefined}
+              onClick={() => {
+                navigate(item.path);
+                afterNavigate?.();
+              }}
+              // Unfolded: a bar marks the open page; folded, the highlighted square is enough.
+              sx={rail ? { justifyContent: "center", px: 0 } : { "&.Mui-selected": { boxShadow: `inset 3px 0 0 ${brandColors.meadowLight}` } }}
+            >
+              <ListItemIcon sx={{ minWidth: rail ? 0 : 40, justifyContent: "center" }}>{item.icon}</ListItemIcon>
+              {rail ? null : <ListItemText primary={item.label} primaryTypographyProps={{ fontWeight: 600, noWrap: true }} />}
+            </ListItemButton>
+          );
+          return rail ? <Tooltip key={item.path} title={item.label} placement={theme.direction === "rtl" ? "left" : "right"} arrow>{button}</Tooltip> : button;
+        })}
       </List>
-    </>
+      <Divider sx={{ borderColor: alpha(theme.palette.common.white, 0.14), mx: 2 }} />
+      {/* Who is signed in, at the foot of the sidebar. */}
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: rail ? "center" : "flex-start", gap: 1.5, px: rail ? 1 : 2, py: 2 }}>
+        <Tooltip title={rail ? `${user?.full_name ?? ""} · ${roleLabel}` : ""} placement={theme.direction === "rtl" ? "left" : "right"}>
+          <Avatar sx={{ width: 40, height: 40, bgcolor: brandColors.meadowLight, color: theme.palette.farm.sidebar, fontWeight: 800, fontSize: 16 }}>
+            {initials(user?.full_name)}
+          </Avatar>
+        </Tooltip>
+        {rail ? null : (
+          <Box sx={{ minWidth: 0 }}>
+            <Typography fontWeight={700} noWrap>{user?.full_name ?? t("nav.internalAccess")}</Typography>
+            <Typography variant="body2" noWrap sx={{ color: alpha(theme.palette.common.white, 0.7) }}>{roleLabel}</Typography>
+          </Box>
+        )}
+      </Box>
+    </Box>
   );
+
+  const sideWidth = collapsed ? railWidth : drawerWidth;
+  const widthTransition = theme.transitions.create(["width", "margin"], { duration: theme.transitions.duration.standard });
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
@@ -115,89 +234,94 @@ export function InternalLayout({ children }: PropsWithChildren) {
         position="fixed"
         elevation={0}
         sx={{
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          ml: { md: `${drawerWidth}px` },
+          width: { md: `calc(100% - ${sideWidth}px)` },
+          ml: { md: `${sideWidth}px` },
+          transition: widthTransition,
           borderBottom: 1,
           borderColor: "divider",
-          bgcolor: "background.paper",
+          bgcolor: alpha(theme.palette.background.paper, 0.88),
+          backdropFilter: "blur(10px)",
           color: "text.primary",
+          boxShadow: `0 1px 12px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.4 : 0.06)}`,
         }}
       >
-        <Toolbar sx={{ justifyContent: "space-between", px: { xs: 1, sm: 2 }, gap: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-            <IconButton
-              aria-label={t("nav.openNavigation")}
-              color="inherit"
-              onClick={() => setMobileNavigationOpen(true)}
-              sx={{ display: { xs: "inline-flex", md: "none" } }}
-            >
-              <MenuIcon />
-            </IconButton>
+        <Toolbar sx={{ justifyContent: "space-between", px: { xs: 1, sm: 2 }, gap: 1, minHeight: { xs: 64 } }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+            <Tooltip title={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : ""}>
+              <IconButton
+                aria-label={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : t("nav.openNavigation")}
+                aria-expanded={desktop ? !collapsed : mobileNavigationOpen}
+                color="inherit"
+                onClick={toggleNavigation}
+                sx={{ width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2.5 }}
+              >
+                {desktop && !collapsed ? <MenuOpenIcon sx={{ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} /> : <MenuIcon />}
+              </IconButton>
+            </Tooltip>
             {/* On a phone the page's own heading names it; the bar keeps room for its buttons. */}
-            <Typography variant="h6" component="p" noWrap sx={{ display: { xs: "none", sm: "block" } }}>
-              {activeItem.label}
-            </Typography>
+            <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1, minWidth: 0, color: "primary.main" }}>
+              {activeItem.icon}
+              <Typography variant="h6" component="p" noWrap sx={{ color: "text.primary", fontWeight: 700 }}>
+                {activeItem.label}
+              </Typography>
+            </Box>
           </Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 1 }, flexShrink: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 0.75 }, flexShrink: 0 }}>
             <LanguageSwitcher />
             <ColorModeSwitcher />
             <NotificationBell />
-            <IconButton
-              aria-label={t("nav.profile")}
-              color={location.pathname.startsWith("/profile") ? "primary" : "inherit"}
-              onClick={() => navigate("/profile")}
-              sx={{ width: 44, height: 44 }}
+            <Tooltip title={t("nav.account")}>
+              <IconButton
+                aria-label={t("nav.account")}
+                aria-haspopup="menu"
+                aria-expanded={Boolean(accountAnchor)}
+                onClick={(event) => setAccountAnchor(event.currentTarget)}
+                sx={{ width: 44, height: 44, ml: { sm: 0.5 } }}
+              >
+                <Avatar sx={{ width: 34, height: 34, bgcolor: onProfile ? "primary.main" : "primary.dark", fontSize: 14, fontWeight: 800 }}>
+                  {initials(user?.full_name)}
+                </Avatar>
+              </IconButton>
+            </Tooltip>
+            <Menu
+              anchorEl={accountAnchor}
+              open={Boolean(accountAnchor)}
+              onClose={() => setAccountAnchor(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+              slotProps={{ paper: { sx: { mt: 1, minWidth: 240, borderRadius: 3 } } }}
             >
-              <AccountCircleOutlinedIcon />
-            </IconButton>
-            <Button
-              variant="text"
-              startIcon={<LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />}
-              color="inherit"
-              onClick={signOut}
-              sx={{ display: { xs: "none", sm: "inline-flex" } }}
-            >
-              {t("nav.signOut")}
-            </Button>
-            <IconButton
-              aria-label={t("nav.signOut")}
-              color="inherit"
-              onClick={signOut}
-              sx={{ display: { xs: "inline-flex", sm: "none" } }}
-            >
-              <LogoutIcon sx={(theme) => ({ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined })} />
-            </IconButton>
+              <Box sx={{ px: 2, py: 1.25 }}>
+                <Typography fontWeight={700} noWrap>{user?.full_name ?? t("nav.internalAccess")}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>{user?.email}</Typography>
+              </Box>
+              <Divider />
+              <MenuItem onClick={() => { setAccountAnchor(null); navigate("/profile"); }} sx={{ minHeight: 48 }}>
+                <ListItemIcon><AccountCircleOutlinedIcon fontSize="small" /></ListItemIcon>
+                {t("nav.profile")}
+              </MenuItem>
+              <MenuItem onClick={signOut} sx={{ minHeight: 48, color: "error.main" }}>
+                <ListItemIcon sx={{ color: "inherit" }}>
+                  <LogoutIcon fontSize="small" sx={{ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} />
+                </ListItemIcon>
+                {t("nav.signOut")}
+              </MenuItem>
+            </Menu>
           </Box>
         </Toolbar>
       </AppBar>
 
       <Drawer
         variant="permanent"
-        sx={(theme) => ({
+        sx={{
           display: { xs: "none", md: "block" },
-          width: drawerWidth,
+          width: sideWidth,
           flexShrink: 0,
-          "& .MuiDrawer-paper": {
-            width: drawerWidth,
-            backgroundColor: theme.palette.farm.sidebar,
-            backgroundImage: `linear-gradient(165deg, ${theme.palette.farm.sidebar}, ${theme.palette.primary.dark})`,
-            color: theme.palette.common.white,
-            borderRight: 0,
-            "& .MuiListItemButton-root": {
-              mx: 1,
-              mb: 0.5,
-              borderRadius: 2,
-              color: alpha(theme.palette.common.white, 0.88),
-              "&.Mui-selected, &.Mui-selected:hover": {
-                backgroundColor: alpha(theme.palette.common.white, 0.17),
-                color: theme.palette.common.white,
-              },
-              "&:hover": { backgroundColor: alpha(theme.palette.common.white, 0.1) },
-            },
-          },
-        })}
+          transition: widthTransition,
+          "& .MuiDrawer-paper": { ...sidebarPaper(theme), width: sideWidth, transition: widthTransition },
+        }}
       >
-        {navigationContent()}
+        {navigationContent(collapsed)}
       </Drawer>
 
       <Drawer
@@ -205,35 +329,19 @@ export function InternalLayout({ children }: PropsWithChildren) {
         open={mobileNavigationOpen}
         onClose={() => setMobileNavigationOpen(false)}
         ModalProps={{ keepMounted: true }}
-        sx={(theme) => ({
+        sx={{
           display: { xs: "block", md: "none" },
-          "& .MuiDrawer-paper": {
-            width: drawerWidth,
-            backgroundColor: theme.palette.farm.sidebar,
-            backgroundImage: `linear-gradient(165deg, ${theme.palette.farm.sidebar}, ${theme.palette.primary.dark})`,
-            color: theme.palette.common.white,
-            borderRight: 0,
-            "& .MuiListItemButton-root": {
-              mx: 1,
-              mb: 0.5,
-              borderRadius: 2,
-              color: alpha(theme.palette.common.white, 0.88),
-              "&.Mui-selected, &.Mui-selected:hover": {
-                backgroundColor: alpha(theme.palette.common.white, 0.17),
-                color: theme.palette.common.white,
-              },
-              "&:hover": { backgroundColor: alpha(theme.palette.common.white, 0.1) },
-            },
-          },
-        })}
+          "& .MuiDrawer-paper": { ...sidebarPaper(theme), width: drawerWidth },
+        }}
       >
-        {navigationContent(() => setMobileNavigationOpen(false))}
+        {navigationContent(false, () => setMobileNavigationOpen(false))}
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, width: { md: `calc(100% - ${drawerWidth}px)` } }}>
-        <Toolbar />
+      <Box component="main" sx={{ flexGrow: 1, minWidth: 0, width: { md: `calc(100% - ${sideWidth}px)` }, transition: widthTransition }}>
+        <Toolbar sx={{ minHeight: { xs: 64 } }} />
         {children}
       </Box>
+      <PassageToasts />
     </Box>
   );
 }

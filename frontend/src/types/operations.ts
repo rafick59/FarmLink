@@ -43,6 +43,7 @@ export type LoRaGateway = {
   latitude: number | null;
   longitude: number | null;
   last_seen_at: string | null;
+  is_active?: boolean;
 };
 
 export type FarmTopology = Farm & {
@@ -61,6 +62,8 @@ export type FarmZone = {
   exit_alert_enabled: boolean;
   description: string | null;
   boundary: PolygonGeometry;
+  /** The sector of the farm it belongs to (null: none). */
+  sector_id?: string | null;
 };
 
 export type FarmZoneCreate = {
@@ -71,6 +74,7 @@ export type FarmZoneCreate = {
   exit_alert_enabled: boolean;
   description?: string;
   boundary: PolygonGeometry;
+  sector_id?: string | null;
 };
 
 export type FarmZoneUpdate = {
@@ -81,6 +85,34 @@ export type FarmZoneUpdate = {
   exit_alert_enabled?: boolean;
   description?: string;
   boundary?: PolygonGeometry;
+  sector_id?: string | null;
+};
+
+/** The full edit of a farm (platform administrator): an item without id is new, an existing
+ * item left out is deleted. */
+export type FarmLayoutPayload = {
+  name: string;
+  owner_name: string | null;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  postal_code: string | null;
+  boundary: PolygonGeometry;
+  zones: Array<Omit<FarmZoneCreate, "description" | "sector_id"> & { id: string | null; description: string | null; sector_id: string | null }>;
+  lora_gateways: Array<{
+    id: string | null;
+    name: string;
+    hardware_id: string;
+    network_address: string;
+    frequency_band: "EU868" | "US915" | "AS923" | "OTHER";
+    communication_protocol: "MQTT";
+    firmware_version: string;
+    ip_address: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    is_active: boolean;
+  }>;
 };
 
 export type FarmCreatePayload = {
@@ -122,6 +154,7 @@ export type FarmCapabilities = {
   can_manage_health: boolean;
   can_edit_details?: boolean;
   can_archive?: boolean;
+  can_manage_zones?: boolean;
 };
 
 export type FarmMember = {

@@ -13,13 +13,20 @@ from app.api.dependencies import (
     require_role,
     require_system_admin,
 )
-from app.core.exceptions import PermissionDenied, ResourceNotFound, SpatialRuleViolation
+from app.api.errors import http_error
+from app.core.exceptions import (
+    FarmPulseError,
+    PermissionDenied,
+    ResourceNotFound,
+    SpatialRuleViolation,
+)
 from app.core.permissions import FARM_ADMINS, FARM_MANAGER
 from app.models.user import User
 from app.schemas.farm import (
     FarmCreate,
     FarmEmployeeCreate,
     FarmFeatureCollectionRead,
+    FarmLayoutUpdate,
     FarmMemberAssign,
     FarmMemberPasswordUpdate,
     FarmMemberRead,
@@ -32,6 +39,7 @@ from app.schemas.farm import (
     FarmZoneRead,
     PolygonGeometry,
 )
+from app.services.farm_layout_service import FarmLayoutService
 from app.services.farm_service import FarmService
 
 router = APIRouter()
@@ -113,6 +121,22 @@ async def update_farm(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except PermissionDenied as error:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
+
+
+@router.put("/{farm_id}/layout", response_model=FarmTopologyRead)
+async def update_farm_layout(
+    farm_id: UUID,
+    data: FarmLayoutUpdate,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    administrator: Annotated[User, Depends(require_system_admin)],
+) -> FarmTopologyRead:
+    """The full edit (platform administrator): details, outline, zones and LoRa gateways, saved
+    together or not at all. 409: a zone or gateway with history, a zone used by a camera, an
+    identifier already taken; 422: an outline or a zone the map rules refuse."""
+    try:
+        return await FarmLayoutService(session).update(farm_id, data, administrator)
+    except FarmPulseError as error:
+        raise http_error(error) from error
 
 
 @router.put("/{farm_id}/boundary", response_model=FarmTopologyRead)

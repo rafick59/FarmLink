@@ -1,13 +1,5 @@
 import { axiosClient } from "./axiosClient";
-import type {
-  FarmMember,
-  FarmMemberRole,
-  FarmTopology,
-  FarmCreatePayload,
-  FarmZone,
-  FarmZoneCreate,
-  FarmZoneUpdate,
-} from "../types/operations";
+import type { FarmCreatePayload, FarmLayoutPayload, FarmMember, FarmMemberRole, FarmTopology, FarmZone, FarmZoneCreate, FarmZoneUpdate } from "../types/operations";
 
 export async function getFarm(farmId: string): Promise<FarmTopology> {
   const { data } = await axiosClient.get<FarmTopology>(`/farms/${farmId}`);
@@ -24,6 +16,12 @@ export async function updateFarm(
   payload: Partial<Record<"name" | "owner_name" | "address" | "city" | "region" | "postal_code" | "country", string | null>>,
 ): Promise<FarmTopology> {
   const { data } = await axiosClient.patch<FarmTopology>(`/farms/${farmId}`, payload);
+  return data;
+}
+
+/** Everything at once (platform administrator only): details, outline, zones, LoRa gateways. */
+export async function updateFarmLayout(farmId: string, payload: FarmLayoutPayload): Promise<FarmTopology> {
+  const { data } = await axiosClient.put<FarmTopology>(`/farms/${farmId}/layout`, payload);
   return data;
 }
 

@@ -152,74 +152,141 @@ export const createAppTheme = (direction: Direction, mode: PaletteMode = "light"
         disableElevation: true,
       },
       styleOverrides: {
-        root: {
-          borderRadius: 10,
-          minHeight: 40,
-          minWidth: 128,
-          padding: "8px 16px",
+        root: ({ theme }) => ({
+          borderRadius: 12,
+          minHeight: 44,
+          minWidth: 120,
+          padding: "10px 18px",
           flexShrink: 0,
           whiteSpace: "normal",
           textAlign: "center",
           boxShadow: "none",
           lineHeight: 1.25,
-          transition: "background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease",
+          fontWeight: 700,
+          transition: "background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, color 160ms ease",
           "&:active": {
             transform: "translateY(1px)",
           },
-          "&.Mui-disabled": {
-            opacity: 0.58,
+          // Keyboard: a clear ring, never removed.
+          "&.Mui-focusVisible": {
+            outline: `3px solid ${alpha(theme.palette.primary.main, 0.35)}`,
+            outlineOffset: 2,
           },
-        },
-        contained: ({ theme }) => {
+          "&.Mui-disabled": {
+            opacity: 0.55,
+          },
+        }),
+        contained: ({ theme, ownerState }) => {
           const dark = theme.palette.mode === "dark";
-          const shadow = dark ? theme.palette.common.black : theme.palette.farm.sidebar;
+          const tone = ownerState.color && ownerState.color !== "inherit" ? theme.palette[ownerState.color] : theme.palette.primary;
           return {
-            boxShadow: `0 4px 10px ${alpha(shadow, dark ? 0.4 : 0.18)}`,
+            backgroundImage: `linear-gradient(180deg, ${alpha(theme.palette.common.white, dark ? 0.06 : 0.12)}, ${alpha(theme.palette.common.white, 0)})`,
+            boxShadow: `0 1px 2px ${alpha(theme.palette.common.black, 0.12)}, 0 4px 12px ${alpha(tone.main, dark ? 0.35 : 0.22)}`,
             "&:hover": {
-              boxShadow: `0 6px 14px ${alpha(shadow, dark ? 0.5 : 0.24)}`,
+              backgroundColor: tone.dark,
+              boxShadow: `0 2px 4px ${alpha(theme.palette.common.black, 0.14)}, 0 8px 18px ${alpha(tone.main, dark ? 0.45 : 0.28)}`,
+              transform: "translateY(-1px)",
+            },
+            "&:active": {
+              transform: "translateY(0)",
+              boxShadow: `0 1px 2px ${alpha(theme.palette.common.black, 0.16)}`,
+            },
+            "&.Mui-disabled": {
+              backgroundImage: "none",
+              boxShadow: "none",
             },
           };
         },
-        outlined: ({ theme }) => ({
-          borderWidth: 1.5,
-          backgroundColor: alpha(theme.palette.background.paper, 0.7),
-          "&:hover": {
+        outlined: ({ theme, ownerState }) => {
+          const tone = ownerState.color && ownerState.color !== "inherit" ? theme.palette[ownerState.color] : theme.palette.primary;
+          return {
             borderWidth: 1.5,
-          },
-        }),
-        text: {
-          minWidth: "auto",
-          paddingInline: 10,
+            borderColor: alpha(tone.main, theme.palette.mode === "dark" ? 0.55 : 0.4),
+            backgroundColor: theme.palette.background.paper,
+            boxShadow: `0 1px 2px ${alpha(theme.palette.common.black, 0.05)}`,
+            "&:hover": {
+              borderWidth: 1.5,
+              borderColor: tone.main,
+              backgroundColor: alpha(tone.main, theme.palette.mode === "dark" ? 0.14 : 0.06),
+            },
+          };
+        },
+        text: ({ theme, ownerState }) => {
+          const tone = ownerState.color && ownerState.color !== "inherit" ? theme.palette[ownerState.color] : theme.palette.primary;
+          return {
+            minWidth: "auto",
+            paddingInline: 12,
+            "&:hover": {
+              backgroundColor: alpha(tone.main, theme.palette.mode === "dark" ? 0.14 : 0.08),
+            },
+          };
         },
         sizeSmall: {
-          minHeight: 34,
+          minHeight: 38,
           minWidth: 88,
-          padding: "6px 12px",
-          borderRadius: 9,
+          padding: "7px 13px",
+          borderRadius: 10,
+          fontSize: "0.875rem",
         },
         sizeLarge: {
-          minHeight: 48,
-          padding: "12px 22px",
-          borderRadius: 11,
+          minHeight: 52,
+          padding: "13px 24px",
+          borderRadius: 14,
+          fontSize: "1.0625rem",
         },
         startIcon: {
-          marginRight: 7,
+          marginRight: 8,
+          "& > *:nth-of-type(1)": { fontSize: 20 },
         },
         endIcon: {
-          marginLeft: 7,
+          marginLeft: 8,
         },
       },
     },
     MuiIconButton: {
       styleOverrides: {
-        root: {
-          width: 40,
-          height: 40,
-          borderRadius: 10,
-          transition: "background-color 140ms ease, transform 140ms ease",
+        root: ({ theme }) => ({
+          width: 44,
+          height: 44,
+          borderRadius: 12,
+          transition: "background-color 160ms ease, transform 160ms ease, color 160ms ease",
+          "&:hover": {
+            backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.16 : 0.08),
+          },
           "&:active": {
             transform: "translateY(1px)",
           },
+          "&.Mui-focusVisible": {
+            outline: `3px solid ${alpha(theme.palette.primary.main, 0.35)}`,
+            outlineOffset: 1,
+          },
+        }),
+        sizeSmall: {
+          width: 36,
+          height: 36,
+          borderRadius: 10,
+        },
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          minHeight: 44,
+          borderRadius: 12,
+          textTransform: "none",
+          fontWeight: 700,
+          "&.Mui-selected": {
+            backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.24 : 0.12),
+            color: theme.palette.primary.main,
+          },
+        }),
+      },
+    },
+    MuiFab: {
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontWeight: 700,
         },
       },
     },

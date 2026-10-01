@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.database.session import engine
 from app.mqtt.client import mqtt_client
+from app.services.camera_notification_worker import camera_notification_worker
 from app.services.development_seed import ensure_development_administrator
 from app.services.reminder_worker import reminder_worker
 from app.services.sync_service import cloud_sync_worker
@@ -27,7 +28,9 @@ async def lifespan(_: FastAPI):
     await mqtt_client.connect()
     await cloud_sync_worker.start()
     await reminder_worker.start()
+    await camera_notification_worker.start()
     yield
+    await camera_notification_worker.stop()
     await reminder_worker.stop()
     await cloud_sync_worker.stop()
     await mqtt_client.disconnect()

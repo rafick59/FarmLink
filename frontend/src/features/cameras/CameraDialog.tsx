@@ -31,6 +31,7 @@ import {
   type CameraSector,
   type StreamTestResult,
 } from "../../api/camerasApi";
+import type { FarmZone } from "../../types/operations";
 import { useCameraError } from "./cameraErrors";
 import { emptyForm, formOf, formProblem, payloadOf, type CameraForm } from "./cameraModel";
 
@@ -38,13 +39,15 @@ type CameraDialogProps = {
   open: boolean;
   farmId: string;
   sectors: CameraSector[];
+  /** The farm's map zones: the one the camera watches is chosen among them. */
+  zones: FarmZone[];
   camera: Camera | null; // null = new camera
   defaultSector: string;
   onClose: () => void;
 };
 
 /** Add or change a camera; « Tester le flux » tries the typed settings before saving. */
-export function CameraDialog({ open, farmId, sectors, camera, defaultSector, onClose }: CameraDialogProps) {
+export function CameraDialog({ open, farmId, sectors, zones, camera, defaultSector, onClose }: CameraDialogProps) {
   const { t } = useTranslation();
   const tx = t as unknown as (key: string) => string;
   const errorText = useCameraError();
@@ -60,8 +63,16 @@ export function CameraDialog({ open, farmId, sectors, camera, defaultSector, onC
     setResult(null);
   }, [open, camera, defaultSector, sectors]);
 
+  // A camera watching a zone that has a sector is in that sector (FarmLink decides it).
+  const watchedZone = zones.find((zone) => zone.id === form.zone_id);
+  const zoneSector = watchedZone?.sector_id ?? null;
   const set = (key: keyof CameraForm) => (event: { target: { value: string } }) => {
-    setForm((current) => ({ ...current, [key]: event.target.value }));
+    const value = event.target.value;
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      const sector = key === "zone_id" ? zones.find((zone) => zone.id === value)?.sector_id : null;
+      return sector ? { ...next, sector_id: sector } : next;
+    });
     if (key.startsWith("rtsp") || key === "transport") setResult(null); // the test no longer applies
   };
 
@@ -105,9 +116,19 @@ export function CameraDialog({ open, farmId, sectors, camera, defaultSector, onC
           {field("sector_id", {
             select: true,
             required: true,
+            disabled: Boolean(zoneSector),
+            helperText: zoneSector && watchedZone ? t("cameras.help.sectorFromZone", { zone: watchedZone.name }) : undefined,
             children: sectors.map((sector) => (
               <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>
             )),
+          })}
+          {field("zone_id", {
+            select: true,
+            helperText: t("cameras.help.zone"),
+            children: [
+              <MenuItem key="" value=""><em>{t("cameras.noZone")}</em></MenuItem>,
+              ...zones.map((zone) => <MenuItem key={zone.id} value={zone.id}>{zone.name}</MenuItem>),
+            ],
           })}
           {field("nom", { required: true, inputProps: { maxLength: 120 } })}
           <Stack direction="row" spacing={2}>{field("marque")}{field("modele")}</Stack>

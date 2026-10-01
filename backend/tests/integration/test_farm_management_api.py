@@ -22,6 +22,11 @@ async def test_owner_edits_the_farm_details_but_not_its_status(
     manager_view = (await api.get(url, headers=auth(manager))).json()["capabilities"]
     assert (owner_view["can_edit_details"], owner_view["can_archive"]) == (True, False)
     assert manager_view["can_edit_details"] is False
+    # The map zones: owner and manager draw them, a worker only looks.
+    worker = await make_user("FARM_WORKER", setting.home)
+    worker_view = (await api.get(url, headers=auth(worker))).json()["capabilities"]
+    assert (owner_view["can_manage_zones"], manager_view["can_manage_zones"]) == (True, True)
+    assert worker_view["can_manage_zones"] is False
 
     edited = await api.patch(url, json=details, headers=auth(owner))
     assert edited.status_code == 200, edited.text

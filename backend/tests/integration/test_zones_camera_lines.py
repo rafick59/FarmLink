@@ -61,7 +61,7 @@ async def test_the_camera_service_reads_the_farm_zones(
     listed = await api.get(f"{INTERNAL}/farms/{farm}/zones", headers=service_token)
     assert listed.status_code == 200
     assert str(setting.zone.id) in {zone["id"] for zone in listed.json()}
-    assert set(listed.json()[0]) == {"id", "farm_id", "name", "zone_type"}  # nothing else
+    assert set(listed.json()[0]) == {"id", "farm_id", "name", "zone_type", "sector_id"}
 
     one = await api.get(f"{INTERNAL}/farms/{farm}/zones/{setting.zone.id}", headers=service_token)
     assert one.status_code == 200 and one.json()["name"] == setting.zone.name
@@ -84,10 +84,15 @@ async def test_a_zone_used_by_a_crossing_line_is_not_deleted(
 ) -> None:
     owner = await make_user("FARM_OWNER", setting.home)
     zone = await second_zone(db, setting)
-    lines(monkeypatch, [{"camera": "Entrée", "line": "Porte nord"}])
+    lines(
+        monkeypatch,
+        [{"camera": "Entrée", "name": "Porte nord"}, {"camera": "Entrée", "name": "Auge nord"}],
+    )
     refused = await api.delete(f"/zones/{zone.id}", headers=auth(owner))
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Zone used by crossing line(s): Porte nord (Entrée)"
+    assert refused.json()["detail"] == (
+        "Zone used by camera drawing(s): Porte nord (Entrée), Auge nord (Entrée)"
+    )
     assert await db.get(FarmZone, zone.id) is not None
 
 
@@ -146,3 +151,34 @@ async def test_the_camera_client_refuses_when_the_service_is_unreachable(
             await camera_client.lines_using_zone(uuid4())
     finally:
         settings.CAMERA_SERVICE_URL = previous
+
+
+async def test_a_camera_watching_the_zone_counts_as_a_use(
+    service_token: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    body = {
+        "zone_id": str(uuid4()),
+        "lines": [{"camera_name": "Entrée", "line_name": "Porte nord"}],
+        "places": [],
+        "cameras": [{"camera_id": str(uuid4()), "camera_name": "Étable nord"}],
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        camera_client.httpx,
+        "AsyncClient",
+        lambda **kwargs: real_client(transport=transport, **kwargs),
+    )
+    settings = get_settings()
+    previous = settings.CAMERA_SERVICE_URL
+    settings.CAMERA_SERVICE_URL = "http://cameras.test"
+    try:
+        used = await camera_client.lines_using_zone(uuid4())
+    finally:
+        settings.CAMERA_SERVICE_URL = previous
+    assert used == [
+        {"camera": "Entrée", "name": "Porte nord"},
+        {"camera": "Étable nord", "name": "watched zone"},
+    ]

@@ -1,3 +1,4 @@
+import { useAuthStore } from "../store/authStore";
 import { axiosClient } from "./axiosClient";
 
 /**
@@ -13,6 +14,8 @@ export type Camera = {
   id: string;
   farm_id: string;
   sector_id: string;
+  /** The farm map zone it watches (null: none chosen). */
+  zone_id?: string | null;
   nom: string;
   marque: string | null;
   modele: string | null;
@@ -33,10 +36,56 @@ export type Camera = {
   last_error: string | null;
   flux_info: { codec: string | null; resolution: string | null; fps: number | null } | null;
   has_snapshot: boolean;
+  /** The sharp full-size picture the drawings are made on (null: not taken yet). */
+  reference: CameraReference | null;
+  /** Drawn on the reference image, in proportions of the image (0 to 1). */
+  places: CameraPlace[];
+  lines: CameraLine[];
+  /** Where it stands on the farm map (null: not placed yet). */
+  placement?: CameraPlacement | null;
   /** What the reader says of this camera (null: not being read for the analysis). */
   reading: CameraReading | null;
   created_at: string;
   updated_at: string;
+};
+
+/** A camera on the farm map: its position (GeoJSON point, [longitude, latitude]). */
+export type CameraPlacement = { position: { type: "Point"; coordinates: [number, number] }; bearing: number; field_of_view: number; range_m: number };
+
+export type CameraReference = { taken_at: string; width: number; height: number };
+
+/** A point of the image, in proportions: [x (0 left → 1 right), y (0 top → 1 bottom)]. */
+export type ImagePoint = [number, number];
+export type PlaceKind = "auge" | "abreuvoir" | "repos" | "couloir" | "interdite" | "zone";
+/** Who a line counts; « humain »: anonymous, no picture kept. */
+export type CountedAnimal = "vache" | "mouton" | "chevre" | "humain";
+
+export type PlaceRules = { human_alert: boolean; animal_alert: boolean; dog_alert: boolean; track_time: boolean };
+
+/** A surface drawn on the camera's image (feeder, water trough, forbidden area…). */
+export type CameraPlace = {
+  id?: string;
+  name: string;
+  kind: PlaceKind;
+  polygon: ImagePoint[];
+  farm_zone_id: string | null;
+  /** This camera wins when another one sees the same farm zone. */
+  owner: boolean;
+  rules: PlaceRules;
+};
+
+/**
+ * A crossing line drawn on the camera's image. Zone A lies on its a_side, looking from its
+ * first point towards its last: crossing towards the other side = going from A to B.
+ */
+export type CameraLine = {
+  id?: string;
+  name: string;
+  zone_a_id: string;
+  zone_b_id: string;
+  image: { points: ImagePoint[]; a_side: "left" | "right" };
+  counts: CountedAnimal[];
+  geometry?: unknown;
 };
 
 export type CameraReading = {
@@ -51,6 +100,7 @@ export type CameraReading = {
 
 export type CameraPayload = {
   sector_id: string;
+  zone_id?: string | null;
   nom: string;
   marque?: string | null;
   modele?: string | null;
@@ -106,6 +156,12 @@ export async function updateCamera(farmId: string, cameraId: string, payload: Pa
   return (await axiosClient.patch<Camera>(`${farm(farmId)}/${cameraId}`, payload)).data;
 }
 
+/** Place the camera on the farm map ([longitude, latitude]), or take it off (null). */
+export async function setCameraPlacement(farmId: string, cameraId: string, position: [number, number] | null): Promise<Camera> {
+  const body = position ? { position: { type: "Point", coordinates: position } } : { position: null };
+  return (await axiosClient.put<Camera>(`${farm(farmId)}/${cameraId}/placement`, body)).data;
+}
+
 export async function deleteCamera(farmId: string, cameraId: string): Promise<void> {
   await axiosClient.delete(`${farm(farmId)}/${cameraId}`);
 }
@@ -134,6 +190,35 @@ export async function fetchCameraSnapshot(farmId: string, cameraId: string): Pro
   return (await axiosClient.get<Blob>(`${farm(farmId)}/${cameraId}/snapshot`, { responseType: "blob" })).data;
 }
 
+/** A line passage on the farm (any camera), for the « Événements » page. */
+export type FarmEvent = {
+  id: string;
+  camera_id: string;
+  camera_name: string;
+  line_id: string;
+  line_name: string;
+  kind: string;
+  direction: "entree" | "sortie";
+  zone_from_id: string;
+  zone_to_id: string;
+  occurred_at: string;
+  confidence: number;
+  has_image: boolean;
+};
+export type FarmEvents = { since: string; totals: { entrees: number; sorties: number }; events: FarmEvent[] };
+
+export async function getFarmEvents(
+  farmId: string,
+  params: { from?: string; camera_id?: string; direction?: "entree" | "sortie"; limit?: number } = {},
+): Promise<FarmEvents> {
+  return (await axiosClient.get<FarmEvents>(`${farm(farmId)}/passages`, { params })).data;
+}
+
+/** The blurred picture of a passage (the notification's), for the farm's members. */
+export async function fetchPassageImage(farmId: string, passageId: string): Promise<Blob> {
+  return (await axiosClient.get<Blob>(`${farm(farmId)}/passages/${passageId}/image`, { responseType: "blob" })).data;
+}
+
 export async function getCameraAudit(farmId: string, cameraId: string): Promise<CameraAuditEntry[]> {
   return (await axiosClient.get<CameraAuditEntry[]>(`${farm(farmId)}/${cameraId}/audit`)).data;
 }
@@ -157,4 +242,106 @@ export type LiveTicket = {
 /** A short ticket to watch this camera (every member of the farm). */
 export async function getLiveTicket(farmId: string, cameraId: string): Promise<LiveTicket> {
   return (await axiosClient.post<LiveTicket>(`${farm(farmId)}/${cameraId}/live`)).data;
+}
+
+/** Take the reference image now (owner and administrator): the drawings are made on it. */
+export async function takeReference(farmId: string, cameraId: string): Promise<Camera> {
+  return (await axiosClient.post<Camera>(`${farm(farmId)}/${cameraId}/reference`)).data;
+}
+
+export async function fetchReferenceImage(farmId: string, cameraId: string): Promise<Blob> {
+  return (await axiosClient.get<Blob>(`${farm(farmId)}/${cameraId}/reference`, { responseType: "blob" })).data;
+}
+
+/** Replaces all the places and lines of the camera (published for the analysis). */
+export async function saveDrawings(farmId: string, cameraId: string, drawings: { places: CameraPlace[]; lines: CameraLine[] }): Promise<Camera> {
+  return (await axiosClient.put<Camera>(`${farm(farmId)}/${cameraId}/drawings`, drawings)).data;
+}
+
+// --- The processor's analysis: passages over lines, and what it sees live ----------------------
+
+export type VisionKind = "humain" | "vache" | "mouton" | "chevre" | "chien" | "vehicule";
+
+export type Passage = {
+  id: string;
+  line_id: string;
+  line_name: string;
+  kind: VisionKind;
+  /** entree = from zone A's side into zone B; sortie = back towards zone A. */
+  direction: "entree" | "sortie";
+  zone_from_id: string;
+  zone_to_id: string;
+  occurred_at: string;
+  confidence: number;
+  track_id: number | null;
+};
+
+export type PassageCounts = { entrees: number; sorties: number; presents: number };
+
+export type Passages = {
+  since: string;
+  until: string;
+  totals: PassageCounts;
+  lines: (PassageCounts & { line_id: string; line_name: string })[];
+  events: Passage[];
+};
+
+/** The passages of a camera, from midnight today (farm time) unless « from » is given. */
+export async function getPassages(farmId: string, cameraId: string, params: { from?: string; to?: string; classe?: VisionKind } = {}): Promise<Passages> {
+  return (await axiosClient.get<Passages>(`${farm(farmId)}/${cameraId}/passages`, { params })).data;
+}
+
+/** One object seen by the processor, in proportions of the image (y down). */
+export type SeenObject = {
+  track_id: number | null;
+  kind: VisionKind;
+  confidence: number;
+  box: [number, number, number, number];
+  foot: [number, number];
+  /** Touches the bottom edge: its feet are cut, it is not counted. */
+  cut: boolean;
+};
+
+export type VisionDetections = { frame_seq: number; captured_at: string; width: number; height: number; objects: SeenObject[]; inference_ms: number };
+
+export type VisionEvent = { type: "detections"; data: VisionDetections } | { type: "passage"; data: Passage & { event_id: string } };
+
+/**
+ * The live analysis (Server-Sent Events read with fetch, so that the session goes with it).
+ * Calls onEvent for each message until the signal aborts. Throws when it cannot start.
+ */
+export async function streamVision(farmId: string, cameraId: string, onEvent: (event: VisionEvent) => void, signal: AbortSignal, onOpen?: () => void): Promise<void> {
+  const token = useAuthStore.getState().accessToken;
+  const response = await fetch(`${farm(farmId)}/${cameraId}/vision/stream`, {
+    headers: token ? { Authorization: `Bearer ${token}`, Accept: "text/event-stream" } : { Accept: "text/event-stream" },
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+  onOpen?.();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    let end = buffer.indexOf("\n\n");
+    while (end >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      end = buffer.indexOf("\n\n");
+      let name = "";
+      let data = "";
+      for (const row of block.split("\n")) {
+        if (row.startsWith("event: ")) name = row.slice(7);
+        else if (row.startsWith("data: ")) data += row.slice(6);
+      }
+      if ((name === "detections" || name === "passage") && data) {
+        try {
+          onEvent({ type: name, data: JSON.parse(data) } as VisionEvent);
+        } catch {
+          /* a broken message is skipped */
+        }
+      }
+    }
+  }
 }

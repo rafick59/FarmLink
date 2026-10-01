@@ -1,8 +1,11 @@
 import AgricultureIcon from "@mui/icons-material/Agriculture";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import SearchIcon from "@mui/icons-material/Search";
 import RouterIcon from "@mui/icons-material/Router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, FormControlLabel, Grid, InputLabel, MenuItem, Paper, Select, Stack, Switch, TextField, Typography } from "@mui/material";
-import { useState } from "react";
+import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, FormControlLabel, Grid, IconButton, InputAdornment, InputLabel, MenuItem, Paper, Select, Stack, Switch, TextField, Typography } from "@mui/material";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 
@@ -50,15 +53,33 @@ function MetricCards({ metrics }: { metrics: Array<{ label: string; value: strin
   return <Grid container spacing={2}>{metrics.map((metric) => <Grid item xs={12} md={4} key={metric.label}><Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Typography color="text.secondary" variant="body2">{translateMetricLabel(t, metric.label)}</Typography><Typography variant="h4" sx={{ mt: 1 }}>{metric.value}</Typography><Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>{translateMetricDetail(t, metric.detail)}</Typography></Paper></Grid>)}</Grid>;
 }
 
+/** Lower case and without accents: « Béja » is found by « beja ». */
+const searchable = (value: string | null | undefined) => (value ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 function FarmSection({ farms, showArchived, onShowArchivedChange }: { farms: Farm[]; showArchived: boolean; onShowArchivedChange: (value: boolean) => void }) {
   const { t } = useTranslation();
   const { enumLabel } = useFormatters();
   const navigate = useNavigate();
   const administrator = isAdministrator(useAuthStore((state) => state.user));
+  const [search, setSearch] = useState("");
+  // The farm shown on the map (its icon in the list, or its outline on the map).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const words = searchable(search).split(/\s+/).filter(Boolean);
+  const shown = farms.filter((farm) => {
+    const text = searchable([farm.name, farm.code, farm.owner_name, farm.city].join(" "));
+    return words.every((word) => text.includes(word));
+  });
+  const showOnMap = (farmId: string) => {
+    setSelectedId(farmId);
+    mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   return <Stack spacing={2}>
     {administrator ? <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}><FormControlLabel control={<Switch checked={showArchived} onChange={(event) => onShowArchivedChange(event.target.checked)} />} label={t("farms.showArchived")} /><Button variant="contained" onClick={() => navigate("/farms/new")}>{t("farms.create")}</Button></Stack> : null}
-    {farms.length > 0 ? <Paper elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider" }}><FarmBoundariesMap farms={farms} /></Paper> : null}
-    {farms.map((farm) => <Paper key={farm.id} elevation={0} component={RouterLink} to={`/farms/${farm.id}`} sx={{ p: 2.5, border: 1, borderColor: "divider", display: "block", color: "inherit", textDecoration: "none", opacity: farm.status === "archived" ? 0.75 : 1, "&:hover": { borderColor: "primary.main" }, "&:focus-visible": { outline: 3, outlineColor: "primary.main", outlineOffset: 2 } }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box><Stack direction="row" spacing={1} alignItems="center"><Typography variant="body2" color="primary">{t("farms.open")}</Typography><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" /></Stack></Stack></Paper>)}
+    {farms.length > 0 ? <TextField value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("farms.searchPlaceholder")} inputProps={{ "aria-label": t("farms.search") }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }} fullWidth /> : null}
+    {shown.length > 0 ? <Paper ref={mapRef} elevation={0} sx={{ overflow: "hidden", border: 1, borderColor: "divider", scrollMarginTop: 96 }}><FarmBoundariesMap farms={shown} selectedId={selectedId} onSelect={setSelectedId} /></Paper> : null}
+    {farms.length > 0 && shown.length === 0 ? <Alert severity="info">{t("farms.noMatch", { search: search.trim() })}</Alert> : null}
+    {shown.map((farm) => <Paper key={farm.id} elevation={0} sx={{ p: 2.5, border: 1, opacity: farm.status === "archived" ? 0.75 : 1, borderColor: selectedId === farm.id ? "warning.main" : "divider", "&:hover": { borderColor: "primary.main" } }}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1.5}><Stack direction="row" spacing={1} alignItems="flex-start"><IconButton onClick={() => showOnMap(farm.id)} aria-label={t("farms.showOnMap", { name: farm.name })} title={t("farms.showOnMap", { name: farm.name })} color={selectedId === farm.id ? "warning" : "primary"} sx={{ width: 44, height: 44, border: 1, borderColor: selectedId === farm.id ? "warning.main" : "divider" }}><PlaceOutlinedIcon /></IconButton><Box><Typography variant="h6">{farm.name}</Typography><Typography color="text.secondary">{farm.code} · {farm.owner_name ?? t("farms.noOwner")}</Typography><Stack direction="row" spacing={1} sx={{ mt: 1 }}><Chip label={t("common.loraCount", { value: farm.lora_gateway_count })} size="small" variant="outlined" /><Chip label={t("common.zoneCount", { value: farm.zone_count })} size="small" variant="outlined" /></Stack></Box></Stack><Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap"><Chip label={enumLabel("farmStatus", farm.status)} color={farm.status === "active" ? "success" : "default"} size="small" />{administrator ? <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => navigate(`/farms/${farm.id}/modifier`)} sx={{ minHeight: 44 }}>{t("farms.edit")}</Button> : null}<Button variant="contained" component={RouterLink} to={`/farms/${farm.id}`} sx={{ minHeight: 44 }}>{t("farms.open")}</Button></Stack></Stack></Paper>)}
     {farms.length === 0 ? <Alert severity="info">{t("farms.empty")}</Alert> : null}
   </Stack>;
 }
@@ -112,3 +133,4 @@ function InfrastructureSection({ summary }: { summary: InfrastructureSummary }) 
     </Stack>
   </Stack>;
 }
+

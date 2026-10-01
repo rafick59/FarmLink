@@ -10,6 +10,7 @@ export const STATUS_TONE: Record<CameraStatus, "success" | "info" | "error" | "d
 
 export type CameraForm = {
   sector_id: string;
+  zone_id: string; // "" = no watched zone
   nom: string;
   marque: string;
   modele: string;
@@ -26,6 +27,7 @@ export type CameraForm = {
 export function emptyForm(sectorId = ""): CameraForm {
   return {
     sector_id: sectorId,
+    zone_id: "",
     nom: "",
     marque: "",
     modele: "",
@@ -43,6 +45,7 @@ export function emptyForm(sectorId = ""): CameraForm {
 export function formOf(camera: Camera): CameraForm {
   return {
     sector_id: camera.sector_id,
+    zone_id: camera.zone_id ?? "",
     nom: camera.nom,
     marque: camera.marque ?? "",
     modele: camera.modele ?? "",
@@ -74,6 +77,7 @@ const text = (value: string) => (value.trim() ? value.trim() : null);
 export function payloadOf(form: CameraForm): CameraPayload {
   const payload: CameraPayload = {
     sector_id: form.sector_id,
+    zone_id: form.zone_id || null,
     nom: form.nom.trim(),
     marque: text(form.marque),
     modele: text(form.modele),

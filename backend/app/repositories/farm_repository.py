@@ -105,6 +105,7 @@ class FarmRepository:
                 FarmZone.entry_alert_enabled,
                 FarmZone.exit_alert_enabled,
                 FarmZone.description,
+                FarmZone.sector_id,
                 ST_AsGeoJSON(FarmZone.boundary).label("boundary_geojson"),
             )
             .where(FarmZone.farm_id == farm_id)
@@ -125,6 +126,7 @@ class FarmRepository:
                 FarmZone.entry_alert_enabled,
                 FarmZone.exit_alert_enabled,
                 FarmZone.description,
+                FarmZone.sector_id,
                 ST_AsGeoJSON(FarmZone.boundary).label("boundary_geojson"),
             ).where(FarmZone.id == zone_id)
         )

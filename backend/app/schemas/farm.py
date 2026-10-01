@@ -127,6 +127,7 @@ class LoRaGatewayRead(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     last_seen_at: datetime | None = None
+    is_active: bool = True
 
 
 class FarmRead(BaseModel):
@@ -154,6 +155,8 @@ class FarmTopologyRead(FarmRead):
 class FarmZoneCreate(FarmZoneFields):
     """Codes are generated server-side for zones added after a farm exists."""
 
+    sector_id: UUID | None = None  # one sector of this farm, or none
+
 
 class FarmZoneUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
@@ -176,6 +179,7 @@ class FarmZoneUpdate(BaseModel):
     exit_alert_enabled: bool | None = None
     description: str | None = Field(default=None, max_length=2000)
     boundary: PolygonGeometry | None = None
+    sector_id: UUID | None = None  # sent as null: the zone leaves its sector
 
 
 class FarmZoneRead(BaseModel):
@@ -189,6 +193,7 @@ class FarmZoneRead(BaseModel):
     exit_alert_enabled: bool = True
     description: str | None = None
     boundary: PolygonGeometry
+    sector_id: UUID | None = None
 
 
 class FarmMemberAssign(BaseModel):
@@ -240,6 +245,8 @@ class FarmCapabilitiesRead(BaseModel):
     can_edit_details: bool = False
     # System administrator only: archive / restore.
     can_archive: bool = False
+    # Draw, change and delete the farm's map zones (owner, manager, administrator).
+    can_manage_zones: bool = False
 
 
 class FarmFeatureCollectionRead(BaseModel):
@@ -260,3 +267,59 @@ class InternalZone(BaseModel):
     farm_id: UUID
     name: str
     zone_type: str
+    sector_id: UUID | None = None
+
+
+class FarmLayoutZone(FarmZoneFields):
+    """A zone in the full edit of a farm: with its id when it already exists, without for a
+    new one. A zone of the farm missing from the list is deleted."""
+
+    sector_id: UUID | None = None
+
+    id: UUID | None = None
+
+
+class FarmLayoutGateway(FarmInitialLoRaGatewayCreate):
+    """A LoRa gateway in the full edit of a farm (id: existing; none: new; missing: deleted)."""
+
+    id: UUID | None = None
+    is_active: bool = True
+    # An existing gateway may have no position yet; a new one is placed on the map.
+    latitude: float | None = Field(default=None, ge=-90, le=90)  # type: ignore[assignment]
+    longitude: float | None = Field(default=None, ge=-180, le=180)  # type: ignore[assignment]
+
+    @model_validator(mode="after")
+    def new_ones_are_placed(self) -> FarmLayoutGateway:
+        if self.id is None and (self.latitude is None or self.longitude is None):
+            raise ValueError("A new gateway needs its position on the map")
+        return self
+
+
+class FarmLayoutUpdate(BaseModel):
+    """Everything about a farm at once (platform administrator): saved together or not at all."""
+
+    name: str = Field(min_length=1, max_length=160)
+    owner_name: str | None = Field(default=None, max_length=160)
+    address: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=40)
+    boundary: PolygonGeometry
+    zones: list[FarmLayoutZone] = Field(min_length=1)
+    lora_gateways: list[FarmLayoutGateway] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def distinct(self) -> FarmLayoutUpdate:
+        names = [zone.name.strip().lower() for zone in self.zones]
+        if len(names) != len(set(names)):
+            raise ValueError("Two zones of the farm have the same name")
+        hardware = [gateway.hardware_id for gateway in self.lora_gateways]
+        if len(hardware) != len(set(hardware)):
+            raise ValueError("Two gateways have the same printed identifier")
+        ids = [zone.id for zone in self.zones if zone.id is not None] + [
+            gateway.id for gateway in self.lora_gateways if gateway.id is not None
+        ]
+        if len(ids) != len(set(ids)):
+            raise ValueError("A zone or a gateway is sent twice")
+        return self

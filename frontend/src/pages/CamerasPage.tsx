@@ -1,5 +1,6 @@
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
@@ -29,7 +30,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 
 import { getMyFarms } from "../api/calendarApi";
 import {
@@ -42,10 +43,12 @@ import {
   testCamera,
   type Camera,
 } from "../api/camerasApi";
+import { getFarmZones } from "../api/farmApi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CameraAuditDialog } from "../features/cameras/CameraAuditDialog";
 import { CameraDialog } from "../features/cameras/CameraDialog";
 import { CameraLive } from "../features/cameras/CameraLive";
+import { DrawingEditor } from "../features/cameras/drawing/DrawingEditor";
 import { CameraSnapshot, CameraStatusChip } from "../features/cameras/CameraParts";
 import { useCameraError } from "../features/cameras/cameraErrors";
 import { visibleCameras } from "../features/cameras/cameraModel";
@@ -61,7 +64,9 @@ export function CamerasPage() {
   const online = useOnline();
   const errorText = useCameraError();
   const queryClient = useQueryClient();
-  const [farmId, setFarmId] = useState("");
+  // Opened from a farm's map (?ferme=…): that farm first.
+  const [searchParams] = useSearchParams();
+  const [farmId, setFarmId] = useState(() => searchParams.get("ferme") ?? "");
   const [sectorId, setSectorId] = useState("");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Camera | null | undefined>(undefined); // undefined = closed
@@ -71,6 +76,8 @@ export function CamerasPage() {
   // The camera watched live (one at a time: the farm WiFi carries one video per viewer).
   const [live, setLive] = useState<string | null>(null);
   const closeLive = useCallback(() => setLive(null), []);
+  // The camera whose places and lines are being drawn on its image.
+  const [drawing, setDrawing] = useState<Camera | null>(null);
 
   const farms = useQuery({ queryKey: ["me", "farms"], queryFn: getMyFarms });
   useEffect(() => {
@@ -83,6 +90,9 @@ export function CamerasPage() {
   const cameras = useQuery({ queryKey: ["cameras", farmId], queryFn: () => getCameras(farmId), enabled: Boolean(farmId), refetchInterval: 15_000 });
   const canManage = Boolean(access.data?.can_manage);
   const sectorName = useMemo(() => new Map((sectors.data ?? []).map((sector) => [sector.id, sector.name])), [sectors.data]);
+  // The farm's map zones (FarmLink): the one each camera watches.
+  const zones = useQuery({ queryKey: ["farm-zones", farmId], queryFn: () => getFarmZones(farmId), enabled: Boolean(farmId) });
+  const zoneName = useMemo(() => new Map((zones.data ?? []).map((zone) => [zone.id, zone.name])), [zones.data]);
   const shown = visibleCameras(cameras.data ?? [], sectorId, query, matchesSearch);
 
   const refresh = () => {
@@ -203,7 +213,7 @@ export function CamerasPage() {
                     <Box sx={{ minWidth: 0 }}>
                       <Typography variant="h6" component="h2" sx={{ overflowWrap: "anywhere" }}>{camera.nom}</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {[sectorName.get(camera.sector_id), camera.emplacement].filter(Boolean).join(" · ")}
+                        {[sectorName.get(camera.sector_id), camera.zone_id && zoneName.get(camera.zone_id) ? t("cameras.zoneLabel", { name: zoneName.get(camera.zone_id) }) : null, camera.emplacement].filter(Boolean).join(" · ")}
                       </Typography>
                     </Box>
                     <CameraStatusChip status={camera.statut} />
@@ -253,6 +263,9 @@ export function CamerasPage() {
                             </Button>
                           </span>
                         </Tooltip>
+                        <Button size="small" startIcon={<DrawOutlinedIcon />} onClick={() => setDrawing(camera)} disabled={busy || !online} sx={{ minHeight: 44 }}>
+                          {t("cameras.drawing.open")}
+                        </Button>
                         <Button size="small" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(camera)} disabled={busy} sx={{ minHeight: 44 }}>
                           {t("cameras.edit")}
                         </Button>
@@ -281,10 +294,12 @@ export function CamerasPage() {
         open={editing !== undefined}
         farmId={farmId}
         sectors={sectors.data ?? []}
+        zones={zones.data ?? []}
         camera={editing ?? null}
         defaultSector={sectorId}
         onClose={() => setEditing(undefined)}
       />
+      {drawing ? <DrawingEditor farmId={farmId} camera={drawing} onClose={() => setDrawing(null)} /> : null}
       <CameraAuditDialog farmId={farmId} camera={journal} onClose={() => setJournal(null)} />
       <ConfirmDialog
         open={Boolean(removing)}

@@ -31,6 +31,7 @@ function useSectorError() {
     if (axios.isAxiosError(error)) {
       const status = error.response?.status;
       const detail = String(error.response?.data?.detail ?? "");
+      if (status === 409 && /zone/i.test(detail)) return t("sectors.errors.hasZones", { count: Number(detail.match(/\d+/)?.[0] ?? 1) });
       if (status === 409 && /camera/i.test(detail)) return t("sectors.errors.hasCameras", { count: Number(detail.match(/\d+/)?.[0] ?? 1) });
       if (status === 409) return t("sectors.errors.duplicate");
       if (status === 503) return t("sectors.errors.cameraServiceDown");

@@ -33,6 +33,18 @@ export function useNotificationText() {
       VET_LAB_RESULT: `${animal}${text(data.title)}`,
       VET_VISIT_DONE: `${text(data.by)} : ${text(data.reason)}`,
     };
+    if (notification.kind === "CAMERA_PASSAGE") {
+      // « Entrée — Étable » / « Personne · Porte nord · caméra fakhry ».
+      const entering = data.direction === "entree";
+      const zone = text(entering ? data.zone_to : data.zone_from);
+      const direction = t(entering ? "notifications.passage.entree" : "notifications.passage.sortie");
+      const subject = t(`notifications.passage.subjects.${text(data.subject)}`, { defaultValue: text(data.subject) });
+      const camera = data.camera_name ? t("notifications.passage.camera", { name: text(data.camera_name) }) : "";
+      return {
+        title: zone ? `${direction} — ${zone}` : direction,
+        body: [subject, text(data.line_name), camera].filter(Boolean).join(" · "),
+      };
+    }
     return {
       title: t(`notifications.kinds.${notification.kind}`, { defaultValue: notification.kind }),
       body: bodies[notification.kind] ?? "",

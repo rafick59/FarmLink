@@ -11,6 +11,7 @@ from app.core.exceptions import Conflict, PermissionDenied, ResourceNotFound
 from app.core.permissions import FARM_OWNER, SYSTEM_ADMIN
 from app.models.sector import Sector
 from app.models.user import User
+from app.models.zone import FarmZone
 from app.schemas.sector import SectorCreate, SectorUpdate
 from app.services import camera_client
 from app.services.audit import changes_between, record_action, snapshot
@@ -79,6 +80,13 @@ class SectorService:
         """Refused while cameras are in it — and when the camera service cannot say."""
         sector = await self._get(sector_id)
         await self._require_editor(sector.farm_id, user)
+        zones = await self.session.scalar(
+            select(func.count()).select_from(FarmZone).where(FarmZone.sector_id == sector.id)
+        )
+        if zones:
+            raise Conflict(
+                f"{zones} zone(s) still in this sector: move them to another sector first"
+            )
         count = await camera_client.cameras_in_sector(sector.id)
         if count:
             raise Conflict(f"{count} camera(s) still in this sector: move or delete them first")

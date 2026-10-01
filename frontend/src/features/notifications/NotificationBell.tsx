@@ -1,3 +1,4 @@
+import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutlined";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
@@ -42,7 +43,8 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!latest) return;
-    setToast(latest);
+    // A camera passage has its own toast, with its picture (PassageToasts).
+    if (latest.kind !== "CAMERA_PASSAGE") setToast(latest);
     const { title, body } = describe(latest);
     void showPhoneNotification(title, body, latest.id, latest.link);
     // Only for a new notification, not when the language changes.
@@ -98,7 +100,7 @@ export function NotificationBell() {
         <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>
           {(inbox.data?.items ?? []).map((notification) => {
             const { title, body } = describe(notification);
-            const Icon = notification.kind.startsWith("VET_") ? MedicalServicesOutlinedIcon : AssignmentOutlinedIcon;
+            const Icon = notification.kind === "CAMERA_PASSAGE" ? VideocamOutlinedIcon : notification.kind.startsWith("VET_") ? MedicalServicesOutlinedIcon : AssignmentOutlinedIcon;
             return (
               <Box component="li" key={notification.id}>
                 <Box
