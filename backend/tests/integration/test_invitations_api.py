@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.animal import Animal
 from app.models.business import Alert
 from app.models.farm import Farm, UserFarmPermission
 from app.models.invitation import FarmInvitation
@@ -71,9 +72,13 @@ async def test_owner_invites_a_new_veterinarian_who_creates_an_account(
 
 
 async def test_signed_in_veterinarian_joins_a_second_farm(
-    api: AsyncClient, farms: tuple[Farm, Farm], make_user: MakeUser
+    api: AsyncClient, db: AsyncSession, farms: tuple[Farm, Farm], make_user: MakeUser
 ) -> None:
     home, other = farms
+    # One cow on each farm, so that both herds have something to show.
+    for farm, ear_tag in ((home, "INV-HOME-1"), (other, "INV-OTHER-1")):
+        db.add(Animal(farm_id=farm.id, ear_tag=ear_tag, species="COW", status="ACTIVE"))
+    await db.commit()
     vet = await make_user("VETERINARIAN", home)
     other_owner = await make_user("FARM_OWNER", other)
     code = await invite(api, other, other_owner)
@@ -91,7 +96,7 @@ async def test_signed_in_veterinarian_joins_a_second_farm(
 
     # Both farms' animals are now visible to this veterinarian.
     animals = await api.get("/animals", headers=auth(vet))
-    assert {animal["farm_id"] for animal in animals.json()} >= {str(home.id)}
+    assert {animal["farm_id"] for animal in animals.json()} >= {str(home.id), str(other.id)}
 
 
 async def test_my_farms_are_sorted_by_critical_alerts(

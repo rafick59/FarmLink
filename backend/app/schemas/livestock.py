@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.time import farm_today
 
-AnimalSpecies = Literal["COW", "SHEEP", "GOAT"]
+AnimalSpecies = Literal["COW"]  # cattle only for the prototype
 AnimalSex = Literal["FEMALE", "MALE"]
 AnimalOrigin = Literal["ACQUIRED", "BORN_ON_FARM", "ANCESTOR"]
 AnimalStatus = Literal[

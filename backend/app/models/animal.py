@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -28,9 +29,8 @@ if TYPE_CHECKING:
 
 
 class AnimalSpecies(str, Enum):
+    # Cattle only for the prototype (sheep and goats may come back later).
     COW = "COW"
-    SHEEP = "SHEEP"
-    GOAT = "GOAT"
 
 
 class AnimalStatus(str, Enum):
@@ -62,6 +62,7 @@ class Animal(Base, TimestampMixin):
             unique=True,
             postgresql_where=text("work_number IS NOT NULL"),
         ),
+        CheckConstraint("species = 'COW'", name="ck_animals_cattle_only"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 LABELS: dict[str, dict[str, str]] = {
-    "species": {"COW": "Bovin", "SHEEP": "Ovin", "GOAT": "Caprin"},
+    "species": {"COW": "Bovin"},
     "sex": {"FEMALE": "Femelle", "MALE": "Mâle"},
     "status": {
         "ACTIVE": "Actif",

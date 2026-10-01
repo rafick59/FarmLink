@@ -6,8 +6,6 @@ const metricLabels = {
   "Registered farms": "metrics.registeredFarms",
   Animals: "metrics.animals",
   Cattle: "metrics.cattle",
-  Sheep: "metrics.sheep",
-  Goats: "metrics.goats",
   "Active alerts": "metrics.activeAlerts",
   "Registered devices": "metrics.registeredDevices",
   "LoRa gateways": "metrics.loraGateways",

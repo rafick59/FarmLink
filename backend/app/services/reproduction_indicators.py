@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from statistics import mean
 
 # Average gestation length, in days.
-GESTATION_DAYS = {"COW": 283, "SHEEP": 150, "GOAT": 150}
+GESTATION_DAYS = {"COW": 283}
 
 CALVING_TYPES = {"CALVING", "BIRTH"}
 INSEMINATION_TYPES = {"INSEMINATION", "MATING"}

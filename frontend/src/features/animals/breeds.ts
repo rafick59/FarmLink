@@ -22,17 +22,6 @@ export const breedsBySpecies: Record<Species, string[]> = {
     "CHAROLAISE",
     CROSSBREED,
   ],
-  SHEEP: [
-    "BARBARINE",
-    "QUEUE_FINE_OUEST",
-    "NOIRE_DE_THIBAR",
-    "SICILO_SARDE",
-    "DMAN",
-    "MERINO",
-    "DORPER",
-    CROSSBREED,
-  ],
-  GOAT: ["LOCALE", "ALPINE", "SAANEN", "DAMASQUINE", "MURCIANA", "BOER", CROSSBREED],
 };
 
 export function isListedBreed(species: Species, breed: string) {

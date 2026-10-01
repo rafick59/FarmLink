@@ -39,12 +39,6 @@ class OperationsService:
                     detail="Connected livestock registry",
                 ),
                 MetricRead(
-                    label="Sheep", value=str(counts["sheep"]), detail="Connected livestock registry"
-                ),
-                MetricRead(
-                    label="Goats", value=str(counts["goats"]), detail="Connected livestock registry"
-                ),
-                MetricRead(
                     label="Active alerts",
                     value=str(counts["alerts"]),
                     detail="Needs operational attention",
@@ -128,7 +122,5 @@ class OperationsService:
             "policies": policies,
             "animals": await self.repository.count_animals(farm_ids),
             "cattle": await self.repository.count_animals(farm_ids, "COW"),
-            "sheep": await self.repository.count_animals(farm_ids, "SHEEP"),
-            "goats": await self.repository.count_animals(farm_ids, "GOAT"),
             "alerts": await self.repository.count_active_alerts(farm_ids),
         }

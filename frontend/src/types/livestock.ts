@@ -1,4 +1,6 @@
-export type Species = "COW" | "SHEEP" | "GOAT";
+// Cattle only for the prototype (sheep and goats may come back later: add them here).
+export type Species = "COW";
+export const SPECIES: readonly Species[] = ["COW"];
 export type Sex = "FEMALE" | "MALE";
 export type AnimalOrigin = "ACQUIRED" | "BORN_ON_FARM" | "ANCESTOR";
 

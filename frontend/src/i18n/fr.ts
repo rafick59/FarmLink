@@ -179,8 +179,6 @@ export const fr = {
     registeredFarms: "Fermes enregistrées",
     animals: "Animaux",
     cattle: "Bovins",
-    sheep: "Ovins",
-    goats: "Caprins",
     activeAlerts: "Alertes actives",
     registeredDevices: "Appareils enregistrés",
     loraGateways: "Passerelles LoRa",
@@ -1043,8 +1041,6 @@ export const fr = {
       subjects: {
         humain: "Personne",
         vache: "Vache",
-        mouton: "Mouton",
-        chevre: "Chèvre",
         chien: "Chien",
         vehicule: "Véhicule",
       },
@@ -1304,7 +1300,7 @@ export const fr = {
       direction: "Flèche A → B : passer la ligne dans ce sens compte une « Entrée » dans « {{b}} » ; l'inverse, une « Sortie » vers « {{a}} ». Pour compter qui entre dans l'étable, mettez l'étable en zone B.",
       flip: "Inverser le sens",
       counted: "Qui est compté au passage",
-      animals: { vache: "Vaches", mouton: "Moutons", chevre: "Chèvres", humain: "Personnes" },
+      animals: { vache: "Vaches", humain: "Personnes" },
       seen: { humain: "Personne", vache: "Vache", mouton: "Mouton", chevre: "Chèvre", chien: "Chien", vehicule: "Véhicule" },
       analysis: {
         title: "Analyse en direct",
@@ -1513,7 +1509,7 @@ export const fr = {
       CROISEE: "Croisée",
       OTHER: "Autre…",
     },
-    species: { COW: "Bovin", SHEEP: "Ovin", GOAT: "Caprin" },
+    species: { COW: "Bovin" },
     animalStatus: {
       ACTIVE: "Actif",
       SICK: "Malade",

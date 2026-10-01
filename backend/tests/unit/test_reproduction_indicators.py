@@ -68,12 +68,12 @@ def test_abortion_or_later_negative_check_cancels_the_pregnancy() -> None:
     assert not rechecked.pregnant
 
 
-def test_gestation_length_follows_the_species() -> None:
+def test_a_cow_calves_283_days_after_conception() -> None:
     events = [
         Event("INSEMINATION", date(2026, 8, 1)),
         Event("PREGNANCY_CHECK", date(2026, 9, 10), "POSITIVE"),
     ]
-    assert compute(events, "SHEEP", TODAY).expected_calving == date(2026, 12, 29)
+    assert compute(events, "COW", TODAY).expected_calving == date(2027, 5, 11)
     # No calving yet: days open are not defined, conception still counts.
     heifer = compute(events, "COW", TODAY)
     assert heifer.days_open is None and heifer.inseminations_per_conception == 1

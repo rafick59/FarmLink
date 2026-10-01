@@ -246,10 +246,6 @@ async def _ensure_development_livestock_data(session) -> None:
     samples = [
         ("CRF-003", "CR-001", "Bella", "COW", "HOLSTEIN", "FEMALE", "ESP32-COW-001"),
         ("CRF-003", "CR-002", "Atlas", "COW", "ANGUS", "MALE", "ESP32-COW-002"),
-        ("LSP-002", "LP-001", "Luna", "SHEEP", "MERINO", "FEMALE", "ESP32-SHEEP-001"),
-        ("LSP-002", "LP-002", "Milo", "SHEEP", "DORPER", "MALE", "ESP32-SHEEP-002"),
-        ("NVF-001", "NV-001", "Nala", "GOAT", "SAANEN", "FEMALE", "ESP32-GOAT-001"),
-        ("NVF-001", "NV-002", "Rocco", "GOAT", "BOER", "MALE", "ESP32-GOAT-002"),
     ]
     farm_by_code = {farm.code: farm for farm in farms}
     for farm_code, ear_tag, name, species, breed, sex, device_identifier in samples:
@@ -267,7 +263,7 @@ async def _ensure_development_livestock_data(session) -> None:
                 species=species,
                 breed=breed,
                 sex=sex,
-                weight=420.0 if species == "COW" else 65.0 if species == "SHEEP" else 55.0,
+                weight=420.0,
                 status="ACTIVE",
             )
             session.add(animal)

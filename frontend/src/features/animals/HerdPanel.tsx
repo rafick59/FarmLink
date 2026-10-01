@@ -18,7 +18,7 @@ import { translateApiError } from "../../i18n/backendText";
 import { LEFT_HERD_STATUSES } from "./herdStatus";
 import { AnimalList } from "./AnimalList";
 import { useFormatters } from "../../i18n/format";
-import type { Animal, Sex, Species } from "../../types/livestock";
+import { SPECIES, type Animal, type Sex, type Species } from "../../types/livestock";
 import { useAuthStore } from "../../store/authStore";
 
 function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]) {
@@ -144,7 +144,7 @@ export function HerdPanel() {
         <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="animal-farm">{t("common.farm")}</InputLabel><Select labelId="animal-farm" label={t("common.farm")} value={farmId} onChange={(event) => { setFarmId(event.target.value); resetLineage(); createMutation.reset(); }}>{(farms.data ?? []).map((farm) => <MenuItem key={farm.id} value={farm.id}>{farm.name}</MenuItem>)}</Select></FormControl></Grid>
         <Grid item xs={12} md={4}><TextField label={t("animals.earTag")} value={earTag} onChange={(event) => setEarTag(event.target.value)} required fullWidth /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("animals.name")} value={name} onChange={(event) => setName(event.target.value)} fullWidth /></Grid>
-        <Grid item xs={12} md={4}><FormControl fullWidth><InputLabel id="animal-species">{t("animals.species")}</InputLabel><Select labelId="animal-species" label={t("animals.species")} value={species} onChange={(event) => { setSpecies(event.target.value as Species); setBreed(""); resetLineage(); }}>{(["COW", "SHEEP", "GOAT"] as const).map((value) => <MenuItem key={value} value={value}>{enumLabel("species", value)}</MenuItem>)}</Select></FormControl></Grid>
+        <Grid item xs={12} md={4}><FormControl fullWidth><InputLabel id="animal-species">{t("animals.species")}</InputLabel><Select labelId="animal-species" label={t("animals.species")} value={species} onChange={(event) => { setSpecies(event.target.value as Species); setBreed(""); resetLineage(); }}>{SPECIES.map((value) => <MenuItem key={value} value={value}>{enumLabel("species", value)}</MenuItem>)}</Select></FormControl></Grid>
         <Grid item xs={12} md={4}><FormControl fullWidth required><InputLabel id="animal-sex">{t("animals.sex")}</InputLabel><Select labelId="animal-sex" label={t("animals.sex")} value={sex} onChange={(event) => { setSex(event.target.value as Sex); createMutation.reset(); }}>{(["FEMALE", "MALE"] as const).map((value) => <MenuItem key={value} value={value}>{enumLabel("sex", value)}</MenuItem>)}</Select></FormControl></Grid>
         <Grid item xs={12} md={4}><BreedField key={species} species={species} value={breed} onChange={setBreed} required /></Grid>
         <Grid item xs={12} md={4}><TextField label={t("animals.birthDate")} type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: todayIsoDate() }} required fullWidth /></Grid>

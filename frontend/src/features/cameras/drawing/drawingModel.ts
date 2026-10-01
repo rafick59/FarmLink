@@ -47,7 +47,7 @@ export function newPlace(kind: PlaceKind, polygon: ImagePoint[], name: string): 
 }
 
 export function newLine(points: ImagePoint[], name: string): CameraLine {
-  return { name, zone_a_id: "", zone_b_id: "", image: { points, a_side: "left" }, counts: ["chevre", "mouton", "vache"] };
+  return { name, zone_a_id: "", zone_b_id: "", image: { points, a_side: "left" }, counts: ["vache"] };
 }
 
 const cross = (o: ImagePoint, a: ImagePoint, b: ImagePoint) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);

@@ -179,8 +179,6 @@ export const ar: Messages = {
     registeredFarms: "المزارع المسجلة",
     animals: "الحيوانات",
     cattle: "الأبقار",
-    sheep: "الأغنام",
-    goats: "الماعز",
     activeAlerts: "التنبيهات النشطة",
     registeredDevices: "الأجهزة المسجلة",
     loraGateways: "بوابات LoRa",
@@ -1038,8 +1036,6 @@ export const ar: Messages = {
       subjects: {
         humain: "شخص",
         vache: "بقرة",
-        mouton: "خروف",
-        chevre: "ماعز",
         chien: "كلب",
         vehicule: "عربة",
       },
@@ -1299,7 +1295,7 @@ export const ar: Messages = {
       direction: "السهم أ → ب: عبور الخط في هذا الاتجاه يُحسب « دخولاً » إلى « {{b}} »، والعكس « خروجاً » نحو « {{a}} ». لعدّ من يدخل الإسطبل، اجعل الإسطبل المنطقة ب.",
       flip: "عكس الاتجاه",
       counted: "من يُحسب عند العبور",
-      animals: { vache: "الأبقار", mouton: "الأغنام", chevre: "الماعز", humain: "الأشخاص" },
+      animals: { vache: "الأبقار", humain: "الأشخاص" },
       seen: { humain: "شخص", vache: "بقرة", mouton: "خروف", chevre: "ماعز", chien: "كلب", vehicule: "مركبة" },
       analysis: {
         title: "التحليل المباشر",
@@ -1508,7 +1504,7 @@ export const ar: Messages = {
       CROISEE: "هجينة",
       OTHER: "أخرى…",
     },
-    species: { COW: "بقرة", SHEEP: "خروف", GOAT: "ماعز" },
+    species: { COW: "بقرة" },
     animalStatus: {
       ACTIVE: "نشط",
       SICK: "مريض",

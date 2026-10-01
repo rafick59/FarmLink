@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.exceptions import SpatialRuleViolation
 from app.models.animal import Animal
+from app.models.farm import Farm
 from app.models.user import User
 from app.repositories.operations_repository import OperationsRepository
 from app.schemas.livestock import (
@@ -178,8 +179,7 @@ async def test_birth_on_the_farm_without_a_collar_joins_the_mothers_family(
     ("change", "message"),
     [
         ({"mother": {"existing_id": "CR-002"}}, "mother must be a female"),
-        ({"father": {"existing_id": "LP-002"}}, "same farm"),
-        ({"father": {"existing_id": "SAME-FARM-RAM"}}, "same species"),
+        ({"father": {"existing_id": "OTHER-FARM-BULL"}}, "same farm"),
         ({"mother": {"new": {"name": "Too young", "birth_date": "2025-01-01"}}}, "born before"),
     ],
 )
@@ -189,12 +189,13 @@ async def test_invalid_parents_are_refused(
     session, admin = context
     service = LivestockService(session)
     bella = await animal(session, "CR-001")
-    # A ram living on Bella's farm: same farm and sex as a father, but another species.
+    # A bull living on another farm: right species and sex for a father, wrong farm.
+    other_farm = await session.scalar(select(Farm.id).where(Farm.id != bella.farm_id).limit(1))
     session.add(
         Animal(
-            farm_id=bella.farm_id,
-            ear_tag="SAME-FARM-RAM",
-            species="SHEEP",
+            farm_id=other_farm,
+            ear_tag="OTHER-FARM-BULL",
+            species="COW",
             sex="MALE",
             status="ACTIVE",
         )

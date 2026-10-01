@@ -71,7 +71,7 @@ import { LiveAnalysisPanel } from "./LiveAnalysisPanel";
 import { LiveUnderlay } from "./LiveUnderlay";
 import { useLiveAnalysis } from "./useLiveAnalysis";
 
-const COUNTED: CountedAnimal[] = ["vache", "mouton", "chevre", "humain"];
+const COUNTED: CountedAnimal[] = ["vache", "humain"];
 const RULES: (keyof PlaceRules)[] = ["human_alert", "animal_alert", "dog_alert", "track_time"];
 
 /** Full screen: draw places and crossing lines on the camera's reference image. */

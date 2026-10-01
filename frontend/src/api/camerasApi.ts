@@ -58,7 +58,8 @@ export type CameraReference = { taken_at: string; width: number; height: number 
 export type ImagePoint = [number, number];
 export type PlaceKind = "auge" | "abreuvoir" | "repos" | "couloir" | "interdite" | "zone";
 /** Who a line counts; « humain »: anonymous, no picture kept. */
-export type CountedAnimal = "vache" | "mouton" | "chevre" | "humain";
+// What a line counts: cattle and people for the prototype.
+export type CountedAnimal = "vache" | "humain";
 
 export type PlaceRules = { human_alert: boolean; animal_alert: boolean; dog_alert: boolean; track_time: boolean };
 
