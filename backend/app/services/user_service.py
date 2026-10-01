@@ -55,9 +55,7 @@ class UserService:
                 )
             )
         return [
-            UserListItem(
-                **UserRead.model_validate(user).model_dump(), farms=links.get(user.id, [])
-            )
+            UserListItem(**UserRead.model_validate(user).model_dump(), farms=links.get(user.id, []))
             for user in users
         ]
 
@@ -111,8 +109,11 @@ class UserService:
                     continue
                 if (table.name, foreign_key.parent.name) in ACCESS_LINKS:
                     continue
-                total += await self.session.scalar(
-                    select(func.count()).select_from(table).where(foreign_key.parent == user_id)
+                total += (
+                    await self.session.scalar(
+                        select(func.count()).select_from(table).where(foreign_key.parent == user_id)
+                    )
+                    or 0
                 )
         return total
 

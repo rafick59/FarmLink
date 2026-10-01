@@ -16,6 +16,7 @@ from app.api.dependencies import get_async_session
 from app.api.errors import http_error
 from app.core.config import get_settings
 from app.core.exceptions import FarmPulseError
+from app.models.sector import Sector
 from app.repositories.farm_repository import FarmRepository
 from app.schemas.farm import InternalZone
 from app.schemas.sector import InternalSector
@@ -36,7 +37,7 @@ Session = Annotated[AsyncSession, Depends(get_async_session)]
 
 
 @router.get("/farms/{farm_id}/sectors/{sector_id}", response_model=InternalSector)
-async def internal_sector(farm_id: UUID, sector_id: UUID, session: Session) -> InternalSector:
+async def internal_sector(farm_id: UUID, sector_id: UUID, session: Session) -> Sector:
     """404 when the sector does not exist or belongs to another farm."""
     try:
         return await SectorService(session).internal_get(farm_id, sector_id)
@@ -45,7 +46,7 @@ async def internal_sector(farm_id: UUID, sector_id: UUID, session: Session) -> I
 
 
 @router.get("/farms/{farm_id}/sectors", response_model=list[InternalSector])
-async def internal_sectors(farm_id: UUID, session: Session) -> list[InternalSector]:
+async def internal_sectors(farm_id: UUID, session: Session) -> list[Sector]:
     return await SectorService(session).internal_list(farm_id)
 
 

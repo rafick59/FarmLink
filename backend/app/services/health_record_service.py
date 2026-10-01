@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -88,7 +89,9 @@ class HealthRecordService:
         values = data.model_dump()
         if register.model is ClinicalExam and values["examined_at"] is None:
             values["examined_at"] = datetime.now(timezone.utc)
-        record = register.model(
+        # Each register model takes these columns; the mixin type alone does not say so.
+        model: Any = register.model
+        record: AnimalRecordMixin = model(
             farm_id=animal.farm_id,
             animal_id=animal.id,
             recorded_by=user.id,

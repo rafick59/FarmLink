@@ -7,6 +7,7 @@ deletions, archiving. Secrets never enter it.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 from enum import Enum
 from typing import Any
@@ -43,7 +44,7 @@ def changes_between(before: dict[str, Any], after: dict[str, Any]) -> dict[str, 
     }
 
 
-def snapshot(record: Any, fields: list[str] | set[str]) -> dict[str, Any]:
+def snapshot(record: Any, fields: Iterable[str]) -> dict[str, Any]:
     return {field: getattr(record, field, None) for field in fields}
 
 

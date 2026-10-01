@@ -7,7 +7,9 @@ Veterinarians and read-only members have no tasks.
 
 from __future__ import annotations
 
+import builtins
 import calendar
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
@@ -26,6 +28,7 @@ from app.core.time import farm_today
 from app.models.animal import Animal
 from app.models.document import Document
 from app.models.farm import UserFarmPermission
+from app.models.notification import Notification
 from app.models.task import FarmTask, TaskRecurrence, TaskStatus
 from app.models.user import User
 from app.schemas.task import (
@@ -172,7 +175,7 @@ class TaskService:
             changes=changes_between(before, changes),
             details={"title": task.title},
         )
-        notes = []
+        notes: builtins.list[Notification] = []
         if reassigned:
             notes = await self._notify(task, [task.assigned_to], "TASK_ASSIGNED", user)
         await self.session.commit()
@@ -310,9 +313,9 @@ class TaskService:
             recurrence=task.recurrence,
             overdue=task.status != TaskStatus.DONE.value and task.due_date < farm_today(),
             assigned_to=task.assigned_to,
-            assigned_to_name=names.get(task.assigned_to),
+            assigned_to_name=names.get(task.assigned_to) if task.assigned_to else None,
             assigned_by=task.assigned_by,
-            assigned_by_name=names.get(task.assigned_by),
+            assigned_by_name=names.get(task.assigned_by) if task.assigned_by else None,
             animals=[
                 TaskAnimal(id=animal.id, label=animal.name or animal.ear_tag)
                 for animal in sorted(task.animals, key=lambda animal: animal.ear_tag)
@@ -327,11 +330,11 @@ class TaskService:
     async def _notify(
         self,
         task: FarmTask,
-        user_ids: list,
+        user_ids: Sequence[UUID | None],
         kind: str,
         actor: User | None,
         comment: str | None = None,
-    ) -> list:
+    ) -> builtins.list[Notification]:
         return await notify(
             self.session,
             farm_id=task.farm_id,
@@ -391,7 +394,9 @@ class TaskService:
         if task.assigned_to != user.id:
             raise PermissionDenied("Only the person the task was given to can do this")
 
-    async def _farm_animals(self, farm_id: UUID, animal_ids: list[UUID]) -> list[Animal]:
+    async def _farm_animals(
+        self, farm_id: UUID, animal_ids: builtins.list[UUID]
+    ) -> builtins.list[Animal]:
         if not animal_ids:
             return []
         wanted = set(animal_ids)

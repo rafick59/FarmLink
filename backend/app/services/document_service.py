@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import builtins
 import hashlib
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -147,7 +149,7 @@ class DocumentService:
         animal_id: UUID | None = None,
         doc_type: str | None = None,
         search: str | None = None,
-    ) -> list[Document]:
+    ) -> builtins.list[Document]:
         await self.members.member_role(farm_id, user)
         statement = select(Document).where(
             Document.farm_id == farm_id, Document.deleted_at.is_(None)
@@ -170,7 +172,7 @@ class DocumentService:
 
     async def list_for_animal(
         self, animal_id: UUID, user: User, *, doc_type: str | None, search: str | None
-    ) -> list[Document]:
+    ) -> builtins.list[Document]:
         animal = await self.members.get_animal(animal_id)
         return await self.list(
             animal.farm_id, user, animal_id=animal.id, doc_type=doc_type, search=search
@@ -277,7 +279,7 @@ class DocumentService:
         ):
             if linked_id is None:
                 continue
-            record = await self.session.get(model, linked_id)
+            record: Any = await self.session.get(model, linked_id)
             if (
                 record is None
                 or record.farm_id != farm_id

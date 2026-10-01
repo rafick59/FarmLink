@@ -8,6 +8,7 @@ it is configured (see push_service).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -52,7 +53,7 @@ async def notify(
     session: AsyncSession,
     *,
     farm_id: UUID,
-    user_ids: list[UUID | None],
+    user_ids: Sequence[UUID | None],
     kind: str,
     data: dict[str, Any],
     link: str | None = None,
@@ -146,7 +147,10 @@ async def publish(notifications: list[Notification]) -> None:
     from app.services.push_service import send_push
 
     for notification in notifications:
-        payload = {"type": NOTIFICATION_CREATED, "notification": notification_view(notification)}
+        payload: dict[str, object] = {
+            "type": NOTIFICATION_CREATED,
+            "notification": notification_view(notification),
+        }
         await manager.send_to_user(notification.user_id, payload)
         await send_push(notification)
 

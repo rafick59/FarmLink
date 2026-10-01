@@ -65,7 +65,7 @@ class ProductionService:
                 Animal.birth_date.is_not(None),
             )
         )
-        events += [Event("CALVING", born) for born in calves]
+        events += [Event("CALVING", born) for born in calves if born is not None]
         result = compute(events, animal.species, farm_today())
         return ReproductionIndicatorsRead(**result.__dict__)
 

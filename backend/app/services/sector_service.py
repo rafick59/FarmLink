@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -109,7 +110,7 @@ class SectorService:
             raise ResourceNotFound("Sector not found on this farm")
         return sector
 
-    async def internal_list(self, farm_id: UUID) -> list[Sector]:
+    async def internal_list(self, farm_id: UUID) -> builtins.list[Sector]:
         rows = await self.session.scalars(
             select(Sector).where(Sector.farm_id == farm_id).order_by(func.lower(Sector.name))
         )

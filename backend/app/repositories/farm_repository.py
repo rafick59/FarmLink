@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from typing import Any
 from uuid import UUID
 
 from geoalchemy2.functions import ST_AsGeoJSON
@@ -19,7 +18,7 @@ class FarmRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def _farm_overview_statement(self) -> Select[Any]:
+    def _farm_overview_statement(self) -> Select:
         lora_count = (
             select(func.count())
             .select_from(LoRaGateway)

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -78,7 +78,9 @@ ACT_DOCUMENT_LINKS = {
     "DEWORMING": "deworming_id",
     "SCREENING": "screening_id",
 }
-REGISTERS = (
+# (item type, model, date column, fields shown). Every model has id, farm_id,
+# recorded_by and animal_id; Any lets the loop read them on each one.
+REGISTERS: tuple[tuple[str, Any, str, tuple[str, ...]], ...] = (
     (
         "VACCINATION",
         Vaccination,
@@ -126,7 +128,7 @@ class CalendarService:
         if end < start or (end - start).days > MAX_DAYS:
             raise SpatialRuleViolation(f"Ask for {MAX_DAYS} days at most, end after start")
         viewer_role = await self.members.member_role(farm_id, user)
-        scope = (
+        scope: Literal["all", "health", "own"] = (
             "all"
             if viewer_role in FULL_VIEW
             else "health"
@@ -213,11 +215,14 @@ class CalendarService:
         kind: str,
         item_type: str,
         record_id: Any,
-        when: date | datetime,
+        when: date | datetime | None,
         actor_id: UUID | None,
         animal_id: UUID | None,
         data: dict[str, Any] | None = None,
     ) -> CalendarItem:
+        # The queries only return rows whose date is inside the range, so never empty.
+        if when is None:
+            raise ValueError(f"{item_type} {record_id} has no date")
         name, actor_role = await self._person(actor_id)
         animal = self.animals.get(animal_id) if animal_id else None
         day = _day(when) if isinstance(when, datetime) else when
@@ -290,7 +295,7 @@ class CalendarService:
         items: list[CalendarItem] = []
         farm = self.farm_id
 
-        for row in await self.session.scalars(
+        for diagnosis in await self.session.scalars(
             select(Diagnosis).where(
                 Diagnosis.farm_id == farm, self._datetime_range(Diagnosis.diagnosed_at)
             )
@@ -299,19 +304,19 @@ class CalendarService:
                 await self._item(
                     "done",
                     "DIAGNOSIS",
-                    row.id,
-                    row.diagnosed_at,
-                    row.vet_id,
-                    row.animal_id,
+                    diagnosis.id,
+                    diagnosis.diagnosed_at,
+                    diagnosis.vet_id,
+                    diagnosis.animal_id,
                     {
-                        "diagnosis": row.diagnosis,
-                        "other_label": row.other_label,
-                        "severity": row.severity,
-                        "notes": row.notes,
+                        "diagnosis": diagnosis.diagnosis,
+                        "other_label": diagnosis.other_label,
+                        "severity": diagnosis.severity,
+                        "notes": diagnosis.notes,
                     },
                 )
             )
-        for row in await self.session.scalars(
+        for treatment in await self.session.scalars(
             select(Treatment).where(
                 Treatment.farm_id == farm, self._datetime_range(Treatment.created_at)
             )
@@ -320,24 +325,25 @@ class CalendarService:
                 await self._item(
                     "done",
                     "TREATMENT",
-                    row.id,
-                    row.created_at,
-                    row.recorded_by,
-                    row.animal_id,
+                    treatment.id,
+                    treatment.created_at,
+                    treatment.recorded_by,
+                    treatment.animal_id,
                     {
-                        "product": row.product,
-                        "verified": row.verified_by_vet,
-                        "route": row.route,
-                        "dose": row.dose,
-                        "start_date": row.start_date,
-                        "end_date": row.end_date,
-                        "milk_withdrawal_days": row.milk_withdrawal_days,
-                        "meat_withdrawal_days": row.meat_withdrawal_days,
-                        "milk_free_on": row.milk_free_on,
-                        "notes": row.notes,
+                        "product": treatment.product,
+                        "verified": treatment.verified_by_vet,
+                        "route": treatment.route,
+                        "dose": treatment.dose,
+                        "start_date": treatment.start_date,
+                        "end_date": treatment.end_date,
+                        "milk_withdrawal_days": treatment.milk_withdrawal_days,
+                        "meat_withdrawal_days": treatment.meat_withdrawal_days,
+                        "milk_free_on": treatment.milk_free_on,
+                        "notes": treatment.notes,
                     },
                 )
             )
+        record: Any
         for item_type, model, date_field, fields in REGISTERS:
             column = getattr(model, date_field)
             in_range = (
@@ -345,21 +351,21 @@ class CalendarService:
                 if date_field == "examined_at"
                 else self._date_range(column)
             )
-            for row in await self.session.scalars(
+            for record in await self.session.scalars(
                 select(model).where(model.farm_id == farm, in_range)
             ):
                 items.append(
                     await self._item(
                         "done",
                         item_type,
-                        row.id,
-                        getattr(row, date_field),
-                        row.recorded_by,
-                        row.animal_id,
-                        {field: getattr(row, field) for field in fields},
+                        record.id,
+                        getattr(record, date_field),
+                        record.recorded_by,
+                        record.animal_id,
+                        {field: getattr(record, field) for field in fields},
                     )
                 )
-        for row in await self.session.scalars(
+        for event in await self.session.scalars(
             select(ReproductionEvent)
             .join(Animal, Animal.id == ReproductionEvent.animal_id)
             .where(Animal.farm_id == farm, self._datetime_range(ReproductionEvent.occurred_at))
@@ -368,11 +374,11 @@ class CalendarService:
                 await self._item(
                     "done",
                     "REPRODUCTION",
-                    row.id,
-                    row.occurred_at,
-                    row.recorded_by,
-                    row.animal_id,
-                    {"event_type": row.event_type, "outcome": row.outcome},
+                    event.id,
+                    event.occurred_at,
+                    event.recorded_by,
+                    event.animal_id,
+                    {"event_type": event.event_type, "outcome": event.outcome},
                 )
             )
         # Milk is weighed every day for many cows: one line per person and day.
@@ -399,21 +405,21 @@ class CalendarService:
                     {"count": count, "litres": round(float(litres or 0), 1)},
                 )
             )
-        for row in await self.session.scalars(
+        for movement in await self.session.scalars(
             select(Movement).where(Movement.farm_id == farm, self._date_range(Movement.occurred_on))
         ):
             items.append(
                 await self._item(
                     "done",
                     "MOVEMENT",
-                    row.id,
-                    row.occurred_on,
-                    row.recorded_by,
-                    row.animal_id,
-                    {"movement_type": row.movement_type, "cause": row.cause},
+                    movement.id,
+                    movement.occurred_on,
+                    movement.recorded_by,
+                    movement.animal_id,
+                    {"movement_type": movement.movement_type, "cause": movement.cause},
                 )
             )
-        for row in await self.session.scalars(
+        for document in await self.session.scalars(
             select(Document).where(
                 Document.farm_id == farm, self._datetime_range(Document.created_at)
             )
@@ -422,20 +428,20 @@ class CalendarService:
                 await self._item(
                     "done",
                     "DOCUMENT",
-                    row.id,
-                    row.created_at,
-                    row.uploaded_by,
-                    row.animal_id,
+                    document.id,
+                    document.created_at,
+                    document.uploaded_by,
+                    document.animal_id,
                     {
-                        "title": row.title,
-                        "doc_type": row.doc_type,
-                        "number": row.number,
-                        "source": row.source,
-                        "deleted": row.deleted_at is not None,
+                        "title": document.title,
+                        "doc_type": document.doc_type,
+                        "number": document.number,
+                        "source": document.source,
+                        "deleted": document.deleted_at is not None,
                     },
                 )
             )
-        for row in await self.session.scalars(
+        for visit in await self.session.scalars(
             select(VetVisit).where(
                 VetVisit.farm_id == farm,
                 VetVisit.done_at.is_not(None),
@@ -446,19 +452,21 @@ class CalendarService:
                 await self._item(
                     "done",
                     "VISIT",
-                    row.id,
-                    row.done_at,
-                    row.vet_id,
+                    visit.id,
+                    visit.done_at,
+                    visit.vet_id,
                     None,
                     {
-                        "reason": row.reason,
-                        "notes": row.notes,
-                        "animals": len(row.animals),
-                        "animal_labels": [animal.name or animal.ear_tag for animal in row.animals],
+                        "reason": visit.reason,
+                        "notes": visit.notes,
+                        "animals": len(visit.animals),
+                        "animal_labels": [
+                            animal.name or animal.ear_tag for animal in visit.animals
+                        ],
                     },
                 )
             )
-        for row in await self.session.scalars(
+        for watch in await self.session.scalars(
             select(AnimalWatch).where(
                 AnimalWatch.farm_id == farm, self._datetime_range(AnimalWatch.created_at)
             )
@@ -467,14 +475,14 @@ class CalendarService:
                 await self._item(
                     "done",
                     "WATCH",
-                    row.id,
-                    row.created_at,
-                    row.vet_id,
-                    row.animal_id,
-                    {"until": row.until, "reason": row.reason},
+                    watch.id,
+                    watch.created_at,
+                    watch.vet_id,
+                    watch.animal_id,
+                    {"until": watch.until, "reason": watch.reason},
                 )
             )
-        for row in await self.session.scalars(
+        for alert in await self.session.scalars(
             select(Alert).where(
                 Alert.farm_id == farm,
                 Alert.resolved_at.is_not(None),
@@ -485,14 +493,14 @@ class CalendarService:
                 await self._item(
                     "done",
                     "ALERT_CLOSED",
-                    row.id,
-                    row.resolved_at,
-                    row.resolved_by,
-                    row.animal_id,
-                    {"alert_type": row.alert_type, "status": row.status},
+                    alert.id,
+                    alert.resolved_at,
+                    alert.resolved_by,
+                    alert.animal_id,
+                    {"alert_type": alert.alert_type, "status": alert.status},
                 )
             )
-        for row in await self.session.scalars(
+        for alert in await self.session.scalars(
             select(Alert).where(
                 Alert.farm_id == farm,
                 Alert.feedback_at.is_not(None),
@@ -503,33 +511,35 @@ class CalendarService:
                 await self._item(
                     "done",
                     "ALERT_FEEDBACK",
-                    f"{row.id}:feedback",
-                    row.feedback_at,
-                    row.feedback_by,
-                    row.animal_id,
-                    {"alert_type": row.alert_type, "feedback": row.farmer_feedback},
+                    f"{alert.id}:feedback",
+                    alert.feedback_at,
+                    alert.feedback_by,
+                    alert.animal_id,
+                    {"alert_type": alert.alert_type, "feedback": alert.farmer_feedback},
                 )
             )
-        for row in await self.session.scalars(
+        for animal in await self.session.scalars(
             select(Animal).where(
                 Animal.farm_id == farm,
                 Animal.origin != AnimalOrigin.ANCESTOR.value,
                 self._datetime_range(Animal.created_at),
             )
         ):
-            item_type = "BIRTH" if row.origin == AnimalOrigin.BORN_ON_FARM.value else "ANIMAL_ADDED"
+            item_type = (
+                "BIRTH" if animal.origin == AnimalOrigin.BORN_ON_FARM.value else "ANIMAL_ADDED"
+            )
             items.append(
                 await self._item(
                     "done",
                     item_type,
-                    row.id,
-                    row.created_at,
-                    row.created_by,
-                    row.id,
-                    {"ear_tag": row.ear_tag},
+                    animal.id,
+                    animal.created_at,
+                    animal.created_by,
+                    animal.id,
+                    {"ear_tag": animal.ear_tag},
                 )
             )
-        for row in await self.session.scalars(
+        for task in await self.session.scalars(
             select(FarmTask).where(
                 FarmTask.farm_id == farm,
                 FarmTask.status == TaskStatus.DONE.value,
@@ -540,33 +550,37 @@ class CalendarService:
                 await self._item(
                     "done",
                     "TASK_DONE",
-                    row.id,
-                    row.completed_at,
-                    row.assigned_to,
-                    _single(row),
-                    {"task_id": str(row.id), "title": row.title, "comment": row.completion_comment},
+                    task.id,
+                    task.completed_at,
+                    task.assigned_to,
+                    _single(task),
+                    {
+                        "task_id": str(task.id),
+                        "title": task.title,
+                        "comment": task.completion_comment,
+                    },
                 )
             )
-        for row in await self.session.scalars(
+        for entry in await self.session.scalars(
             select(AuditLog).where(
                 AuditLog.farm_id == farm,
                 self._datetime_range(AuditLog.created_at),
                 AuditLog.resource_type != "task",  # tasks have their own lines
             )
         ):
-            metadata = dict(row.event_metadata or {})
+            metadata = dict(entry.event_metadata or {})
             animal_id = _uuid(metadata.get("animal_id")) or (
-                _uuid(row.resource_id) if row.resource_type == "animal" else None
+                _uuid(entry.resource_id) if entry.resource_type == "animal" else None
             )
             items.append(
                 await self._item(
                     "done",
                     "AUDIT",
-                    row.id,
-                    row.created_at,
-                    row.actor_user_id,
+                    entry.id,
+                    entry.created_at,
+                    entry.actor_user_id,
                     animal_id,
-                    {"action": row.action, **{k: v for k, v in metadata.items() if k != "role"}},
+                    {"action": entry.action, **{k: v for k, v in metadata.items() if k != "role"}},
                 )
             )
         return items
@@ -577,26 +591,26 @@ class CalendarService:
         items: list[CalendarItem] = []
         farm = self.farm_id
 
-        for row in await self.session.scalars(
+        for visit in await self.session.scalars(
             select(VetVisit).where(
                 VetVisit.farm_id == farm,
                 VetVisit.done_at.is_(None),
                 self._datetime_range(VetVisit.planned_for),
             )
         ):
-            animal_ids = [animal.id for animal in row.animals]
+            animal_ids = [animal.id for animal in visit.animals]
             items.append(
                 await self._item(
                     "todo",
                     "VISIT_PLANNED",
-                    row.id,
-                    row.planned_for,
-                    row.vet_id,
+                    visit.id,
+                    visit.planned_for,
+                    visit.vet_id,
                     animal_ids[0] if len(animal_ids) == 1 else None,
-                    {"reason": row.reason, "animals": len(animal_ids)},
+                    {"reason": visit.reason, "animals": len(animal_ids)},
                 )
             )
-        for row in await self.session.scalars(
+        for treatment in await self.session.scalars(
             select(Treatment).where(
                 Treatment.farm_id == farm,
                 Treatment.milk_withdrawal_days > 0,
@@ -607,14 +621,14 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "MILK_RELEASE",
-                    row.id,
-                    row.milk_free_on,
+                    treatment.id,
+                    treatment.milk_free_on,
                     None,
-                    row.animal_id,
-                    {"product": row.product},
+                    treatment.animal_id,
+                    {"product": treatment.product},
                 )
             )
-        for row in await self.session.scalars(
+        for treatment in await self.session.scalars(
             select(Treatment).where(
                 Treatment.farm_id == farm,
                 Treatment.meat_withdrawal_days > 0,
@@ -625,14 +639,14 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "MEAT_RELEASE",
-                    row.id,
-                    row.meat_free_on,
+                    treatment.id,
+                    treatment.meat_free_on,
                     None,
-                    row.animal_id,
-                    {"product": row.product},
+                    treatment.animal_id,
+                    {"product": treatment.product},
                 )
             )
-        for row in await self.session.scalars(
+        for vaccination in await self.session.scalars(
             select(Vaccination).where(
                 Vaccination.farm_id == farm, self._date_range(Vaccination.booster_due_on)
             )
@@ -641,14 +655,14 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "VACCINE_BOOSTER",
-                    row.id,
-                    row.booster_due_on,
+                    vaccination.id,
+                    vaccination.booster_due_on,
                     None,
-                    row.animal_id,
-                    {"vaccine": row.vaccine},
+                    vaccination.animal_id,
+                    {"vaccine": vaccination.vaccine},
                 )
             )
-        for row in await self.session.scalars(
+        for deworming in await self.session.scalars(
             select(Deworming).where(
                 Deworming.farm_id == farm, self._date_range(Deworming.next_due_on)
             )
@@ -657,14 +671,14 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "DEWORMING_DUE",
-                    row.id,
-                    row.next_due_on,
+                    deworming.id,
+                    deworming.next_due_on,
                     None,
-                    row.animal_id,
-                    {"product": row.product},
+                    deworming.animal_id,
+                    {"product": deworming.product},
                 )
             )
-        for row in await self.session.scalars(
+        for watch in await self.session.scalars(
             select(AnimalWatch).where(
                 AnimalWatch.farm_id == farm,
                 AnimalWatch.ended_at.is_(None),
@@ -675,14 +689,14 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "WATCH_END",
-                    row.id,
-                    row.until,
-                    row.vet_id,
-                    row.animal_id,
-                    {"reason": row.reason},
+                    watch.id,
+                    watch.until,
+                    watch.vet_id,
+                    watch.animal_id,
+                    {"reason": watch.reason},
                 )
             )
-        for row in await self.session.scalars(
+        for task in await self.session.scalars(
             select(FarmTask).where(
                 FarmTask.farm_id == farm,
                 FarmTask.status != TaskStatus.DONE.value,
@@ -693,17 +707,17 @@ class CalendarService:
                 await self._item(
                     "todo",
                     "TASK_DUE",
-                    row.id,
-                    row.due_date,
-                    row.assigned_to,
-                    _single(row),
+                    task.id,
+                    task.due_date,
+                    task.assigned_to,
+                    _single(task),
                     {
-                        "task_id": str(row.id),
-                        "title": row.title,
-                        "priority": row.priority,
-                        "status": row.status,
-                        "due_time": row.due_time.isoformat(timespec="minutes")
-                        if row.due_time
+                        "task_id": str(task.id),
+                        "title": task.title,
+                        "priority": task.priority,
+                        "status": task.status,
+                        "due_time": task.due_time.isoformat(timespec="minutes")
+                        if task.due_time
                         else None,
                     },
                 )

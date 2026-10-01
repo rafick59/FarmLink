@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_async_session, get_current_user
 from app.api.errors import http_error
 from app.core.exceptions import FarmPulseError
+from app.models.sector import Sector
 from app.models.user import User
 from app.schemas.sector import SectorCreate, SectorRead, SectorUpdate
 from app.services.sector_service import SectorService
@@ -20,7 +21,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("/farms/{farm_id}/sectors", response_model=list[SectorRead])
-async def list_sectors(farm_id: UUID, session: Session, user: CurrentUser) -> list[SectorRead]:
+async def list_sectors(farm_id: UUID, session: Session, user: CurrentUser) -> list[Sector]:
     try:
         return await SectorService(session).list(farm_id, user)
     except FarmPulseError as error:
@@ -32,7 +33,7 @@ async def list_sectors(farm_id: UUID, session: Session, user: CurrentUser) -> li
 )
 async def create_sector(
     farm_id: UUID, data: SectorCreate, session: Session, user: CurrentUser
-) -> SectorRead:
+) -> Sector:
     try:
         return await SectorService(session).create(farm_id, data, user)
     except FarmPulseError as error:
@@ -42,7 +43,7 @@ async def create_sector(
 @router.patch("/sectors/{sector_id}", response_model=SectorRead)
 async def update_sector(
     sector_id: UUID, data: SectorUpdate, session: Session, user: CurrentUser
-) -> SectorRead:
+) -> Sector:
     try:
         return await SectorService(session).update(sector_id, data, user)
     except FarmPulseError as error:

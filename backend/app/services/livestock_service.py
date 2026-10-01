@@ -568,8 +568,13 @@ class LivestockService:
                     continue
                 if table.name in RECORD_FREE_TABLES:
                     continue
-                total += await self.session.scalar(
-                    select(func.count()).select_from(table).where(foreign_key.parent == animal_id)
+                total += (
+                    await self.session.scalar(
+                        select(func.count())
+                        .select_from(table)
+                        .where(foreign_key.parent == animal_id)
+                    )
+                    or 0
                 )
         weights = await self.session.scalar(
             select(func.count())
