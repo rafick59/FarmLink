@@ -779,7 +779,7 @@ export const fr = {
   events: {
     title: "Événements",
     description: "Chaque passage de ligne des caméras de la ferme, en direct, avec l'image du moment (détection encadrée, personnes floutées).",
-    onlyAdmins: "Page réservée aux administrateurs de la plateforme.",
+    onlyOwners: "Page réservée au propriétaire de la ferme et aux administrateurs.",
     live: "En direct",
     farm: "Ferme",
     period: "Période",

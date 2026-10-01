@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { User } from "../../types/auth";
-import { canVisit, homePath, isReadOnly, isVeterinarianOnly } from "./access";
+import { canVisit, homePath, isReadOnly, isVeterinarianOnly, seesEvents } from "./access";
 
 function account(roles: string[], superuser = false): User {
   return {
@@ -57,5 +57,17 @@ describe("veterinarian space", () => {
   it("recognises read-only accounts", () => {
     expect(isReadOnly(account(["READ_ONLY"]))).toBe(true);
     expect(isReadOnly(vet)).toBe(false);
+  });
+});
+
+describe("events page", () => {
+  it("is the owner's and the administrator's, not the manager's", () => {
+    expect(seesEvents(account(["FARM_OWNER"]))).toBe(true);
+    expect(seesEvents(account([], true))).toBe(true);
+    expect(seesEvents(account(["SYSTEM_ADMIN"]))).toBe(true);
+    for (const role of ["FARM_MANAGER", "FARM_WORKER", "VETERINARIAN", "READ_ONLY"]) {
+      expect(seesEvents(account([role]))).toBe(false);
+    }
+    expect(seesEvents(null)).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
-import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesInfrastructure } from "../features/authentication/access";
+import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesEvents, seesInfrastructure } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { PassageToasts } from "../features/notifications/PassageToasts";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
@@ -120,8 +120,8 @@ export function InternalLayout({ children }: PropsWithChildren) {
     ...(seesActs(user) ? [{ label: t("nav.acts"), path: "/acts", icon: <MedicalServicesOutlinedIcon /> }] : []),
     { label: t("nav.calendar"), path: "/calendar", icon: <CalendarMonthOutlinedIcon /> },
     { label: t("nav.cameras"), path: "/cameras", icon: <VideocamOutlinedIcon /> },
-    // For the tests: every line passage of a farm, with its frame (administrator only).
-    ...(isAdministrator(user) ? [{ label: t("nav.events"), path: "/evenements", icon: <EventNoteOutlinedIcon /> }] : []),
+    // Every line passage of a farm, with its frame (owner and administrator).
+    ...(seesEvents(user) ? [{ label: t("nav.events"), path: "/evenements", icon: <EventNoteOutlinedIcon /> }] : []),
     ...(usesTasks(user) ? [{ label: t("nav.tasks"), path: "/tasks", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(canManageUsers ? [
       { label: t("nav.users"), path: "/users", icon: <PeopleIcon /> },

@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { fetchPassageImage, getCameras, getFarmEvents, type FarmEvent } from "../api/camerasApi";
 import { getFarmZones } from "../api/farmApi";
 import { getFarms } from "../api/operationsApi";
-import { isAdministrator } from "../features/authentication/access";
+import { seesEvents } from "../features/authentication/access";
 import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
@@ -127,19 +127,19 @@ function FrameDialog({ farmId, event, text, onClose }: { farmId: string; event: 
   );
 }
 
-/** For the tests (platform administrator): every line passage of a farm, live, with the
+/** The farm owner's and the administrator's page: every line passage of a farm, live, with the
  * frame of the moment (detection framed, people blurred). */
 export function EventsPage() {
   const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
-  const administrator = isAdministrator(user);
+  const allowed = seesEvents(user);
   const [farmId, setFarmId] = useState("");
   const [period, setPeriod] = useState<Period>("today");
   const [cameraId, setCameraId] = useState("");
   const [direction, setDirection] = useState<"" | "entree" | "sortie">("");
   const [opened, setOpened] = useState<FarmEvent | null>(null);
 
-  const farms = useQuery({ queryKey: ["operations", "farms", false], queryFn: getFarms, enabled: administrator });
+  const farms = useQuery({ queryKey: ["operations", "farms", false], queryFn: getFarms, enabled: allowed });
   useEffect(() => {
     if (!farmId && farms.data?.length) setFarmId(farms.data[0].id);
   }, [farmId, farms.data]);
@@ -178,7 +178,7 @@ export function EventsPage() {
     return () => window.clearTimeout(timer);
   }, [events.data]);
 
-  if (!administrator) return <Container sx={{ py: 8 }}><Alert severity="error">{t("events.onlyAdmins")}</Alert></Container>;
+  if (!allowed) return <Container sx={{ py: 8 }}><Alert severity="error">{t("events.onlyOwners")}</Alert></Container>;
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>

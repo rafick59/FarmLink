@@ -62,6 +62,11 @@ export function seesActs(user: User | null | undefined): boolean {
   return isAdministrator(user) || roleNames(user).some((name) => ["VETERINARIAN", "FARM_OWNER", "FARM_MANAGER"].includes(name));
 }
 
+/** The « Événements » page (every line passage of the farm): owner and administrator. */
+export function seesEvents(user: User | null | undefined): boolean {
+  return isAdministrator(user) || roleNames(user).includes("FARM_OWNER");
+}
+
 export function homePath(user: User | null | undefined): string {
   return isVeterinarianOnly(user) ? "/records" : "/dashboard";
 }
