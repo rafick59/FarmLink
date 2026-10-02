@@ -35,6 +35,8 @@ export type Camera = {
   last_test_at: string | null;
   last_error: string | null;
   flux_info: { codec: string | null; resolution: string | null; fps: number | null } | null;
+  /** The picture size asked from the Cameras tab (null: as the camera sends it). */
+  resolution?: string | null;
   has_snapshot: boolean;
   /** The sharp full-size picture the drawings are made on (null: not taken yet). */
   reference: CameraReference | null;
@@ -345,4 +347,22 @@ export async function streamVision(farmId: string, cameraId: string, onEvent: (e
       }
     }
   }
+}
+
+/** The picture size of a camera: for an IP Webcam phone, the sizes it offers (smallest first). */
+export type CameraQuality = {
+  resolution: string | null;
+  current: string | null;
+  available: string[];
+  remote: boolean;
+  recommended: string;
+};
+
+export async function getCameraQuality(farmId: string, cameraId: string): Promise<CameraQuality> {
+  return (await axiosClient.get<CameraQuality>(`${farm(farmId)}/${cameraId}/quality`)).data;
+}
+
+/** Owner and administrator: ask the camera for this size (null: its own setting). */
+export async function setCameraQuality(farmId: string, cameraId: string, resolution: string | null): Promise<Camera> {
+  return (await axiosClient.put<Camera>(`${farm(farmId)}/${cameraId}/quality`, { resolution })).data;
 }

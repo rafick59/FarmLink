@@ -2,6 +2,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DrawOutlinedIcon from "@mui/icons-material/DrawOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import HighQualityOutlinedIcon from "@mui/icons-material/HighQualityOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck";
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
@@ -45,6 +46,7 @@ import {
 } from "../api/camerasApi";
 import { getFarmZones } from "../api/farmApi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { QualityDialog } from "../features/cameras/QualityDialog";
 import { CameraAuditDialog } from "../features/cameras/CameraAuditDialog";
 import { CameraDialog } from "../features/cameras/CameraDialog";
 import { CameraLive } from "../features/cameras/CameraLive";
@@ -72,6 +74,7 @@ export function CamerasPage() {
   const [editing, setEditing] = useState<Camera | null | undefined>(undefined); // undefined = closed
   const [removing, setRemoving] = useState<Camera | null>(null);
   const [journal, setJournal] = useState<Camera | null>(null);
+  const [qualityOf, setQualityOf] = useState<Camera | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   // The camera watched live (one at a time: the farm WiFi carries one video per viewer).
   const [live, setLive] = useState<string | null>(null);
@@ -237,6 +240,7 @@ export function CamerasPage() {
                       />
                     ) : null}
                     {camera.flux_info?.resolution ? <Chip size="small" variant="outlined" label={`${camera.flux_info.codec?.toUpperCase() ?? ""} ${camera.flux_info.resolution}`} /> : null}
+                    {camera.resolution ? <Chip size="small" variant="outlined" icon={<HighQualityOutlinedIcon />} label={t("cameras.quality.chip", { size: camera.resolution })} /> : null}
                   </Stack>
                   <Typography variant="body2" color="text.secondary">
                     {camera.last_test_at ? t("cameras.lastTest", { when: formatDateTime(camera.last_test_at) }) : t("cameras.neverTested")}
@@ -265,6 +269,9 @@ export function CamerasPage() {
                         </Tooltip>
                         <Button size="small" startIcon={<DrawOutlinedIcon />} onClick={() => setDrawing(camera)} disabled={busy || !online} sx={{ minHeight: 44 }}>
                           {t("cameras.drawing.open")}
+                        </Button>
+                        <Button size="small" startIcon={<HighQualityOutlinedIcon />} onClick={() => setQualityOf(camera)} disabled={busy} sx={{ minHeight: 44 }}>
+                          {t("cameras.quality.button")}
                         </Button>
                         <Button size="small" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(camera)} disabled={busy} sx={{ minHeight: 44 }}>
                           {t("cameras.edit")}
@@ -301,6 +308,7 @@ export function CamerasPage() {
       />
       {drawing ? <DrawingEditor farmId={farmId} camera={drawing} onClose={() => setDrawing(null)} /> : null}
       <CameraAuditDialog farmId={farmId} camera={journal} onClose={() => setJournal(null)} />
+      {qualityOf ? <QualityDialog farmId={farmId} camera={qualityOf} onClose={() => setQualityOf(null)} /> : null}
       <ConfirmDialog
         open={Boolean(removing)}
         title={t("cameras.deleteTitle")}
