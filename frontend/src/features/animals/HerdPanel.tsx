@@ -19,6 +19,7 @@ import { LEFT_HERD_STATUSES } from "./herdStatus";
 import { AnimalList } from "./AnimalList";
 import { useFormatters } from "../../i18n/format";
 import { SPECIES, type Animal, type Sex, type Species } from "../../types/livestock";
+import { FarmFilterButtons } from "../../components/FarmFilterButtons";
 import { useAuthStore } from "../../store/authStore";
 
 function canManageAnimals(user: ReturnType<typeof useAuthStore.getState>["user"]) {
@@ -44,9 +45,13 @@ export function HerdPanel() {
   const animals = useQuery({ queryKey: ["animals"], queryFn: getAnimals });
   const [herdFilter, setHerdFilter] = useState<"herd" | "left" | "all">("herd");
   const inHerd = (animal: Animal) => !LEFT_HERD_STATUSES.includes(animal.status);
+  // The register of one farm, or of all the farms this account sees (one button per farm).
+  const [listFarmId, setListFarmId] = useState("");
   const shownAnimals = (animals.data ?? []).filter((animal) =>
-    herdFilter === "all" ? true : herdFilter === "herd" ? inHerd(animal) : !inHerd(animal),
+    (!listFarmId || animal.farm_id === listFarmId) &&
+    (herdFilter === "all" ? true : herdFilter === "herd" ? inHerd(animal) : !inHerd(animal)),
   );
+  const visibleFarms = useQuery({ queryKey: ["operations", "farms"], queryFn: getFarms });
   const farms = useQuery({ queryKey: ["operations", "farms"], queryFn: getFarms, enabled: canManage });
   const [farmId, setFarmId] = useState("");
   const [earTag, setEarTag] = useState("");
@@ -182,6 +187,7 @@ export function HerdPanel() {
     </Stack></Paper></Collapse> : null}
     {animals.isError ? <Alert severity="error">{t("animals.loadError")}</Alert> : null}
     {animals.data?.length ? <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" role="group" aria-label={t("movements.filterLabel")}>{(["herd", "left", "all"] as const).map((value) => <Chip key={value} label={t(`movements.filter.${value}`, { count: value === "all" ? animals.data.length : animals.data.filter((animal) => (value === "herd") === inHerd(animal)).length })} color={herdFilter === value ? "primary" : "default"} onClick={() => setHerdFilter(value)} sx={{ minHeight: 36 }} />)}</Stack> : null}
+    <FarmFilterButtons farms={visibleFarms.data ?? []} value={listFarmId} onChange={setListFarmId} />
     <AnimalList animals={shownAnimals} />
     {animals.data?.length === 0 ? <Alert severity="info">{t("animals.empty")}</Alert> : null}
     {animals.data?.length && shownAnimals.length === 0 ? <Typography color="text.secondary">{t("movements.filterEmpty")}</Typography> : null}
