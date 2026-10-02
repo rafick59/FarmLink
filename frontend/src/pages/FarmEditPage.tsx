@@ -346,7 +346,7 @@ function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopo
                         </Box>
                         <Stack direction="row" spacing={0.5}>
                           <Button size="small" sx={{ minHeight: 44 }} variant={activeTarget === `gateway:${gateway.id}` ? "contained" : "outlined"} onClick={() => { setActiveTarget(`gateway:${gateway.id}`); setDrawingTarget(null); }}>{t("farmCreate.placeOnMap")}</Button>
-                          {gateways.length > 1 ? <Button size="small" sx={{ minHeight: 44 }} variant="text" color="error" onClick={() => { setGateways(gateways.filter((candidate) => candidate.id !== gateway.id)); setActiveTarget("farm"); }}>{t("common.remove")}</Button> : null}
+                          {gateways.length > 0 ? <Button size="small" sx={{ minHeight: 44 }} variant="text" color="error" onClick={() => { setGateways(gateways.filter((candidate) => candidate.id !== gateway.id)); setActiveTarget("farm"); }}>{t("common.remove")}</Button> : null}
                         </Stack>
                       </Stack>
                       <Grid container spacing={1}>

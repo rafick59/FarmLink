@@ -99,7 +99,8 @@ class FarmCreate(BaseModel):
     status: Literal["active", "inactive", "archived"] = "active"
     boundary: PolygonGeometry
     zones: list[FarmInitialZoneCreate] = Field(min_length=1)
-    lora_gateways: list[FarmInitialLoRaGatewayCreate] = Field(min_length=1)
+    # Optional for the prototype (the collars reach the PC over WiFi); kept for the Pi.
+    lora_gateways: list[FarmInitialLoRaGatewayCreate] = Field(default_factory=list)
 
 
 class FarmUpdate(BaseModel):
@@ -307,7 +308,7 @@ class FarmLayoutUpdate(BaseModel):
     postal_code: str | None = Field(default=None, max_length=40)
     boundary: PolygonGeometry
     zones: list[FarmLayoutZone] = Field(min_length=1)
-    lora_gateways: list[FarmLayoutGateway] = Field(min_length=1)
+    lora_gateways: list[FarmLayoutGateway] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def distinct(self) -> FarmLayoutUpdate:

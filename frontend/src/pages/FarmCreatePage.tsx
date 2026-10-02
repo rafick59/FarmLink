@@ -87,7 +87,8 @@ export function FarmCreatePage() {
   const [country, setCountry] = useState("");
   const [farmPoints, setFarmPoints] = useState<Point[]>([]);
   const [zones, setZones] = useState<DraftZone[]>(() => [newZone(1, t("farmCreate.zoneLabel", { number: 1 }))]);
-  const [gateways, setGateways] = useState<FarmDraftGateway[]>(() => [newGateway(1, t("farmCreate.gatewayLabel", { number: 1 }))]);
+  // No gateway by default: the prototype's collars reach the PC over WiFi (gateways come with the Pi).
+  const [gateways, setGateways] = useState<FarmDraftGateway[]>([]);
   const [undoStack, setUndoStack] = useState<DrawingSnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<DrawingSnapshot[]>([]);
   const [activeTarget, setActiveTarget] = useState<"farm" | string>("farm");
@@ -269,7 +270,7 @@ export function FarmCreatePage() {
                         </Box>
                         <Stack direction="row" spacing={0.5}>
                           <Button size="small" variant={activeTarget === `gateway:${gateway.id}` ? "contained" : "outlined"} onClick={() => { setActiveTarget(`gateway:${gateway.id}`); setDrawingTarget(null); }}>{t("farmCreate.placeOnMap")}</Button>
-                          {gateways.length > 1 ? <Button size="small" variant="text" color="error" onClick={() => { setGateways(gateways.filter((candidate) => candidate.id !== gateway.id)); setActiveTarget("farm"); }}>{t("common.remove")}</Button> : null}
+                          {gateways.length > 0 ? <Button size="small" variant="text" color="error" onClick={() => { setGateways(gateways.filter((candidate) => candidate.id !== gateway.id)); setActiveTarget("farm"); }}>{t("common.remove")}</Button> : null}
                         </Stack>
                       </Stack>
                       <Grid container spacing={1}>
