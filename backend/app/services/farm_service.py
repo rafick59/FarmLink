@@ -651,11 +651,6 @@ class FarmService:
             actor_role = await self._farm_role(farm_id, actor)
             if not can_remove_farm_member(actor_role, assignment.role_name):
                 raise PermissionDenied("Only the farm owner can remove this user")
-        if assignment.role_name == FARM_OWNER:
-            farm = await self.repository.get(farm_id)
-            if farm is not None and farm.owner_id == assignment.user_id:
-                farm.owner_id = None
-                farm.owner_name = None
         if not await self.permissions.has_role_on_other_farm(
             user_id, assignment.role_name, farm_id
         ):
@@ -672,6 +667,8 @@ class FarmService:
             details={"member": assignment.user.full_name, "member_role": assignment.role_name},
         )
         await self.session.delete(assignment)
+        await self.session.flush()
+        await self._refresh_principal_owner(farm_id)
         await self.session.commit()
 
     async def set_member_active(
@@ -693,6 +690,8 @@ class FarmService:
         if active and not assignment.active:
             await self._check_single_farm(user_id, farm_id, assignment.role_name)
         assignment.active = active
+        await self.session.flush()
+        await self._refresh_principal_owner(farm_id)
         await record_action(
             self.session,
             actor=actor,
@@ -704,6 +703,23 @@ class FarmService:
         )
         await self.session.commit()
         return self._member_from_assignment(assignment)
+
+    async def _refresh_principal_owner(self, farm_id: UUID) -> None:
+        """The owner shown on the farm stays one of its active owners (the latest named),
+        or none: the earlier owners keep their access until they are removed."""
+        farm = await self.repository.get(farm_id)
+        if farm is None:
+            return
+        owners = [
+            member
+            for member in await self.permissions.list_members(farm_id)
+            if member.role_name == FARM_OWNER and member.active
+        ]
+        if any(member.user_id == farm.owner_id for member in owners):
+            return
+        latest = max(owners, key=lambda member: member.created_at, default=None)
+        farm.owner_id = None if latest is None else latest.user_id
+        farm.owner_name = None if latest is None else latest.user.full_name
 
     async def _check_single_farm(self, user_id: UUID, farm_id: UUID, role_name: str) -> None:
         """Only an owner or a veterinarian works on several farms at once."""

@@ -252,3 +252,26 @@ async def test_the_owner_manages_every_role_but_never_names_an_owner(
         headers=owner,
     )
     assert promoted.status_code == 403
+
+
+async def test_the_farm_shows_an_active_owner_or_none(
+    api: AsyncClient, db: AsyncSession, setting: Setting, make_user: MakeUser
+) -> None:
+    admin = auth(await make_user(superuser=True))
+    first = await make_user(email="first-owner@test.farmpulse")
+    second = await make_user(email="second-owner@test.farmpulse")
+    first.full_name, second.full_name = "Premier propriétaire", "Second propriétaire"
+    await db.commit()
+    members = f"/farms/{setting.other.id}/members"
+    for account in (first, second):
+        named = await api.put(
+            members, json={"user_id": str(account.id), "role_name": "FARM_OWNER"}, headers=admin
+        )
+        assert named.status_code == 200, named.text
+    farm = (await api.get(f"/farms/{setting.other.id}", headers=admin)).json()
+    assert farm["owner_name"] == "Second propriétaire"  # the latest named is shown
+    # The shown owner leaves: another active owner is shown.
+    status = f"{members}/{second.id}/status"
+    assert (await api.patch(status, json={"active": False}, headers=admin)).status_code == 200
+    farm = (await api.get(f"/farms/{setting.other.id}", headers=admin)).json()
+    assert farm["owner_name"] != "Second propriétaire"
