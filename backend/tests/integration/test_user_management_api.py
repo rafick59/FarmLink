@@ -188,3 +188,67 @@ async def test_new_accounts_keep_their_phone_and_still_need_an_email(
         headers=auth(admin),
     )
     assert no_email.status_code == 422
+
+
+async def test_only_owners_and_veterinarians_work_on_several_farms(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    admin = auth(await make_user(superuser=True))
+    worker = await make_user("FARM_WORKER", setting.home)
+    vet = await make_user("VETERINARIAN", setting.home)
+    owner = await make_user("FARM_OWNER", setting.home)
+    members = f"/farms/{setting.other.id}/members"
+    for account, role, expected in (
+        (worker, "FARM_WORKER", 409),
+        (worker, "FARM_MANAGER", 409),
+        (vet, "VETERINARIAN", 200),
+        (owner, "FARM_OWNER", 200),
+    ):
+        answer = await api.put(
+            members, json={"user_id": str(account.id), "role_name": role}, headers=admin
+        )
+        assert answer.status_code == expected, (role, answer.text)
+    # Once removed from its farm, the worker may join another one.
+    home_members = f"/farms/{setting.home.id}/members/{worker.id}/status"
+    assert (await api.patch(home_members, json={"active": False}, headers=admin)).status_code == 200
+    moved = await api.put(
+        members, json={"user_id": str(worker.id), "role_name": "FARM_WORKER"}, headers=admin
+    )
+    assert moved.status_code == 200, moved.text
+
+
+async def test_the_owner_manages_every_role_but_never_names_an_owner(
+    api: AsyncClient, setting: Setting, make_user: MakeUser
+) -> None:
+    owner = auth(await make_user("FARM_OWNER", setting.home))
+    employees = f"/farms/{setting.home.id}/employees"
+    for number, role in enumerate(("VETERINARIAN", "READ_ONLY", "FARM_MANAGER")):
+        created = await api.post(
+            employees,
+            json={
+                "email": f"role-{number}@test.farmpulse",
+                "full_name": f"Compte {role}",
+                "password": "Bonjour-2026!",
+                "role_name": role,
+            },
+            headers=owner,
+        )
+        assert created.status_code == 201, (role, created.text)
+    refused = await api.post(
+        employees,
+        json={
+            "email": "second-owner@test.farmpulse",
+            "full_name": "Autre propriétaire",
+            "password": "Bonjour-2026!",
+            "role_name": "FARM_OWNER",
+        },
+        headers=owner,
+    )
+    assert refused.status_code == 403
+    manager_id = created.json()["user_id"]
+    promoted = await api.patch(
+        f"/farms/{setting.home.id}/members/{manager_id}",
+        json={"role_name": "FARM_OWNER"},
+        headers=owner,
+    )
+    assert promoted.status_code == 403

@@ -86,3 +86,19 @@ class FarmPermissionRepository:
             UserFarmPermission.farm_id != excluding_farm_id,
         )
         return await self.session.scalar(statement) is not None
+
+    async def other_single_farm_assignment(
+        self, user_id: UUID, excluding_farm_id: UUID, multi_farm_roles: frozenset[str]
+    ) -> UserFarmPermission | None:
+        """An active place on another farm with a role that works on one farm only."""
+        statement = (
+            select(UserFarmPermission)
+            .where(
+                UserFarmPermission.user_id == user_id,
+                UserFarmPermission.farm_id != excluding_farm_id,
+                UserFarmPermission.active.is_(True),
+                UserFarmPermission.role_name.not_in(multi_farm_roles),
+            )
+            .limit(1)
+        )
+        return await self.session.scalar(statement)

@@ -51,7 +51,7 @@ export async function createFarmEmployee(
     full_name: string;
     phone?: string | null;
     password: string;
-    role_name: "FARM_MANAGER" | "FARM_WORKER";
+    role_name: FarmMemberRole;
   },
 ): Promise<FarmMember> {
   const { data } = await axiosClient.post<FarmMember>(`/farms/${farmId}/employees`, payload);
@@ -64,7 +64,7 @@ export async function updateFarmMember(
   payload: {
     email?: string;
     full_name?: string;
-    role_name?: "FARM_MANAGER" | "FARM_WORKER";
+    role_name?: FarmMemberRole;
   },
 ): Promise<FarmMember> {
   const { data } = await axiosClient.patch<FarmMember>(

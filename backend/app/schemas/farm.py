@@ -207,13 +207,18 @@ class FarmEmployeeCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
     phone: str | None = Field(default=None, max_length=40)
     password: str = Field(min_length=8, max_length=128)
-    role_name: Literal["FARM_MANAGER", "FARM_WORKER"] = "FARM_WORKER"
+    # The owner creates every role but owner; an administrator also names owners.
+    role_name: Literal["FARM_OWNER", "FARM_MANAGER", "VETERINARIAN", "FARM_WORKER", "READ_ONLY"] = (
+        "FARM_WORKER"
+    )
 
 
 class FarmMemberUpdate(BaseModel):
     email: EmailStr | None = None
     full_name: str | None = Field(default=None, min_length=2, max_length=160)
-    role_name: Literal["FARM_MANAGER", "FARM_WORKER"] | None = None
+    role_name: (
+        Literal["FARM_OWNER", "FARM_MANAGER", "VETERINARIAN", "FARM_WORKER", "READ_ONLY"] | None
+    ) = None
 
 
 class FarmMemberPasswordUpdate(BaseModel):

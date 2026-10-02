@@ -116,9 +116,15 @@ def can_create_zones(user: UserLike, permission: FarmPermissionSnapshot | None) 
     return is_system_administrator(user) or bool(permission and permission.can_create_zones)
 
 
+# Roles an account may hold on several farms at once (an owner buys farms, a veterinarian
+# serves several); every other role works on one farm only.
+MULTI_FARM_ROLES = frozenset({FARM_OWNER, VETERINARIAN})
+
+
 def can_create_farm_member(actor_role: str, target_role: str) -> bool:
+    """The owner manages every role of the farm but owner (only an administrator names one)."""
     if actor_role == FARM_OWNER:
-        return target_role in {FARM_MANAGER, FARM_WORKER}
+        return target_role in {FARM_MANAGER, FARM_WORKER, VETERINARIAN, READ_ONLY}
     return actor_role == FARM_MANAGER and target_role == FARM_WORKER
 
 
@@ -151,7 +157,8 @@ def apply_role_profile(member: object, profile: FarmRoleProfile) -> None:
 
 
 def can_update_farm_member(actor_role: str, target_role: str) -> bool:
-    return actor_role == FARM_OWNER and target_role in {FARM_MANAGER, FARM_WORKER}
+    # A veterinarian's identity stays theirs: the account also serves other farms.
+    return actor_role == FARM_OWNER and target_role in {FARM_MANAGER, FARM_WORKER, READ_ONLY}
 
 
 def can_remove_farm_member(actor_role: str, target_role: str) -> bool:

@@ -6,6 +6,7 @@ from app.core.permissions import (
     FARM_MANAGER,
     FARM_OWNER,
     FARM_WORKER,
+    READ_ONLY,
     SYSTEM_ADMIN,
     VETERINARIAN,
     FarmPermissionSnapshot,
@@ -74,17 +75,23 @@ def test_owner_can_create_update_and_remove_managers_or_employees() -> None:
     assert not can_update_farm_member(FARM_OWNER, FARM_OWNER)
 
 
+def test_owner_also_adds_veterinarians_and_read_only_but_never_an_owner() -> None:
+    for role_name in (VETERINARIAN, READ_ONLY):
+        assert can_create_farm_member(FARM_OWNER, role_name)
+        assert can_remove_farm_member(FARM_OWNER, role_name)
+    assert can_update_farm_member(FARM_OWNER, READ_ONLY)
+    # A veterinarian's identity stays theirs (the account serves other farms too).
+    assert not can_update_farm_member(FARM_OWNER, VETERINARIAN)
+    assert not can_create_farm_member(FARM_OWNER, FARM_OWNER)
+
+
 def test_manager_can_create_employees_and_manage_allowed_passwords() -> None:
     assert can_create_farm_member(FARM_MANAGER, FARM_WORKER)
     assert not can_create_farm_member(FARM_MANAGER, FARM_MANAGER)
     assert not can_update_farm_member(FARM_MANAGER, FARM_WORKER)
     assert not can_remove_farm_member(FARM_MANAGER, FARM_WORKER)
-    assert can_change_farm_member_password(
-        FARM_MANAGER, FARM_MANAGER, changing_own_password=True
-    )
-    assert can_change_farm_member_password(
-        FARM_MANAGER, FARM_WORKER, changing_own_password=False
-    )
+    assert can_change_farm_member_password(FARM_MANAGER, FARM_MANAGER, changing_own_password=True)
+    assert can_change_farm_member_password(FARM_MANAGER, FARM_WORKER, changing_own_password=False)
     assert not can_change_farm_member_password(
         FARM_MANAGER, FARM_MANAGER, changing_own_password=False
     )

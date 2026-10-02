@@ -18,6 +18,7 @@ from app.core.exceptions import (
 )
 from app.core.permissions import (
     FARM_OWNER,
+    MULTI_FARM_ROLES,
     FarmPermissionSnapshot,
     apply_role_profile,
     can_change_farm_member_password,
@@ -448,6 +449,7 @@ class FarmService:
         user = await self.users.get_by_id(data.user_id)
         if user is None:
             raise ResourceNotFound("User not found")
+        await self._check_single_farm(user.id, farm_id, data.role_name)
         profile = farm_role_profile(data.role_name)
         role = (await self.roles.ensure_many([profile.role_name]))[0]
         if not any(existing_role.id == role.id for existing_role in user.roles):
@@ -560,6 +562,12 @@ class FarmService:
             actor_role = await self._farm_role(farm_id, actor)
             if not can_update_farm_member(actor_role, assignment.role_name):
                 raise PermissionDenied("Only the farm owner can update this user")
+            if data.role_name is not None and not can_create_farm_member(
+                actor_role, data.role_name
+            ):
+                raise PermissionDenied("You cannot give this role in the selected farm")
+        if data.role_name is not None and assignment.active:
+            await self._check_single_farm(user_id, farm_id, data.role_name)
 
         user = assignment.user
         before = {
@@ -682,6 +690,8 @@ class FarmService:
             actor_role = await self._farm_role(farm_id, actor)
             if not can_remove_farm_member(actor_role, assignment.role_name):
                 raise PermissionDenied("Only the farm owner can deactivate this user")
+        if active and not assignment.active:
+            await self._check_single_farm(user_id, farm_id, assignment.role_name)
         assignment.active = active
         await record_action(
             self.session,
@@ -694,6 +704,19 @@ class FarmService:
         )
         await self.session.commit()
         return self._member_from_assignment(assignment)
+
+    async def _check_single_farm(self, user_id: UUID, farm_id: UUID, role_name: str) -> None:
+        """Only an owner or a veterinarian works on several farms at once."""
+        if role_name in MULTI_FARM_ROLES:
+            return
+        other = await self.permissions.other_single_farm_assignment(
+            user_id, farm_id, MULTI_FARM_ROLES
+        )
+        if other is not None:
+            raise Conflict(
+                "This account already works on another farm: only an owner or a veterinarian "
+                "may be on several farms. Remove it from the other farm first."
+            )
 
     async def _role_or_none(self, farm_id: UUID, user: User) -> str | None:
         assignment = await self.permissions.get_assignment(user.id, farm_id)
