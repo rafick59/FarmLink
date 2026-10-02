@@ -243,27 +243,6 @@ async def test_a_new_gateway_needs_a_position(
     assert refused.status_code == 422 and "position on the map" in refused.text
 
 
-async def test_zones_keep_a_sector_of_this_farm(
-    api: AsyncClient, setting: Setting, make_user: MakeUser
-) -> None:
-    admin = auth(await make_user(superuser=True))
-    home = (
-        await api.post(f"/farms/{setting.home.id}/sectors", json={"name": "Nord"}, headers=admin)
-    ).json()
-    other = (
-        await api.post(f"/farms/{setting.other.id}/sectors", json={"name": "Sud"}, headers=admin)
-    ).json()
-    body = await current(api, setting.home.id, admin)
-    body["zones"][0]["sector_id"] = home["id"]
-    saved = await put(api, setting.home.id, body, admin)
-    assert saved.status_code == 200, saved.text
-    zones = (await api.get(f"/farms/{setting.home.id}/zones", headers=admin)).json()
-    assert home["id"] in {zone["sector_id"] for zone in zones}
-    body["zones"][0]["sector_id"] = other["id"]
-    refused = await put(api, setting.home.id, body, admin)
-    assert refused.status_code == 422 and "sector of this farm" in refused.text
-
-
 async def test_a_farm_works_without_any_lora_gateway(
     api: AsyncClient, setting: Setting, make_user: MakeUser
 ) -> None:

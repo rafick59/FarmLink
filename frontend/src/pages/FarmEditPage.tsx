@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { getFarm, getFarmZones, updateFarmLayout } from "../api/farmApi";
-import { getSectors, type Sector } from "../api/sectorsApi";
 import { BackIcon } from "../components/BackIcon";
 import {
   FarmBoundaryEditor,
@@ -25,7 +24,7 @@ import type { FarmLayoutPayload, FarmTopology, FarmZone, PolygonGeometry } from 
 
 type Point = [number, number];
 // `saved` is set for the zones and gateways already in the database (their id), new ones have none.
-type DraftZone = FarmDraftZone & { saved: boolean; zone_type: string; is_restricted: boolean; entry_alert_enabled: boolean; exit_alert_enabled: boolean; description: string | null; sector_id: string };
+type DraftZone = FarmDraftZone & { saved: boolean; zone_type: string; is_restricted: boolean; entry_alert_enabled: boolean; exit_alert_enabled: boolean; description: string | null };
 type DraftGateway = FarmDraftGateway & { saved: boolean; isActive: boolean; originalHardwareId: string; originalNetworkAddress: string };
 type DrawingSnapshot = {
   farmPoints: Point[];
@@ -82,18 +81,17 @@ export function FarmEditPage() {
   const administrator = Boolean(user?.is_superuser || user?.roles.some((role) => role.name === "SYSTEM_ADMIN"));
   const farm = useQuery({ queryKey: ["farm", farmId], queryFn: () => getFarm(farmId), enabled: administrator && Boolean(farmId) });
   const zones = useQuery({ queryKey: ["farm-zones", farmId], queryFn: () => getFarmZones(farmId), enabled: administrator && Boolean(farmId) });
-  const sectors = useQuery({ queryKey: ["sectors", farmId], queryFn: () => getSectors(farmId), enabled: administrator && Boolean(farmId) });
 
   if (!administrator) return <Container sx={{ py: 8 }}><Alert severity="error">{t("farmLayout.onlyAdmins")}</Alert></Container>;
-  if (farm.isError || zones.isError || sectors.isError) return <Container sx={{ py: 8 }}><Alert severity="error">{t("farmLayout.loadError")}</Alert></Container>;
-  if (!farm.data || !zones.data || !sectors.data) {
+  if (farm.isError || zones.isError) return <Container sx={{ py: 8 }}><Alert severity="error">{t("farmLayout.loadError")}</Alert></Container>;
+  if (!farm.data || !zones.data) {
     return <Container sx={{ py: 8 }}><Stack direction="row" spacing={1.5} alignItems="center"><CircularProgress size={22} /><Typography>{t("farmLayout.loading")}</Typography></Stack></Container>;
   }
   // Keyed by farm: another farm opened on the same page starts from its own values.
-  return <FarmLayoutEditor key={farm.data.id} farm={farm.data} zones={zones.data} sectors={sectors.data} />;
+  return <FarmLayoutEditor key={farm.data.id} farm={farm.data} zones={zones.data} />;
 }
 
-function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopology; zones: FarmZone[]; sectors: Sector[] }) {
+function FarmLayoutEditor({ farm, zones: savedZones }: { farm: FarmTopology; zones: FarmZone[] }) {
   const { t } = useTranslation();
   const { enumLabel } = useFormatters();
   const navigate = useNavigate();
@@ -115,7 +113,6 @@ function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopo
     entry_alert_enabled: zone.entry_alert_enabled,
     exit_alert_enabled: zone.exit_alert_enabled,
     description: zone.description,
-    sector_id: zone.sector_id ?? "",
     points: ringPoints(zone.boundary),
   })));
   const [gateways, setGateways] = useState<DraftGateway[]>(() => farm.lora_gateways.map((gateway) => ({
@@ -201,7 +198,7 @@ function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopo
   };
 
   const addZone = () => {
-    const zone: DraftZone = { id: newId("zone"), saved: false, name: t("farmCreate.zoneLabel", { number: zones.length + 1 }), zone_type: "PASTURE", is_restricted: false, entry_alert_enabled: true, exit_alert_enabled: true, description: null, sector_id: "", points: [] };
+    const zone: DraftZone = { id: newId("zone"), saved: false, name: t("farmCreate.zoneLabel", { number: zones.length + 1 }), zone_type: "PASTURE", is_restricted: false, entry_alert_enabled: true, exit_alert_enabled: true, description: null, points: [] };
     setZones([...zones, zone]);
     setActiveTarget(zone.id);
     setDrawingTarget(zone.id);
@@ -259,7 +256,6 @@ function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopo
         entry_alert_enabled: zone.entry_alert_enabled,
         exit_alert_enabled: zone.exit_alert_enabled,
         description: zone.description,
-        sector_id: zone.sector_id || null,
         boundary: polygon(zone.points),
       })),
       lora_gateways: gateways.map((gateway) => ({
@@ -318,7 +314,6 @@ function FarmLayoutEditor({ farm, zones: savedZones, sectors }: { farm: FarmTopo
                         </Stack>
                       </Stack>
                       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}><TextField label={t("common.zoneName")} value={zone.name} onChange={(event) => updateZone(zone.id, { name: event.target.value })} fullWidth /><FormControl fullWidth><InputLabel id={`zone-type-${zone.id}`}>{t("common.type")}</InputLabel><Select labelId={`zone-type-${zone.id}`} label={t("common.type")} value={zone.zone_type} onChange={(event) => updateZone(zone.id, { zone_type: event.target.value })}>{zoneTypes.map((type) => <MenuItem key={type} value={type}>{enumLabel("zoneType", type)}</MenuItem>)}</Select></FormControl></Stack>
-                      <TextField select fullWidth label={t("farmDetail.zoneSector")} value={zone.sector_id} onChange={(event) => updateZone(zone.id, { sector_id: event.target.value })}><MenuItem value=""><em>{t("farmDetail.noSector")}</em></MenuItem>{sectors.map((sector) => <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>)}</TextField>
                     </Stack>
                   </Paper>)}
                   <Typography variant="body2" color="text.secondary">{t("farmLayout.zoneRemoveHint")}</Typography>

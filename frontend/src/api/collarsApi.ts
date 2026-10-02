@@ -59,7 +59,6 @@ export type FarmCollar = {
   animal_label: string | null;
   zone_id: string | null;
   zone_name: string | null;
-  sector_id: string | null;
 };
 
 export async function getFarmCollars(farmId: string): Promise<FarmCollar[]> {

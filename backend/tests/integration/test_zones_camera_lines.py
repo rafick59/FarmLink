@@ -61,7 +61,7 @@ async def test_the_camera_service_reads_the_farm_zones(
     listed = await api.get(f"{INTERNAL}/farms/{farm}/zones", headers=service_token)
     assert listed.status_code == 200
     assert str(setting.zone.id) in {zone["id"] for zone in listed.json()}
-    assert set(listed.json()[0]) == {"id", "farm_id", "name", "zone_type", "sector_id"}
+    assert set(listed.json()[0]) == {"id", "farm_id", "name", "zone_type"}
 
     one = await api.get(f"{INTERNAL}/farms/{farm}/zones/{setting.zone.id}", headers=service_token)
     assert one.status_code == 200 and one.json()["name"] == setting.zone.name

@@ -100,7 +100,12 @@ async def test_internal_api_needs_the_service_token_and_the_right_farm(
     service = {"Authorization": f"Bearer {service_token}"}
     found = await api.get(url, headers=service)
     assert found.status_code == 200
-    assert found.json() == {"id": sector["id"], "farm_id": str(setting.home.id), "name": "Étable"}
+    assert found.json() == {
+        "id": sector["id"],
+        "farm_id": str(setting.home.id),
+        "name": "Étable",
+        "zone_id": None,
+    }
     other_farm = await api.get(
         f"{INTERNAL}/farms/{setting.other.id}/sectors/{sector['id']}", headers=service
     )

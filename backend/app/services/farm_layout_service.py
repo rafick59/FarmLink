@@ -65,7 +65,6 @@ ZONE_FIELDS = (
     "entry_alert_enabled",
     "exit_alert_enabled",
     "description",
-    "sector_id",
 )
 
 
@@ -118,6 +117,11 @@ class FarmLayoutService:
         for zone in removed_zones:
             if await self._has_history(ZONE_HISTORY, zone.id):
                 raise Conflict(f"Zone « {zone.name} » has history and cannot be deleted")
+            sectors = await self.farms.repository.sector_names_in_zone(zone.id)
+            if sectors:
+                raise Conflict(
+                    f"Zone « {zone.name} » holds sector(s): {', '.join(sectors)}; move them first"
+                )
             drawings = await camera_client.lines_using_zone(zone.id)
             if drawings:
                 used_by = ", ".join(f"{item['name']} ({item['camera']})" for item in drawings)
@@ -128,7 +132,6 @@ class FarmLayoutService:
                     f"Gateway « {gateway.name} » has already received data: deactivate it "
                     "instead of deleting it"
                 )
-        await self.farms.require_sectors_of_farm(farm_id, {zone.sector_id for zone in data.zones})
         taken = await self.session.scalar(
             select(func.count())
             .select_from(LoRaGateway)

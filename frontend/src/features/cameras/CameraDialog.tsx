@@ -63,16 +63,9 @@ export function CameraDialog({ open, farmId, sectors, zones, camera, defaultSect
     setResult(null);
   }, [open, camera, defaultSector, sectors]);
 
-  // A camera watching a zone that has a sector is in that sector (FarmLink decides it).
-  const watchedZone = zones.find((zone) => zone.id === form.zone_id);
-  const zoneSector = watchedZone?.sector_id ?? null;
   const set = (key: keyof CameraForm) => (event: { target: { value: string } }) => {
     const value = event.target.value;
-    setForm((current) => {
-      const next = { ...current, [key]: value };
-      const sector = key === "zone_id" ? zones.find((zone) => zone.id === value)?.sector_id : null;
-      return sector ? { ...next, sector_id: sector } : next;
-    });
+    setForm((current) => ({ ...current, [key]: value }));
     if (key.startsWith("rtsp") || key === "transport") setResult(null); // the test no longer applies
   };
 
@@ -116,8 +109,6 @@ export function CameraDialog({ open, farmId, sectors, zones, camera, defaultSect
           {field("sector_id", {
             select: true,
             required: true,
-            disabled: Boolean(zoneSector),
-            helperText: zoneSector && watchedZone ? t("cameras.help.sectorFromZone", { zone: watchedZone.name }) : undefined,
             children: sectors.map((sector) => (
               <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>
             )),

@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.farm import Farm, FarmStatus
 from app.models.infrastructure import LoRaGateway
+from app.models.sector import Sector
 from app.models.zone import FarmZone
 
 
@@ -104,7 +105,6 @@ class FarmRepository:
                 FarmZone.entry_alert_enabled,
                 FarmZone.exit_alert_enabled,
                 FarmZone.description,
-                FarmZone.sector_id,
                 ST_AsGeoJSON(FarmZone.boundary).label("boundary_geojson"),
             )
             .where(FarmZone.farm_id == farm_id)
@@ -125,7 +125,6 @@ class FarmRepository:
                 FarmZone.entry_alert_enabled,
                 FarmZone.exit_alert_enabled,
                 FarmZone.description,
-                FarmZone.sector_id,
                 ST_AsGeoJSON(FarmZone.boundary).label("boundary_geojson"),
             ).where(FarmZone.id == zone_id)
         )
@@ -145,3 +144,10 @@ class FarmRepository:
             select(LoRaGateway).where(LoRaGateway.zone_id == zone_id)
         )
         return list(result)
+
+    async def sector_names_in_zone(self, zone_id: UUID) -> list[str]:
+        """The sectors lying in a zone (a zone holding sectors is not deleted)."""
+        rows = await self.session.scalars(
+            select(Sector.name).where(Sector.zone_id == zone_id).order_by(Sector.name)
+        )
+        return list(rows)

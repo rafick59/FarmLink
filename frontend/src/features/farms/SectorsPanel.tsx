@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -21,6 +22,7 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { getFarmZones } from "../../api/farmApi";
 import { createSector, deleteSector, getSectors, updateSector, type Sector } from "../../api/sectorsApi";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 
@@ -31,7 +33,6 @@ function useSectorError() {
     if (axios.isAxiosError(error)) {
       const status = error.response?.status;
       const detail = String(error.response?.data?.detail ?? "");
-      if (status === 409 && /zone/i.test(detail)) return t("sectors.errors.hasZones", { count: Number(detail.match(/\d+/)?.[0] ?? 1) });
       if (status === 409 && /camera/i.test(detail)) return t("sectors.errors.hasCameras", { count: Number(detail.match(/\d+/)?.[0] ?? 1) });
       if (status === 409) return t("sectors.errors.duplicate");
       if (status === 503) return t("sectors.errors.cameraServiceDown");
@@ -42,20 +43,22 @@ function useSectorError() {
   };
 }
 
-function SectorDialog({ farmId, sector, open, onClose }: { farmId: string; sector: Sector | null; open: boolean; onClose: () => void }) {
+function SectorDialog({ farmId, sector, open, onClose, zones }: { farmId: string; sector: Sector | null; open: boolean; onClose: () => void; zones: Array<{ id: string; name: string }> }) {
   const { t } = useTranslation();
   const errorText = useSectorError();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [zoneId, setZoneId] = useState("");
   useEffect(() => {
     if (!open) return;
     setName(sector?.name ?? "");
     setDescription(sector?.description ?? "");
+    setZoneId(sector?.zone_id ?? "");
   }, [open, sector]);
   const save = useMutation({
     mutationFn: () => {
-      const payload = { name: name.trim(), description: description.trim() || null };
+      const payload = { name: name.trim(), description: description.trim() || null, zone_id: zoneId || null };
       return sector ? updateSector(sector.id, payload) : createSector(farmId, payload);
     },
     onSuccess: () => {
@@ -75,6 +78,10 @@ function SectorDialog({ farmId, sector, open, onClose }: { farmId: string; secto
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField label={t("sectors.name")} value={name} onChange={(event) => setName(event.target.value)} required autoFocus inputProps={{ maxLength: 120 }} helperText={t("sectors.nameHelp")} />
+            <TextField select label={t("sectors.zone")} value={zoneId} onChange={(event) => setZoneId(event.target.value)} helperText={t("sectors.zoneHelp")}>
+              <MenuItem value="">{t("sectors.noZone")}</MenuItem>
+              {zones.map((zone) => <MenuItem key={zone.id} value={zone.id}>{zone.name}</MenuItem>)}
+            </TextField>
             <TextField label={t("sectors.description")} value={description} onChange={(event) => setDescription(event.target.value)} multiline minRows={2} inputProps={{ maxLength: 2000 }} />
             {save.isError ? <Alert severity="error">{errorText(save.error)}</Alert> : null}
           </Stack>
@@ -96,6 +103,12 @@ export function SectorsPanel({ farmId, canEdit }: { farmId: string; canEdit: boo
   const errorText = useSectorError();
   const queryClient = useQueryClient();
   const sectors = useQuery({ queryKey: ["sectors", farmId], queryFn: () => getSectors(farmId) });
+  const zones = useQuery({ queryKey: ["farm-zones", farmId], queryFn: () => getFarmZones(farmId) });
+  // A zone holds its sectors: one group per zone (in the zones' order), then those in no zone.
+  const groups = [
+    ...(zones.data ?? []).map((zone) => ({ id: zone.id, name: zone.name, sectors: (sectors.data ?? []).filter((sector) => sector.zone_id === zone.id) })),
+    { id: "", name: t("sectors.noZone"), sectors: (sectors.data ?? []).filter((sector) => !sector.zone_id || !(zones.data ?? []).some((zone) => zone.id === sector.zone_id)) },
+  ].filter((group) => group.sectors.length > 0 || group.id !== "");
   const [editing, setEditing] = useState<Sector | null | undefined>(undefined); // undefined = closed
   const [removing, setRemoving] = useState<Sector | null>(null);
   const remove = useMutation({
@@ -123,26 +136,32 @@ export function SectorsPanel({ farmId, canEdit }: { farmId: string; canEdit: boo
         {sectors.isError ? <Alert severity="error">{t("sectors.loadError")}</Alert> : null}
         {sectors.data?.length === 0 ? <Typography color="text.secondary">{t("sectors.empty")}</Typography> : null}
         {remove.isError ? <Alert severity="error" onClose={() => remove.reset()}>{errorText(remove.error)}</Alert> : null}
-        {(sectors.data ?? []).map((sector) => (
-          <Stack key={sector.id} direction="row" alignItems="center" spacing={1} sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
-            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Typography fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{sector.name}</Typography>
-              {sector.description ? <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{sector.description}</Typography> : null}
-            </Box>
-            {canEdit ? (
-              <>
-                <IconButton aria-label={t("sectors.editOne", { name: sector.name })} onClick={() => setEditing(sector)} sx={{ width: 44, height: 44 }}>
-                  <EditOutlinedIcon />
-                </IconButton>
-                <IconButton aria-label={t("sectors.deleteOne", { name: sector.name })} color="error" onClick={() => setRemoving(sector)} sx={{ width: 44, height: 44 }}>
-                  <DeleteOutlineIcon />
-                </IconButton>
-              </>
-            ) : null}
-          </Stack>
-        ))}
+        {sectors.data && zones.data ? groups.map((group) => (
+          <Box key={group.id || "none"} sx={{ borderTop: 1, borderColor: "divider", pt: 1 }}>
+            <Typography variant="subtitle1" component="h3" fontWeight={800}>{group.id ? t("sectors.inZone", { name: group.name }) : group.name}</Typography>
+            {group.sectors.length === 0 ? <Typography variant="body2" color="text.secondary">{t("sectors.zoneEmpty")}</Typography> : null}
+            {group.sectors.map((sector) => (
+              <Stack key={sector.id} direction="row" alignItems="center" spacing={1} sx={{ py: 0.75, pl: { xs: 1, sm: 2 } }}>
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                  <Typography fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{sector.name}</Typography>
+                  {sector.description ? <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{sector.description}</Typography> : null}
+                </Box>
+                {canEdit ? (
+                  <>
+                    <IconButton aria-label={t("sectors.editOne", { name: sector.name })} onClick={() => setEditing(sector)} sx={{ width: 44, height: 44 }}>
+                      <EditOutlinedIcon />
+                    </IconButton>
+                    <IconButton aria-label={t("sectors.deleteOne", { name: sector.name })} color="error" onClick={() => setRemoving(sector)} sx={{ width: 44, height: 44 }}>
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  </>
+                ) : null}
+              </Stack>
+            ))}
+          </Box>
+        )) : null}
       </Stack>
-      <SectorDialog farmId={farmId} sector={editing ?? null} open={editing !== undefined} onClose={() => setEditing(undefined)} />
+      <SectorDialog farmId={farmId} sector={editing ?? null} open={editing !== undefined} onClose={() => setEditing(undefined)} zones={zones.data ?? []} />
       <ConfirmDialog
         open={Boolean(removing)}
         title={t("sectors.deleteTitle")}

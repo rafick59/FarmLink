@@ -6,7 +6,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from geoalchemy2.functions import ST_GeomFromGeoJSON, ST_SetSRID
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +32,6 @@ from app.core.permissions import (
 from app.core.security import get_password_hash
 from app.models.farm import Farm, FarmStatus, UserFarmPermission
 from app.models.infrastructure import LoRaGateway
-from app.models.sector import Sector
 from app.models.user import User
 from app.models.zone import FarmZone
 from app.repositories.farm_permission_repository import FarmPermissionRepository
@@ -269,10 +267,8 @@ class FarmService:
 
     async def create_zone(self, farm_id: UUID, data: FarmZoneCreate, user: User) -> FarmZoneRead:
         self._require_zone_editor(user, await self._require_farm_access(farm_id, user))
-        await self.require_sectors_of_farm(farm_id, {data.sector_id})
         zone = FarmZone(
             farm_id=farm_id,
-            sector_id=data.sector_id,
             name=data.name.strip(),
             code=self._generated_identifier("ZONE"),
             zone_type=data.zone_type,
@@ -383,8 +379,6 @@ class FarmService:
             raise ResourceNotFound("Zone not found")
         self._require_zone_editor(user, await self._require_farm_access(zone.farm_id, user))
         values = data.model_dump(exclude_unset=True)
-        if values.get("sector_id"):
-            await self.require_sectors_of_farm(zone.farm_id, {values["sector_id"]})
         for field, value in values.items():
             if field == "boundary" and data.boundary is not None:
                 # The validated polygon (model_dump turned it into a plain dict).
@@ -416,6 +410,9 @@ class FarmService:
             raise SpatialRuleViolation("Every farm must keep at least one zone")
         # A camera's crossing line or place may use this zone: refused while one does,
         # and when the camera service cannot say.
+        sectors = await self.repository.sector_names_in_zone(zone.id)
+        if sectors:
+            raise Conflict(f"Zone holds sector(s): {', '.join(sectors)}; move them first")
         drawings = await camera_client.lines_using_zone(zone.id)
         if drawings:
             used_by = ", ".join(f"{item['name']} ({item['camera']})" for item in drawings)
@@ -751,19 +748,6 @@ class FarmService:
     ) -> None:
         apply_role_profile(assignment, profile)
 
-    async def require_sectors_of_farm(self, farm_id: UUID, sector_ids: set[UUID | None]) -> None:
-        """Every sector given (None: no sector) is a sector of this farm."""
-        wanted = {sector_id for sector_id in sector_ids if sector_id is not None}
-        if not wanted:
-            return
-        found = set(
-            await self.session.scalars(
-                select(Sector.id).where(Sector.id.in_(wanted), Sector.farm_id == farm_id)
-            )
-        )
-        if found != wanted:
-            raise SpatialRuleViolation("The sector of a zone must be a sector of this farm")
-
     async def _require_farm_access(
         self, farm_id: UUID, user: User
     ) -> FarmPermissionSnapshot | None:
@@ -846,7 +830,6 @@ class FarmService:
             exit_alert_enabled=row["exit_alert_enabled"],
             description=row["description"],
             boundary=PolygonGeometry.model_validate(json.loads(row["boundary_geojson"])),
-            sector_id=row["sector_id"],
         )
 
     @staticmethod

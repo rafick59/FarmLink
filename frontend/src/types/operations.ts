@@ -62,8 +62,6 @@ export type FarmZone = {
   exit_alert_enabled: boolean;
   description: string | null;
   boundary: PolygonGeometry;
-  /** The sector of the farm it belongs to (null: none). */
-  sector_id?: string | null;
 };
 
 export type FarmZoneCreate = {
@@ -74,7 +72,6 @@ export type FarmZoneCreate = {
   exit_alert_enabled: boolean;
   description?: string;
   boundary: PolygonGeometry;
-  sector_id?: string | null;
 };
 
 export type FarmZoneUpdate = {
@@ -85,7 +82,6 @@ export type FarmZoneUpdate = {
   exit_alert_enabled?: boolean;
   description?: string;
   boundary?: PolygonGeometry;
-  sector_id?: string | null;
 };
 
 /** The full edit of a farm (platform administrator): an item without id is new, an existing
@@ -99,7 +95,7 @@ export type FarmLayoutPayload = {
   country: string | null;
   postal_code: string | null;
   boundary: PolygonGeometry;
-  zones: Array<Omit<FarmZoneCreate, "description" | "sector_id"> & { id: string | null; description: string | null; sector_id: string | null }>;
+  zones: Array<Omit<FarmZoneCreate, "description"> & { id: string | null; description: string | null }>;
   lora_gateways: Array<{
     id: string | null;
     name: string;

@@ -1,5 +1,6 @@
-"""A map zone may belong to one sector of its farm (optional); a sector holding zones is not
-deleted, and the camera service learns the zone's sector."""
+"""A zone of the farm map holds sectors (zone « Étable » → « Bâtiment A », « Bâtiment B »):
+a sector lies in a zone of its own farm, a zone holding sectors is not deleted, and the
+camera service learns the sector's zone."""
 
 from __future__ import annotations
 
@@ -33,79 +34,80 @@ def service_token() -> Iterator[str]:
     settings.INTERNAL_SERVICE_TOKEN = previous
 
 
-async def new_sector(api: AsyncClient, farm_id, headers, name: str) -> dict:
-    response = await api.post(f"/farms/{farm_id}/sectors", json={"name": name}, headers=headers)
+async def new_sector(api: AsyncClient, farm_id, headers, name: str, zone_id=None) -> dict:
+    body = {"name": name, "zone_id": None if zone_id is None else str(zone_id)}
+    response = await api.post(f"/farms/{farm_id}/sectors", json=body, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
 
 
-async def test_a_zone_joins_and_leaves_one_sector(
+async def test_a_zone_holds_several_sectors(
     api: AsyncClient, setting: Setting, make_user: MakeUser
 ) -> None:
     owner = auth(await make_user("FARM_OWNER", setting.home))
-    barn = await new_sector(api, setting.home.id, owner, "Bâtiment A")
-    url = f"/zones/{setting.zone.id}"
-    assert (await api.get(url, headers=owner)).json()["sector_id"] is None
-
-    joined = await api.patch(url, json={"sector_id": barn["id"]}, headers=owner)
-    assert joined.status_code == 200, joined.text
-    assert joined.json()["sector_id"] == barn["id"]
-    listed = (await api.get(f"/farms/{setting.home.id}/zones", headers=owner)).json()
-    assert {zone["id"]: zone["sector_id"] for zone in listed}[str(setting.zone.id)] == barn["id"]
-
-    renamed = await api.patch(url, json={"name": "Étable nord"}, headers=owner)
-    assert renamed.json()["sector_id"] == barn["id"]  # unchanged when not sent
-    left = await api.patch(url, json={"sector_id": None}, headers=owner)
-    assert left.json()["sector_id"] is None
+    first = await new_sector(api, setting.home.id, owner, "Bâtiment A", setting.zone.id)
+    second = await new_sector(api, setting.home.id, owner, "Bâtiment B", setting.zone.id)
+    assert first["zone_id"] == second["zone_id"] == str(setting.zone.id)
+    listed = (await api.get(f"/farms/{setting.home.id}/sectors", headers=owner)).json()
+    in_zone = {sector["name"] for sector in listed if sector["zone_id"] == str(setting.zone.id)}
+    assert {"Bâtiment A", "Bâtiment B"} <= in_zone
+    moved = await api.patch(f"/sectors/{first['id']}", json={"zone_id": None}, headers=owner)
+    assert moved.status_code == 200 and moved.json()["zone_id"] is None
+    renamed = await api.patch(f"/sectors/{second['id']}", json={"name": "Bât. B"}, headers=owner)
+    assert renamed.json()["zone_id"] == str(setting.zone.id)  # unchanged when not sent
 
 
-async def test_the_sector_must_be_on_the_same_farm(
+async def test_the_zone_must_be_on_the_same_farm(
     api: AsyncClient, setting: Setting, make_user: MakeUser
 ) -> None:
     owner = auth(await make_user("FARM_OWNER", setting.home))
-    neighbour = auth(await make_user("FARM_OWNER", setting.other))
-    elsewhere = await new_sector(api, setting.other.id, neighbour, "Bâtiment voisin")
-    refused = await api.patch(
-        f"/zones/{setting.zone.id}", json={"sector_id": elsewhere["id"]}, headers=owner
+    admin = auth(await make_user(superuser=True))
+    elsewhere = (await api.get(f"/farms/{setting.other.id}/zones", headers=admin)).json()[0]
+    refused = await api.post(
+        f"/farms/{setting.home.id}/sectors",
+        json={"name": "Hors ferme", "zone_id": elsewhere["id"]},
+        headers=owner,
     )
-    assert refused.status_code == 422 and "sector of this farm" in refused.text
+    assert refused.status_code == 404
 
 
-async def test_a_sector_holding_zones_is_not_deleted(
+async def test_a_zone_holding_sectors_is_not_deleted(
     api: AsyncClient, setting: Setting, make_user: MakeUser
 ) -> None:
     owner = auth(await make_user("FARM_OWNER", setting.home))
-    barn = await new_sector(api, setting.home.id, owner, "Bâtiment B")
-    await api.patch(f"/zones/{setting.zone.id}", json={"sector_id": barn["id"]}, headers=owner)
-    refused = await api.delete(f"/sectors/{barn['id']}", headers=owner)
-    assert refused.status_code == 409 and "zone(s) still in this sector" in refused.text
-    await api.patch(f"/zones/{setting.zone.id}", json={"sector_id": None}, headers=owner)
-    assert (await api.delete(f"/sectors/{barn['id']}", headers=owner)).status_code == 204
+    admin = auth(await make_user(superuser=True))
+    zone = await api.post(
+        f"/farms/{setting.home.id}/zones",
+        json={
+            **{
+                key: value
+                for key, value in (await api.get(f"/zones/{setting.zone.id}", headers=admin))
+                .json()
+                .items()
+                if key in {"zone_type", "boundary"}
+            },
+            "name": "Zone à vider",
+        },
+        headers=admin,
+    )
+    if zone.status_code != 201:  # the seeded zone fills the farm: use it instead
+        zone_id = setting.zone.id
+    else:
+        zone_id = zone.json()["id"]
+    sector = await new_sector(api, setting.home.id, owner, "Bâtiment D", zone_id)
+    refused = await api.delete(f"/zones/{zone_id}", headers=admin)
+    assert refused.status_code == 409 and "Bâtiment D" in refused.text
+    await api.patch(f"/sectors/{sector['id']}", json={"zone_id": None}, headers=owner)
+    assert (await api.delete(f"/sectors/{sector['id']}", headers=owner)).status_code == 204
 
 
-async def test_the_camera_service_learns_the_zone_sector(
+async def test_the_camera_service_learns_the_sector_zone(
     api: AsyncClient, setting: Setting, make_user: MakeUser, service_token: str
 ) -> None:
     owner = auth(await make_user("FARM_OWNER", setting.home))
-    barn = await new_sector(api, setting.home.id, owner, "Bâtiment C")
-    await api.patch(f"/zones/{setting.zone.id}", json={"sector_id": barn["id"]}, headers=owner)
+    barn = await new_sector(api, setting.home.id, owner, "Bâtiment C", setting.zone.id)
     service = {"Authorization": f"Bearer {service_token}"}
-    zone = await api.get(
-        f"{INTERNAL}/farms/{setting.home.id}/zones/{setting.zone.id}", headers=service
+    sector = await api.get(
+        f"{INTERNAL}/farms/{setting.home.id}/sectors/{barn['id']}", headers=service
     )
-    assert zone.status_code == 200 and zone.json()["sector_id"] == barn["id"]
-
-
-async def test_a_zone_outline_and_sector_are_changed_together(
-    api: AsyncClient, setting: Setting, make_user: MakeUser
-) -> None:
-    owner = auth(await make_user("FARM_OWNER", setting.home))
-    barn = await new_sector(api, setting.home.id, owner, "Bâtiment D")
-    zone = (await api.get(f"/zones/{setting.zone.id}", headers=owner)).json()
-    changed = await api.patch(
-        f"/zones/{setting.zone.id}",
-        json={"boundary": zone["boundary"], "sector_id": barn["id"], "name": "Étable sud"},
-        headers=owner,
-    )
-    assert changed.status_code == 200, changed.text
-    assert (changed.json()["name"], changed.json()["sector_id"]) == ("Étable sud", barn["id"])
+    assert sector.status_code == 200 and sector.json()["zone_id"] == str(setting.zone.id)

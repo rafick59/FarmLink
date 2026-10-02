@@ -156,8 +156,6 @@ class FarmTopologyRead(FarmRead):
 class FarmZoneCreate(FarmZoneFields):
     """Codes are generated server-side for zones added after a farm exists."""
 
-    sector_id: UUID | None = None  # one sector of this farm, or none
-
 
 class FarmZoneUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
@@ -180,7 +178,6 @@ class FarmZoneUpdate(BaseModel):
     exit_alert_enabled: bool | None = None
     description: str | None = Field(default=None, max_length=2000)
     boundary: PolygonGeometry | None = None
-    sector_id: UUID | None = None  # sent as null: the zone leaves its sector
 
 
 class FarmZoneRead(BaseModel):
@@ -194,7 +191,6 @@ class FarmZoneRead(BaseModel):
     exit_alert_enabled: bool = True
     description: str | None = None
     boundary: PolygonGeometry
-    sector_id: UUID | None = None
 
 
 class FarmMemberAssign(BaseModel):
@@ -273,14 +269,11 @@ class InternalZone(BaseModel):
     farm_id: UUID
     name: str
     zone_type: str
-    sector_id: UUID | None = None
 
 
 class FarmLayoutZone(FarmZoneFields):
     """A zone in the full edit of a farm: with its id when it already exists, without for a
     new one. A zone of the farm missing from the list is deleted."""
-
-    sector_id: UUID | None = None
 
     id: UUID | None = None
 

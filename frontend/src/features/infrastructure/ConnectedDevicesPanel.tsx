@@ -82,13 +82,15 @@ export function ConnectedDevicesPanel() {
   const sectorName = new Map((sectors.data ?? []).map((sector) => [sector.id, sector.name]));
   const words = searchable(search).split(/\s+/).filter(Boolean);
   const matches = (text: string) => words.every((word) => searchable(text).includes(word));
-  const keep = (connection: Connection, sector: string | null, text: string) =>
-    (state === "all" || state === connection) && (!sectorId || sector === sectorId) && matches(text);
+  // A sector lies in a zone: a cow's collar belongs to the sector's zone, a camera to its sector.
+  const sectorZone = (sectors.data ?? []).find((sector) => sector.id === sectorId)?.zone_id ?? null;
+  const keep = (connection: Connection, inSector: boolean, text: string) =>
+    (state === "all" || state === connection) && (!sectorId || inSector) && matches(text);
 
   const shownCollars = (collars.data ?? []).filter((collar) =>
-    keep(collarConnection(collar), collar.sector_id, [collar.identifier, collar.animal_label, collar.zone_name].join(" ")));
+    keep(collarConnection(collar), Boolean(sectorZone) && collar.zone_id === sectorZone, [collar.identifier, collar.animal_label, collar.zone_name].join(" ")));
   const shownCameras = (cameras.data ?? []).filter((camera) =>
-    keep(cameraConnection(camera), camera.sector_id, [camera.nom, camera.emplacement, sectorName.get(camera.sector_id)].join(" ")));
+    keep(cameraConnection(camera), camera.sector_id === sectorId, [camera.nom, camera.emplacement, sectorName.get(camera.sector_id)].join(" ")));
   const count = (connections: Connection[]) => ({
     online: connections.filter((value) => value === "online").length,
     total: connections.length,
@@ -145,7 +147,6 @@ export function ConnectedDevicesPanel() {
             details={[
               collar.animal_label ? null : t("devices.noCow"),
               collar.zone_name ? t("devices.zone", { name: collar.zone_name }) : null,
-              collar.sector_id && sectorName.get(collar.sector_id) ? t("devices.inSector", { name: sectorName.get(collar.sector_id) }) : null,
               collar.battery_percent == null ? null : t("devices.battery", { value: Math.round(collar.battery_percent) }),
             ]}
             lastSeen={collar.last_seen_at}

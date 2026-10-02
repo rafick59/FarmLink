@@ -36,8 +36,13 @@ class SectorService:
     async def create(self, farm_id: UUID, data: SectorCreate, user: User) -> Sector:
         await self._require_editor(farm_id, user)
         await self._check_name(farm_id, data.name)
+        await self._check_zone(farm_id, data.zone_id)
         sector = Sector(
-            farm_id=farm_id, name=data.name, description=data.description, created_by=user.id
+            farm_id=farm_id,
+            name=data.name,
+            description=data.description,
+            zone_id=data.zone_id,
+            created_by=user.id,
         )
         self.session.add(sector)
         await self.session.flush()
@@ -60,9 +65,11 @@ class SectorService:
         changes = data.model_dump(exclude_unset=True)
         if changes.get("name") and changes["name"] != sector.name:
             await self._check_name(sector.farm_id, changes["name"])
+        if "zone_id" in changes:
+            await self._check_zone(sector.farm_id, changes["zone_id"])
         before = snapshot(sector, changes.keys())
         for field, value in changes.items():
-            if value is not None or field == "description":
+            if value is not None or field in {"description", "zone_id"}:
                 setattr(sector, field, value)
         await record_action(
             self.session,
@@ -81,13 +88,6 @@ class SectorService:
         """Refused while cameras are in it — and when the camera service cannot say."""
         sector = await self._get(sector_id)
         await self._require_editor(sector.farm_id, user)
-        zones = await self.session.scalar(
-            select(func.count()).select_from(FarmZone).where(FarmZone.sector_id == sector.id)
-        )
-        if zones:
-            raise Conflict(
-                f"{zones} zone(s) still in this sector: move them to another sector first"
-            )
         count = await camera_client.cameras_in_sector(sector.id)
         if count:
             raise Conflict(f"{count} camera(s) still in this sector: move or delete them first")
@@ -125,6 +125,14 @@ class SectorService:
     async def _require_editor(self, farm_id: UUID, user: User) -> None:
         if await self.members.member_role(farm_id, user) not in EDITORS:
             raise PermissionDenied("Only the owner changes the sectors of the farm")
+
+    async def _check_zone(self, farm_id: UUID, zone_id: UUID | None) -> None:
+        """A sector lies in a zone of its own farm (or in none yet)."""
+        if zone_id is None:
+            return
+        zone = await self.session.get(FarmZone, zone_id)
+        if zone is None or zone.farm_id != farm_id:
+            raise ResourceNotFound("This zone is not on the farm")
 
     async def _check_name(self, farm_id: UUID, name: str) -> None:
         taken = await self.session.scalar(

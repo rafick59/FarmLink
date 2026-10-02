@@ -16,6 +16,9 @@ export function zoneDeleteMessage(error: unknown, t: TFunction): string {
     if (status === 409 && detail.includes("camera drawing")) {
       return t("farmDetail.zoneUsedByLines", { lines: cameraUsesText(detail.split(": ").slice(1).join(": "), t) });
     }
+    if (status === 409 && detail.includes("holds sector")) {
+      return t("farmDetail.zoneHoldsSectors", { sectors: detail.split(": ").slice(1).join(": ").split(";")[0] });
+    }
     if (status === 503) return t("farmDetail.zoneCameraServiceDown");
     if (status === 422) return t("farmDetail.zoneDeleteError");
   }

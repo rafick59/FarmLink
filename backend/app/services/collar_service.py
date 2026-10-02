@@ -274,7 +274,6 @@ class CollarService:
                 animal_label=None if animal is None else animal.name or animal.ear_tag,
                 zone_id=None if zone is None else zone.id,
                 zone_name=None if zone is None else zone.name,
-                sector_id=None if zone is None else zone.sector_id,
             )
             for device, animal, zone in await self.repository.farm_collars(farm_id)
         ]

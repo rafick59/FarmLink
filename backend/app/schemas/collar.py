@@ -130,7 +130,6 @@ class FarmCollarRead(BaseModel):
     animal_label: str | None
     zone_id: UUID | None
     zone_name: str | None
-    sector_id: UUID | None
 
 
 class FarmCollarUpdate(BaseModel):

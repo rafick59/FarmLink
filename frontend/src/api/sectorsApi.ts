@@ -5,11 +5,13 @@ export type Sector = {
   farm_id: string;
   name: string;
   description: string | null;
+  /** The zone of the farm map it lies in (a zone holds several sectors). */
+  zone_id: string | null;
   created_at: string;
   updated_at: string;
 };
 
-export type SectorPayload = { name: string; description: string | null };
+export type SectorPayload = { name: string; description: string | null; zone_id: string | null };
 
 export async function getSectors(farmId: string): Promise<Sector[]> {
   const { data } = await axiosClient.get<Sector[]>(`/farms/${farmId}/sectors`);
