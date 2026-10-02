@@ -5,6 +5,7 @@ from app.api.routes import (
     auth,
     business,
     calendar,
+    collars,
     documents,
     farms,
     health_records,
@@ -48,6 +49,7 @@ api_router.include_router(calendar.router, tags=["calendar"])
 api_router.include_router(tasks.router, tags=["tasks"])
 api_router.include_router(notifications.router, tags=["notifications"])
 api_router.include_router(sectors.router, tags=["sectors"])
+api_router.include_router(collars.router, tags=["collars"])
 api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
 api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
 api_router.include_router(map_backgrounds.router, tags=["map-background"])

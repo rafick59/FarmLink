@@ -72,6 +72,18 @@ export function useFormatters() {
       numberingSystem: "latn",
     }).format(typeof value === "string" ? new Date(value) : value);
 
+  /** Graduations des courbes : « 14:30 » sur 24 h, « 03/10 14h » sur 7 jours (fuseau de la ferme). */
+  const formatAxisTime = (value: Date, withDay: boolean) =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone,
+      day: withDay ? "2-digit" : undefined,
+      month: withDay ? "2-digit" : undefined,
+      hour: "2-digit",
+      minute: withDay ? undefined : "2-digit",
+      hourCycle: "h23",
+      numberingSystem: "latn",
+    }).format(value);
+
   /** Date seule (ex. date de naissance « 2024-03-12 ») affichée jj/mm/aaaa, sans décalage de fuseau. */
   const formatDate = (isoDate: string) => {
     const { year, month, day } = parseIsoDate(isoDate);
@@ -107,5 +119,5 @@ export function useFormatters() {
   /** Race : libellé traduit pour un code de la liste, nom saisi tel quel sinon. */
   const breedLabel = (breed: string) => translate(`enums.breed.${breed}`, { defaultValue: breed });
 
-  return { formatDateTime, formatTime, formatDate, formatAge, todayIsoDate, enumLabel, breedLabel };
+  return { formatDateTime, formatTime, formatAxisTime, formatDate, formatAge, todayIsoDate, enumLabel, breedLabel };
 }

@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { getDashboardSummary, getFarms } from "../api/operationsApi";
+import { HerdCollarPanel } from "../features/dashboard/HerdCollarPanel";
 import { getFarmSiteStatus, setFarmSite } from "../api/siteApi";
 import { getSyncStatus } from "../api/syncApi";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
@@ -100,6 +101,7 @@ export function DashboardPage() {
             ))}
           </Grid>
         ) : null}
+        <HerdCollarPanel />
         {administrator && siteStatus.data?.deployment_role === "farm" ? (
           <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
             <Stack spacing={2}>

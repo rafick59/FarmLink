@@ -2,6 +2,7 @@ from app.database.base import Base
 from app.models.animal import Animal, Esp32Device
 from app.models.audit_log import AuditLog
 from app.models.business import Alert, AnimalWeight, HealthRecord, MilkProduction, ReproductionEvent
+from app.models.collar import CollarEvent, CollarReport
 from app.models.document import Document, DocumentCounter
 from app.models.farm import Farm, UserFarmPermission
 from app.models.health_records import (
@@ -41,6 +42,8 @@ from app.models.veterinary import (
 from app.models.zone import FarmZone
 
 __all__ = [
+    "CollarEvent",
+    "CollarReport",
     "Notification",
     "PushSubscription",
     "FarmTask",

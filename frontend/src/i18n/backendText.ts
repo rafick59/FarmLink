@@ -66,6 +66,11 @@ const alertTitles = {
   "Animal entered a restricted zone": "alertText.restrictedZone",
   "Cross-farm IoT message rejected": "alertText.crossFarm",
   "Tracker battery needs attention": "alertText.lowBattery",
+  "Long stillness": "alertText.collarStillness",
+  "Shock or fall": "alertText.collarFall",
+  Agitation: "alertText.collarAgitation",
+  "Repeated lying down": "alertText.collarRepeatedLying",
+  "Collar removed or loose": "alertText.collarOff",
 } as const;
 
 const alertMessages: Array<[RegExp, string]> = [
@@ -76,6 +81,12 @@ const alertMessages: Array<[RegExp, string]> = [
     "alertText.crossFarmMessage",
   ],
   [/^The demonstration tracker battery is below the preferred threshold\.$/, "alertText.lowBatteryMessage"],
+  // The collar's immediate alerts (backend collar_service.anomaly_message).
+  [/^(?<tag>.+): no movement for (?<value>\d+) min\.$/, "alertText.collarStillnessMessage"],
+  [/^(?<tag>.+): shock of (?<value>[\d.]+) g\.$/, "alertText.collarFallMessage"],
+  [/^(?<tag>.+): agitation level (?<value>\d+)\/255\.$/, "alertText.collarAgitationMessage"],
+  [/^(?<tag>.+): lay down (?<value>\d+) times in a short time\.$/, "alertText.collarRepeatedLyingMessage"],
+  [/^(?<tag>.+): the collar seems removed or badly placed\.$/, "alertText.collarOffMessage"],
 ];
 
 export function translateAlertTitle(t: TFunction, title: string) {

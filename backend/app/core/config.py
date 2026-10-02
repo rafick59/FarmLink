@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # the camera service calls /internal/* with this token.
     CAMERA_SERVICE_URL: str | None = "http://localhost:8100"
     INTERNAL_SERVICE_TOKEN: str | None = None
+    # The key every ESP32 collar sends (X-Collar-Token) with its reports over WiFi.
+    # Not set → the collars' messages are refused (503).
+    COLLAR_INGEST_TOKEN: str | None = None
     # NATS (bus between the farm services): the camera notifier's notifications (entrée /
     # sortie) are read here and delivered to the people. Not set → nothing is read.
     NATS_URL: str | None = None

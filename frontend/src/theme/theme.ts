@@ -7,6 +7,8 @@ declare module "@mui/material/styles" {
       earth: string;
       warm: string;
     };
+    // Chart series (one per cow…): always taken in this order, never cycled.
+    chart: { series: string[] };
   }
 
   interface PaletteOptions {
@@ -15,6 +17,7 @@ declare module "@mui/material/styles" {
       earth?: string;
       warm?: string;
     };
+    chart?: { series: string[] };
   }
 }
 
@@ -71,6 +74,9 @@ const palettes: Record<PaletteMode, PaletteOptions> = {
       earth: "#b7834c",
       warm: "#f4ead8",
     },
+    // Validées sur le fond #fffdf8 (daltonisme et lisibilité) ; 3 sont sous 3:1 de
+    // contraste : les graphiques ont toujours une légende et une vue en tableau.
+    chart: { series: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"] },
   },
   dark: {
     mode: "dark",
@@ -110,6 +116,8 @@ const palettes: Record<PaletteMode, PaletteOptions> = {
       earth: "#dcaa72",
       warm: "#2a2419",
     },
+    // Les mêmes teintes, éclaircies pour le fond #18211c (toutes au-dessus de 3:1).
+    chart: { series: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"] },
   },
 };
 
