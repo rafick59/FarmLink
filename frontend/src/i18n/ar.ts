@@ -3,6 +3,8 @@ import type { Messages } from "./fr";
 // Arabe standard (فصحى), chiffres occidentaux 0-9.
 export const ar: Messages = {
   common: {
+    allFarms: "كل المزارع",
+    farmFilter: "التصفية حسب المزرعة",
     appName: "FarmPulse",
     farm: "المزرعة",
     animal: "الحيوان",
@@ -603,6 +605,16 @@ export const ar: Messages = {
     editUser: "تعديل",
     updateUser: "تعديل المستخدم",
     saveChanges: "حفظ التغييرات",
+    searchIn: "البحث في",
+    fields: { all: "كل الحقول", name: "الاسم", email: "البريد", phone: "الهاتف" },
+    sort: "الترتيب حسب",
+    sortBy: { role: "الدور ثم الاسم", name: "الاسم", email: "البريد" },
+    view: "العرض",
+    views: { farms: "حسب المزرعة", table: "جدول" },
+    results: "{{count}} حساب",
+    state: "الحالة",
+    actions: "إجراءات",
+    activeState: "نشط",
     removeFromFarm: "إزالة من المزرعة",
     removeFromFarmTitle: "إزالة من هذه المزرعة؟",
     removedFromFarm: "أُزيل من المزرعة",

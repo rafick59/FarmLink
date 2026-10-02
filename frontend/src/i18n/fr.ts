@@ -2,6 +2,8 @@
 // (le type Messages l'impose à la compilation).
 export const fr = {
   common: {
+    allFarms: "Toutes les fermes",
+    farmFilter: "Filtrer par ferme",
     appName: "FarmPulse",
     farm: "Ferme",
     animal: "Animal",
@@ -608,6 +610,16 @@ export const fr = {
     editUser: "Modifier",
     updateUser: "Modifier l'utilisateur",
     saveChanges: "Enregistrer les modifications",
+    searchIn: "Rechercher dans",
+    fields: { all: "Tous les champs", name: "Nom", email: "Email", phone: "Téléphone" },
+    sort: "Trier par",
+    sortBy: { role: "Rôle puis nom", name: "Nom", email: "Email" },
+    view: "Affichage",
+    views: { farms: "Par ferme", table: "Tableau" },
+    results: "{{count}} compte(s)",
+    state: "État",
+    actions: "Actions",
+    activeState: "Actif",
     removeFromFarm: "Retirer de la ferme",
     removeFromFarmTitle: "Retirer de cette ferme ?",
     removedFromFarm: "Retiré de la ferme",
