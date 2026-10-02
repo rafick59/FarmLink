@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.animal import Animal, AnimalOrigin, Esp32Device
 from app.models.business import Alert
 from app.models.collar import CollarEvent, CollarReport
+from app.models.zone import FarmZone
 
 # Alerts still waiting for someone (the same type is not opened twice for a cow).
 OPEN_ALERT_STATUSES = ("ACTIVE", "READ", "IN_PROGRESS")
@@ -143,3 +144,21 @@ class CollarRepository:
             .limit(limit)
         )
         return list(rows)
+
+    async def farm_collars(
+        self, farm_id: UUID
+    ) -> list[tuple[Esp32Device, Animal | None, FarmZone | None]]:
+        """Every collar of the farm with its cow and the cow's last known zone."""
+        result = await self.session.execute(
+            select(Esp32Device, Animal, FarmZone)
+            .outerjoin(Animal, Animal.id == Esp32Device.animal_id)
+            .outerjoin(FarmZone, FarmZone.id == Animal.current_zone_id)
+            .where(Esp32Device.farm_id == farm_id)
+            .order_by(Esp32Device.device_identifier)
+        )
+        return [(device, animal, zone) for device, animal, zone in result.all()]
+
+    async def farm_collar(self, farm_id: UUID, collar_id: UUID) -> Esp32Device | None:
+        return await self.session.scalar(
+            select(Esp32Device).where(Esp32Device.id == collar_id, Esp32Device.farm_id == farm_id)
+        )

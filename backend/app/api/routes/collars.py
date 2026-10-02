@@ -12,7 +12,13 @@ from app.api.errors import http_error
 from app.core.config import get_settings
 from app.core.exceptions import FarmPulseError
 from app.models.user import User
-from app.schemas.collar import CollarIngestResult, CollarMessageIn, HerdCurvesRead
+from app.schemas.collar import (
+    CollarIngestResult,
+    CollarMessageIn,
+    FarmCollarRead,
+    FarmCollarUpdate,
+    HerdCurvesRead,
+)
 from app.services.collar_service import CollarService
 
 router = APIRouter()
@@ -59,5 +65,33 @@ async def herd_collar_curves(
     collar alerts still open."""
     try:
         return await CollarService(session).herd_curves(farm_id, user, period)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.get("/farms/{farm_id}/collars", response_model=list[FarmCollarRead])
+async def farm_collars(
+    farm_id: UUID, session: Session, user: Annotated[User, Depends(get_current_user)]
+) -> list[FarmCollarRead]:
+    """The Infrastructure page: the farm's collars, their cow and whether they report."""
+    try:
+        return await CollarService(session).farm_collars(farm_id, user)
+    except FarmPulseError as error:
+        raise http_error(error) from error
+
+
+@router.patch("/farms/{farm_id}/collars/{collar_id}", response_model=FarmCollarRead)
+async def switch_collar(
+    farm_id: UUID,
+    collar_id: UUID,
+    data: FarmCollarUpdate,
+    session: Session,
+    user: Annotated[User, Depends(get_current_user)],
+) -> FarmCollarRead:
+    """Administrator only: switch a collar on or off (off: its messages are refused)."""
+    try:
+        return await CollarService(session).set_collar_active(
+            farm_id, collar_id, data.is_active, user
+        )
     except FarmPulseError as error:
         raise http_error(error) from error

@@ -1,10 +1,11 @@
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AgricultureIcon from "@mui/icons-material/Agriculture";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import RouterIcon from "@mui/icons-material/Router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, CircularProgress, Container, FormControl, FormControlLabel, Grid, IconButton, InputAdornment, InputLabel, MenuItem, Paper, Select, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Container, FormControl, FormControlLabel, Grid, IconButton, InputAdornment, InputLabel, MenuItem, Paper, Select, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
@@ -14,6 +15,7 @@ import { getFarms, getFarmsIncludingArchived, getInfrastructure } from "../api/o
 import { FarmBoundariesMap } from "../components/map/FarmBoundariesMap";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
 import { useFormatters } from "../i18n/format";
+import { ConnectedDevicesPanel } from "../features/infrastructure/ConnectedDevicesPanel";
 import { useAuthStore } from "../store/authStore";
 import type { DeviceStatus, NewLoRaNode } from "../types/infrastructure";
 import type { Farm, InfrastructureSummary } from "../types/operations";
@@ -106,6 +108,13 @@ function InfrastructureSection({ summary }: { summary: InfrastructureSummary }) 
   const farmNames = new Map((farmsQuery.data ?? []).map((farm) => [farm.id, farm.name]));
 
   return <Stack spacing={3}>
+    <ConnectedDevicesPanel />
+    {/* The LoRa gateways: not used by the prototype (collars over WiFi), kept for the Raspberry Pi. */}
+    <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: "divider", "&::before": { display: "none" } }}>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 56 }}>
+        <Box><Typography variant="h6" component="h2">{t("infrastructure.loraTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("infrastructure.loraLater")}</Typography></Box>
+      </AccordionSummary>
+      <AccordionDetails><Stack spacing={3}>
     <MetricCards metrics={summary.metrics} />
     {administrator ? <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack spacing={2.5}>
       <Box><Typography variant="h6">{t("infrastructure.registerTitle")}</Typography><Typography variant="body2" color="text.secondary">{t("infrastructure.registerDescription")}</Typography></Box>
@@ -131,6 +140,8 @@ function InfrastructureSection({ summary }: { summary: InfrastructureSummary }) 
     <Stack spacing={1.5}>{(nodesQuery.data ?? []).map((node) => <Paper key={node.id} elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}><Stack spacing={1.5}><Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={1}><Box><Typography fontWeight={700}>{node.name}</Typography><Typography color="text.secondary" variant="body2">{farmNames.get(node.farm_id) ?? t("infrastructure.assignedFarm")} · {node.frequency_band}</Typography></Box><Chip label={enumLabel("deviceStatus", node.status)} color={node.status === "online" ? "success" : "warning"} size="small" /></Stack><Typography variant="body2" color="text.secondary">{t("common.gatewayId", { value: node.hardware_id })} · {t("common.mqttClient", { value: node.network_address ?? t("common.notSet") })} · {t("common.firmware", { value: node.firmware_version ?? t("common.notSet") })}{node.last_seen_at ? ` · ${t("common.seenAt", { date: formatDateTime(node.last_seen_at) })}` : ""}</Typography></Stack></Paper>)}
       {(nodesQuery.data ?? []).length === 0 && !nodesQuery.isPending ? <Alert severity="info">{t("infrastructure.empty")}</Alert> : null}
     </Stack>
+      </Stack></AccordionDetails>
+    </Accordion>
   </Stack>;
 }
 

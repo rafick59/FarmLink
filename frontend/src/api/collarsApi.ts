@@ -46,3 +46,27 @@ export async function getHerdCollarCurves(farmId: string, period: CurvePeriod): 
   });
   return data;
 }
+
+/** A collar of the farm, as the Infrastructure page shows it. */
+export type FarmCollar = {
+  id: string;
+  identifier: string;
+  is_active: boolean;
+  online: boolean; // a report in the last 45 minutes
+  last_seen_at: string | null;
+  battery_percent: number | null;
+  animal_id: string | null;
+  animal_label: string | null;
+  zone_id: string | null;
+  zone_name: string | null;
+  sector_id: string | null;
+};
+
+export async function getFarmCollars(farmId: string): Promise<FarmCollar[]> {
+  return (await axiosClient.get<FarmCollar[]>(`/farms/${farmId}/collars`)).data;
+}
+
+/** Administrator only: a switched-off collar's messages are refused. */
+export async function setCollarActive(farmId: string, collarId: string, isActive: boolean): Promise<FarmCollar> {
+  return (await axiosClient.patch<FarmCollar>(`/farms/${farmId}/collars/${collarId}`, { is_active: isActive })).data;
+}

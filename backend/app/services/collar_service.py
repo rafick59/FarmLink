@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import PermissionDenied, ResourceNotFound
+from app.core.permissions import FARM_MANAGER, FARM_OWNER, SYSTEM_ADMIN
 from app.models.business import Alert
 from app.models.collar import CollarEvent, CollarReport
 from app.models.user import User
@@ -28,8 +29,10 @@ from app.schemas.collar import (
     CollarIngestResult,
     CollarReportIn,
     CurvePoint,
+    FarmCollarRead,
     HerdCurvesRead,
 )
+from app.services.audit import record_action
 from app.services.veterinary_service import VeterinaryService
 from app.websocket.events import ALERT_CREATED
 from app.websocket.manager import manager
@@ -42,6 +45,10 @@ PERIODS: dict[str, tuple[timedelta, timedelta]] = {
     "24h": (timedelta(hours=24), timedelta(minutes=15)),
     "7d": (timedelta(days=7), timedelta(hours=1)),
 }
+# Three reports missed (one every 15 min): the collar is shown offline.
+OFFLINE_AFTER = timedelta(minutes=45)
+# Who sees the farm's devices on the Infrastructure page (the administrator alone switches them).
+DEVICE_VIEWERS = {SYSTEM_ADMIN, FARM_OWNER, FARM_MANAGER}
 # Battery of a 1-cell Li-ion: empty around 3.3 V, full at 4.2 V.
 BATTERY_EMPTY_MV, BATTERY_FULL_MV = 3300, 4200
 
@@ -244,4 +251,57 @@ class CollarService:
                 )
                 for alert in alerts
             ],
+        )
+
+    # --- the Infrastructure page --------------------------------------------------------
+
+    async def farm_collars(self, farm_id: UUID, user: User) -> list[FarmCollarRead]:
+        role = await VeterinaryService(self.session).member_role(farm_id, user)
+        if role not in DEVICE_VIEWERS:
+            raise PermissionDenied("Only the owner, the manager or an administrator sees devices")
+        now = datetime.now(UTC)
+        return [
+            FarmCollarRead(
+                id=device.id,
+                identifier=device.device_identifier,
+                is_active=device.is_active,
+                online=device.is_active
+                and device.last_seen_at is not None
+                and now - device.last_seen_at <= OFFLINE_AFTER,
+                last_seen_at=device.last_seen_at,
+                battery_percent=device.battery_level,
+                animal_id=None if animal is None else animal.id,
+                animal_label=None if animal is None else animal.name or animal.ear_tag,
+                zone_id=None if zone is None else zone.id,
+                zone_name=None if zone is None else zone.name,
+                sector_id=None if zone is None else zone.sector_id,
+            )
+            for device, animal, zone in await self.repository.farm_collars(farm_id)
+        ]
+
+    async def set_collar_active(
+        self, farm_id: UUID, collar_id: UUID, active: bool, user: User
+    ) -> FarmCollarRead:
+        """Administrator only: a disabled collar's messages are refused (403)."""
+        if await VeterinaryService(self.session).member_role(farm_id, user) != SYSTEM_ADMIN:
+            raise PermissionDenied("Only an administrator switches a collar on or off")
+        device = await self.repository.farm_collar(farm_id, collar_id)
+        if device is None:
+            raise ResourceNotFound("Collar not found on this farm")
+        if device.is_active != active:
+            device.is_active = active
+            if not active:
+                device.status = "DISABLED"
+            await record_action(
+                self.session,
+                actor=user,
+                farm_id=farm_id,
+                action="collar.enabled" if active else "collar.disabled",
+                resource_type="esp32_device",
+                resource_id=device.id,
+                details={"collar": device.device_identifier},
+            )
+            await self.session.commit()
+        return next(
+            collar for collar in await self.farm_collars(farm_id, user) if collar.id == collar_id
         )

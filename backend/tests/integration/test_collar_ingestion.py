@@ -164,3 +164,43 @@ async def test_only_the_development_simulator_may_date_its_reports(
     kept = {r.seq: r.received_at for r in await db.scalars(select(CollarReport))}
     assert kept[30] > yesterday + timedelta(hours=23)  # test server: the collar's time ignored
     assert abs((kept[31] - yesterday).total_seconds()) < 1
+
+
+async def test_the_infrastructure_page_lists_the_farm_s_collars(
+    api: AsyncClient, db: AsyncSession, make_user: MakeUser
+) -> None:
+    farm = await cedar_ridge(db)
+    assert (
+        await api.post("/ingestion/collar", json=report(seq=40), headers=KEY)
+    ).status_code == 200
+    owner = auth(await make_user("FARM_OWNER", farm))
+    collars = (await api.get(f"/farms/{farm.id}/collars", headers=owner)).json()
+    bella = next(collar for collar in collars if collar["identifier"] == BELLA_COLLAR)
+    assert bella["online"] and bella["is_active"] and bella["animal_label"] == "Bella"
+    worker = auth(await make_user("FARM_WORKER", farm))
+    assert (await api.get(f"/farms/{farm.id}/collars", headers=worker)).status_code == 403
+
+
+async def test_only_the_administrator_switches_a_collar_off_and_it_is_then_refused(
+    api: AsyncClient, db: AsyncSession, make_user: MakeUser
+) -> None:
+    farm = await cedar_ridge(db)
+    admin = auth(await make_user(superuser=True))
+    owner = auth(await make_user("FARM_OWNER", farm))
+    collars = (await api.get(f"/farms/{farm.id}/collars", headers=admin)).json()
+    bella = next(collar for collar in collars if collar["identifier"] == BELLA_COLLAR)
+    path = f"/farms/{farm.id}/collars/{bella['id']}"
+    assert (await api.patch(path, json={"is_active": False}, headers=owner)).status_code == 403
+    switched = await api.patch(path, json={"is_active": False}, headers=admin)
+    assert switched.status_code == 200 and switched.json() == {
+        **switched.json(),
+        "is_active": False,
+        "online": False,
+    }
+    assert (
+        await api.post("/ingestion/collar", json=report(seq=41), headers=KEY)
+    ).status_code == 403
+    assert (await api.patch(path, json={"is_active": True}, headers=admin)).json()["is_active"]
+    assert (
+        await api.post("/ingestion/collar", json=report(seq=42), headers=KEY)
+    ).status_code == 200

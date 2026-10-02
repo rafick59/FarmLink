@@ -115,3 +115,23 @@ class HerdCurvesRead(BaseModel):
     until: datetime
     animals: list[AnimalCurves]
     alerts: list[CollarAlertRead]
+
+
+class FarmCollarRead(BaseModel):
+    """A collar of the farm, as the Infrastructure page shows it."""
+
+    id: UUID
+    identifier: str
+    is_active: bool
+    online: bool  # a report or an alert in the last 45 minutes
+    last_seen_at: datetime | None
+    battery_percent: float | None
+    animal_id: UUID | None
+    animal_label: str | None
+    zone_id: UUID | None
+    zone_name: str | None
+    sector_id: UUID | None
+
+
+class FarmCollarUpdate(BaseModel):
+    is_active: bool
