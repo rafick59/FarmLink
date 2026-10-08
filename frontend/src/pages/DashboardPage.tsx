@@ -13,25 +13,11 @@ import { useTranslation } from "react-i18next";
 
 import { getDashboardSummary } from "../api/operationsApi";
 import { HerdCollarPanel } from "../features/dashboard/HerdCollarPanel";
-import { getSyncStatus } from "../api/syncApi";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
-import { useFormatters } from "../i18n/format";
-import { useAuthStore } from "../store/authStore";
 
 export function DashboardPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
-  const user = useAuthStore((state) => state.user);
-  const administrator = Boolean(
-    user?.is_superuser || user?.roles.some((role) => role.name === "SYSTEM_ADMIN"),
-  );
   const dashboard = useQuery({ queryKey: ["operations", "dashboard"], queryFn: getDashboardSummary });
-  const syncStatus = useQuery({
-    queryKey: ["sync", "status"],
-    queryFn: getSyncStatus,
-    enabled: administrator,
-    refetchInterval: 30_000,
-  });
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -66,33 +52,7 @@ export function DashboardPage() {
           </Grid>
         ) : null}
         <HerdCollarPanel />
-        {/* « Ce serveur de ferme » lives in the Infrastructure page (FarmSitePanel). */}
-        {administrator && syncStatus.data ? (
-          <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: "divider" }}>
-            <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={1}>
-              <Box>
-                <Typography variant="h6">{t("dashboard.cloudTitle")}</Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {t("dashboard.cloudDescription")}
-                </Typography>
-              </Box>
-              <Box>
-                <Typography fontWeight={700}>
-                  {syncStatus.data.cloud_configured
-                    ? t("dashboard.updatesWaiting", { value: syncStatus.data.pending_events })
-                    : t("dashboard.localReady")}
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {syncStatus.data.cloud_configured
-                    ? syncStatus.data.last_synced_at
-                      ? t("dashboard.lastCloudUpdate", { date: formatDateTime(syncStatus.data.last_synced_at) })
-                      : t("dashboard.waitingFirstCloud")
-                    : t("dashboard.cloudOptional")}
-                </Typography>
-              </Box>
-            </Stack>
-          </Paper>
-        ) : null}
+        {/* The farm server and its cloud link live in the Infrastructure page. */}
       </Stack>
     </Container>
   );

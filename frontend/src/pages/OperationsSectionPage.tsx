@@ -15,6 +15,7 @@ import { getFarms, getFarmsIncludingArchived, getInfrastructure } from "../api/o
 import { FarmBoundariesMap } from "../components/map/FarmBoundariesMap";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
 import { useFormatters } from "../i18n/format";
+import { CloudSyncPanel } from "../features/infrastructure/CloudSyncPanel";
 import { ConnectedDevicesPanel } from "../features/infrastructure/ConnectedDevicesPanel";
 import { FarmSitePanel } from "../features/infrastructure/FarmSitePanel";
 import { useAuthStore } from "../store/authStore";
@@ -110,6 +111,7 @@ function InfrastructureSection({ summary }: { summary: InfrastructureSummary }) 
 
   return <Stack spacing={3}>
     <FarmSitePanel />
+    <CloudSyncPanel />
     <ConnectedDevicesPanel />
     {/* The LoRa gateways: not used by the prototype (collars over WiFi), kept for the Raspberry Pi. */}
     <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: "divider", "&::before": { display: "none" } }}>
