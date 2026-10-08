@@ -333,11 +333,13 @@ export function InternalLayout({ children }: PropsWithChildren) {
             aria-expanded={!collapsed}
             onClick={toggleNavigation}
             sx={{
+              // Fixed in the middle of the sidebar's edge: visible whatever the page's scroll,
+              // above the sidebar (drawer layer) and the top bar.
               position: "fixed",
-              top: 32,
+              top: "50%",
               left: sideWidth,
               transform: "translate(-50%, -50%)",
-              zIndex: theme.zIndex.appBar + 1,
+              zIndex: Math.max(theme.zIndex.drawer, theme.zIndex.appBar) + 1,
               width: 36,
               height: 36,
               borderRadius: "50%",
