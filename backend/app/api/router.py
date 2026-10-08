@@ -19,6 +19,7 @@ from app.api.routes import (
     operations,
     pdf,
     production,
+    search,
     sectors,
     site,
     sync,
@@ -50,6 +51,7 @@ api_router.include_router(tasks.router, tags=["tasks"])
 api_router.include_router(notifications.router, tags=["notifications"])
 api_router.include_router(sectors.router, tags=["sectors"])
 api_router.include_router(collars.router, tags=["collars"])
+api_router.include_router(search.router, tags=["search"])
 api_router.include_router(telemetry.router, prefix="/iot", tags=["iot"])
 api_router.include_router(maps.router, prefix="/maps", tags=["maps"])
 api_router.include_router(map_backgrounds.router, tags=["map-background"])

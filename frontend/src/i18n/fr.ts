@@ -328,6 +328,7 @@ export const fr = {
   },
   alerts: {
     title: "Alertes",
+    searchPlaceholder: "Titre, animal, type, gravité…",
     subtitle: "Alertes de vos fermes : animaux, positions, appareils et réseau.",
     loadError: "Impossible de charger les alertes.",
     markRead: "Marquer comme lue",
@@ -1056,6 +1057,7 @@ export const fr = {
   },
   tasks: {
     title: "Tâches",
+    searchPlaceholder: "Titre, personne, animal…",
     subtitle: "Les travaux donnés et reçus à la ferme, avec leur date.",
     give: "Créer une tâche",
     newTitle: "Nouvelle tâche",
@@ -1255,6 +1257,16 @@ export const fr = {
     label: "Rechercher",
     clear: "Effacer la recherche",
     noResult: "Aucun résultat pour « {{query}} ».",
+  },
+  globalSearch: {
+    open: "Rechercher partout (touche /)",
+    title: "Rechercher partout",
+    placeholder: "Animal, tâche, document, personne, ferme…",
+    close: "Fermer la recherche",
+    hint: "Tapez au moins 2 lettres : nom ou numéro d'un animal, titre d'une tâche ou d'un document, nom d'une personne…",
+    error: "La recherche n'a pas pu se faire. Réessayez.",
+    offline: "Hors connexion : la recherche reviendra avec le réseau de la ferme.",
+    groups: { animals: "Animaux", tasks: "Tâches", documents: "Documents", people: "Personnes", farms: "Fermes" },
   },
   acts: {
     title: "Actes vétérinaires",

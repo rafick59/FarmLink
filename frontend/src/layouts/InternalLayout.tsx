@@ -43,6 +43,7 @@ import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
 import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesEvents, seesInfrastructure } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { PassageToasts } from "../features/notifications/PassageToasts";
+import { GlobalSearch } from "../features/search/GlobalSearch";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
 import { useAuthStore } from "../store/authStore";
@@ -267,6 +268,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
             </Box>
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0, sm: 0.75 }, flexShrink: 0 }}>
+            <GlobalSearch />
             <LanguageSwitcher />
             <ColorModeSwitcher />
             <NotificationBell />

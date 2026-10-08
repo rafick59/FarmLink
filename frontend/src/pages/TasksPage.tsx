@@ -24,6 +24,8 @@ import { getMyFarms } from "../api/calendarApi";
 import { deleteTask, getAssignablePeople, getTasks, startTask, type FarmTask } from "../api/tasksApi";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useOnline } from "../features/documents/documentHelpers";
+import { SearchField } from "../features/search/SearchField";
+import { matchesSearch } from "../features/search/searchText";
 import { FinishTaskDialog } from "../features/tasks/FinishTaskDialog";
 import { TaskCard } from "../features/tasks/TaskCard";
 import { TaskDialog } from "../features/tasks/TaskDialog";
@@ -47,6 +49,7 @@ export function TasksPage() {
   const [farmId, setFarmId] = useState("");
   const [scope, setScope] = useState<Scope>("mine");
   const [show, setShow] = useState<Show>("open");
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<FarmTask | null | undefined>(undefined); // undefined = closed, null = new
   const [finishing, setFinishing] = useState<FarmTask | null>(null);
   const [reopening, setReopening] = useState<FarmTask | null>(null);
@@ -87,8 +90,20 @@ export function TasksPage() {
   }, [highlighted, show]);
 
   const visible = useMemo(
-    () => (tasks.data ?? []).filter((task) => (show === "done" ? task.status === "DONE" : task.status !== "DONE")),
-    [tasks.data, show],
+    () =>
+      (tasks.data ?? []).filter(
+        (task) =>
+          (show === "done" ? task.status === "DONE" : task.status !== "DONE") &&
+          matchesSearch(query, [
+            task.title,
+            task.description,
+            task.assigned_to_name,
+            task.assigned_by_name,
+            task.completion_comment,
+            ...task.animals.map((animal) => animal.label),
+          ]),
+      ),
+    [tasks.data, show, query],
   );
 
   const refresh = () => {
@@ -159,6 +174,8 @@ export function TasksPage() {
           </ToggleButtonGroup>
         </Stack>
 
+        {tasks.data?.length || query ? <SearchField value={query} onChange={setQuery} placeholder={t("tasks.searchPlaceholder")} /> : null}
+
         {tasks.isPending && farmId ? (
           <Stack spacing={2}>{[0, 1, 2].map((index) => <Skeleton key={index} variant="rounded" height={140} />)}</Stack>
         ) : null}
@@ -171,7 +188,7 @@ export function TasksPage() {
         {tasks.isSuccess && visible.length === 0 ? (
           <Box sx={{ py: 6, textAlign: "center" }}>
             <ChecklistOutlinedIcon sx={{ fontSize: 48, color: "text.secondary" }} />
-            <Typography color="text.secondary" sx={{ mt: 1 }}>{show === "done" ? t("tasks.emptyDone") : t("tasks.empty")}</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>{query ? t("search.noResult", { query }) : show === "done" ? t("tasks.emptyDone") : t("tasks.empty")}</Typography>
           </Box>
         ) : null}
 

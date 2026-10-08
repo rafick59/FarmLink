@@ -326,6 +326,7 @@ export const ar: Messages = {
   },
   alerts: {
     title: "التنبيهات",
+    searchPlaceholder: "العنوان، الحيوان، النوع، الخطورة…",
     subtitle: "تنبيهات مزارعك: الحيوانات والمواقع والأجهزة والشبكة.",
     loadError: "تعذّر تحميل التنبيهات.",
     markRead: "تعليم كمقروء",
@@ -1051,6 +1052,7 @@ export const ar: Messages = {
   },
   tasks: {
     title: "المهام",
+    searchPlaceholder: "العنوان، الشخص، الحيوان…",
     subtitle: "الأعمال المسندة والمستلمة في الضيعة، مع تاريخها.",
     give: "إنشاء مهمة",
     newTitle: "مهمة جديدة",
@@ -1250,6 +1252,16 @@ export const ar: Messages = {
     label: "بحث",
     clear: "مسح البحث",
     noResult: "لا توجد نتائج لـ «{{query}}».",
+  },
+  globalSearch: {
+    open: "البحث في كل مكان (الزر /)",
+    title: "البحث في كل مكان",
+    placeholder: "حيوان، مهمة، وثيقة، شخص، ضيعة…",
+    close: "إغلاق البحث",
+    hint: "اكتب حرفين على الأقل: اسم أو رقم حيوان، عنوان مهمة أو وثيقة، اسم شخص…",
+    error: "تعذّر البحث. أعد المحاولة.",
+    offline: "دون اتصال: سيعود البحث مع شبكة الضيعة.",
+    groups: { animals: "الحيوانات", tasks: "المهام", documents: "الوثائق", people: "الأشخاص", farms: "الضيعات" },
   },
   acts: {
     title: "الأعمال البيطرية",

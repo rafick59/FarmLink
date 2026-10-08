@@ -12,12 +12,13 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import FARM_TIMEZONE
 from app.models.animal import Animal, Movement
-from app.models.business import Alert, HealthRecord, ReproductionEvent
+from app.models.business import Alert, AnimalWeight, HealthRecord, ReproductionEvent
+from app.models.document import Document
 from app.models.user import User
 from app.models.veterinary import (
     AnimalWatch,
@@ -27,6 +28,7 @@ from app.models.veterinary import (
     vet_visit_animals,
 )
 from app.schemas.business import AlertRead
+from app.schemas.calendar import CalendarDocument
 from app.schemas.livestock import MovementRead
 from app.schemas.production import ReproductionRead
 from app.schemas.veterinary import DiagnosisRead, TreatmentRead
@@ -43,6 +45,8 @@ class TimelineItem(BaseModel):
     occurred_at: datetime | None  # when the time of day is known
     author_id: UUID | None
     data: dict[str, Any]
+    author_name: str | None = None
+    documents: list[CalendarDocument] = []  # files attached to this act
 
 
 def _day(moment: datetime) -> date:
@@ -82,7 +86,17 @@ TIMELINE_TYPES = (
     "ALERT",
     "WATCH",
     "OBSERVATION",
+    "WEIGHT",
 )
+# The document column that ties a file to each kind of act.
+DOCUMENT_LINKS = {
+    "DIAGNOSIS": "diagnosis_id",
+    "TREATMENT": "treatment_id",
+    "VET_VISIT": "visit_id",
+    "VACCINATION": "vaccination_id",
+    "DEWORMING": "deworming_id",
+    "SCREENING": "screening_id",
+}
 
 
 class MedicalRecordService:
@@ -111,6 +125,7 @@ class MedicalRecordService:
             "ALERT": self._alerts,
             "WATCH": self._watches,
             "OBSERVATION": self._observations,
+            "WEIGHT": self._weights,
         }
         items: list[TimelineItem] = []
         for kind in wanted:
@@ -133,7 +148,72 @@ class MedicalRecordService:
             ),
             reverse=True,
         )
-        return items[:TIMELINE_LIMIT]
+        items = items[:TIMELINE_LIMIT]
+        await self._complete(animal, items)
+        return items
+
+    async def _complete(self, animal: Animal, items: list[TimelineItem]) -> None:
+        """Who wrote each entry, and the documents attached to each act."""
+        authors = {item.author_id for item in items if item.author_id}
+        if authors:
+            names = dict(
+                (
+                    await self.session.execute(
+                        select(User.id, User.full_name).where(User.id.in_(authors))
+                    )
+                ).all()
+            )
+            for item in items:
+                item.author_name = names.get(item.author_id) if item.author_id else None
+        acts = {
+            (DOCUMENT_LINKS[item.type], item.id): item
+            for item in items
+            if item.type in DOCUMENT_LINKS
+        }
+        if not acts:
+            return
+        columns = {column for column, _ in acts}
+        rows = await self.session.scalars(
+            select(Document)
+            .where(
+                Document.farm_id == animal.farm_id,
+                Document.deleted_at.is_(None),
+                or_(
+                    *(
+                        getattr(Document, column).in_([key for name, key in acts if name == column])
+                        for column in columns
+                    )
+                ),
+            )
+            .order_by(Document.created_at)
+        )
+        for document in rows:
+            for column in columns:
+                act = acts.get((column, getattr(document, column)))
+                if act is not None:
+                    act.documents.append(
+                        CalendarDocument(
+                            id=document.id,
+                            number=document.number,
+                            title=document.title,
+                            doc_type=document.doc_type,
+                            mime_type=document.mime_type,
+                            has_thumbnail=document.thumbnail_path is not None,
+                        )
+                    )
+
+    async def _weights(self, animal: Animal) -> list[TimelineItem]:
+        rows = await self._all(select(AnimalWeight).where(AnimalWeight.animal_id == animal.id))
+        return [
+            _item(
+                "WEIGHT",
+                row.id,
+                row.measured_at,
+                row.recorded_by,
+                {"weight_kg": row.weight_kg, "source": row.source, "notes": row.notes},
+            )
+            for row in rows
+        ]
 
     async def _all(self, statement) -> list:
         return list(await self.session.scalars(statement))
