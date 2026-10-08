@@ -16,6 +16,7 @@ import { FarmBoundariesMap } from "../components/map/FarmBoundariesMap";
 import { translateMetricDetail, translateMetricLabel } from "../i18n/backendText";
 import { useFormatters } from "../i18n/format";
 import { ConnectedDevicesPanel } from "../features/infrastructure/ConnectedDevicesPanel";
+import { FarmSitePanel } from "../features/infrastructure/FarmSitePanel";
 import { useAuthStore } from "../store/authStore";
 import type { DeviceStatus, NewLoRaNode } from "../types/infrastructure";
 import type { Farm, InfrastructureSummary } from "../types/operations";
@@ -108,6 +109,7 @@ function InfrastructureSection({ summary }: { summary: InfrastructureSummary }) 
   const farmNames = new Map((farmsQuery.data ?? []).map((farm) => [farm.id, farm.name]));
 
   return <Stack spacing={3}>
+    <FarmSitePanel />
     <ConnectedDevicesPanel />
     {/* The LoRa gateways: not used by the prototype (collars over WiFi), kept for the Raspberry Pi. */}
     <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: "divider", "&::before": { display: "none" } }}>
