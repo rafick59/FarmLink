@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FarmLink — Lancement manuel</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+    @bottom-center { content: "FarmLink · Lancement manuel · page " counter(page) " / " counter(pages); font: 8.5pt "Segoe UI", sans-serif; color: #6b7a70; }
+  }
+  :root { --green: #1f5c3a; --green-soft: #e8f2ec; --ink: #18221c; --muted: #5d6b62; --line: #d6e0d9; --code-bg: #f4f7f5; --warn: #fff6e0; --warn-line: #e3b23c; }
+  body { font: 10.5pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  h1 { font-size: 24pt; color: var(--green); margin: 0 0 2mm; letter-spacing: -0.01em; }
+  h2 { font-size: 15pt; color: var(--green); border-bottom: 2px solid var(--green); padding-bottom: 1.5mm; margin: 8mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 5mm 0 2mm; break-after: avoid; }
+  p { margin: 1.5mm 0; }
+  .subtitle { color: var(--muted); font-size: 11.5pt; margin-bottom: 6mm; }
+  .page-break { break-before: page; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.2pt; background: var(--code-bg); padding: 0 1mm; border-radius: 2px; }
+  pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9pt; line-height: 1.45; background: var(--code-bg); border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 3px; padding: 2.5mm 3mm; margin: 2mm 0 3mm; white-space: pre-wrap; break-inside: avoid; }
+  pre .c { color: #6b7a70; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.6pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: var(--green-soft); color: var(--green); font-weight: 700; }
+  .step { border: 1px solid var(--line); border-radius: 4px; padding: 2.5mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+  .step-head { display: flex; align-items: center; gap: 3mm; font-weight: 700; font-size: 11.5pt; margin-bottom: 1mm; }
+  .num { display: inline-block; min-width: 7mm; height: 7mm; line-height: 7mm; border-radius: 50%; background: var(--green); color: white; text-align: center; font-size: 10pt; }
+  .term { display: inline-block; font-size: 8.5pt; font-weight: 700; color: var(--green); background: var(--green-soft); border-radius: 10px; padding: 0.3mm 2.5mm; margin-left: auto; }
+  .note { background: var(--warn); border-left: 3px solid var(--warn-line); padding: 2mm 3mm; margin: 2.5mm 0; border-radius: 3px; break-inside: avoid; }
+  .ok { background: var(--green-soft); border-left: 3px solid var(--green); padding: 2mm 3mm; margin: 2.5mm 0; border-radius: 3px; break-inside: avoid; }
+  .small { font-size: 9pt; color: var(--muted); }
+  ul, ol { margin: 1.5mm 0 1.5mm 5mm; padding-left: 3mm; }
+  li { margin: 0.8mm 0; }
+</style>
+</head>
+<body>
+
+<h1>FarmLink — Lancement manuel</h1>
+<p class="subtitle">Démarrer toute l'application à la main sous Windows : FarmLink (backend, interface) et les micro-services du service caméras, avec l'activation de chaque environnement Python (<code>venv</code>).</p>
+
+<h2>1. Aide-mémoire (chaque jour)</h2>
+<p>Une fois l'installation faite (section 4), voici tout le lancement. <b>Un terminal PowerShell par ligne</b> à partir de l'étape 3, dans cet ordre.</p>
+<table>
+  <tr><th>#</th><th>Quoi</th><th>Dossier</th><th>Commandes</th></tr>
+  <tr><td>1</td><td>Docker Desktop</td><td>—</td><td>Démarrer l'application, attendre que <code>docker info</code> réponde</td></tr>
+  <tr><td>2</td><td>Infrastructure</td><td><code>F:\FarmLink</code><br><code>F:\farmlink-camera-service</code></td><td><code>docker compose up -d redis mosquitto nats</code><br>puis la passerelle vidéo (étape 2 détaillée)</td></tr>
+  <tr><td>3</td><td>Backend FarmLink</td><td><code>F:\FarmLink\backend</code></td><td><code>.\.venv\Scripts\Activate.ps1</code><br><code>python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload</code></td></tr>
+  <tr><td>4</td><td>camera-api</td><td><code>…\camera-api</code></td><td><code>.\.venv\Scripts\Activate.ps1</code><br><code>python -m uvicorn app.main:app --host 0.0.0.0 --port 8100</code></td></tr>
+  <tr><td>5</td><td>reader</td><td><code>…\reader</code></td><td><code>.\.venv\Scripts\Activate.ps1</code> · <code>python -m reader</code></td></tr>
+  <tr><td>6</td><td>live</td><td><code>…\live</code></td><td><code>.\.venv\Scripts\Activate.ps1</code> · <code>python -m live</code></td></tr>
+  <tr><td>7</td><td>processor</td><td><code>…\processor</code></td><td><code>.\.venv\Scripts\Activate.ps1</code> · <code>python -m processor</code></td></tr>
+  <tr><td>8</td><td>notifier</td><td><code>…\notifier</code></td><td><code>.\.venv\Scripts\Activate.ps1</code> · <code>python -m notifier</code></td></tr>
+  <tr><td>9</td><td>Interface FarmPulse</td><td><code>F:\FarmLink\frontend</code></td><td><code>npm run dev</code> → ouvrir <b>http://localhost:5173</b></td></tr>
+</table>
+<p class="small"><code>…</code> = <code>F:\farmlink-camera-service</code>. L'ordre compte : l'infrastructure d'abord, puis le backend et camera-api, puis les autres services caméras (ils interrogent camera-api).</p>
+
+<h2>2. Ce qui tourne, et où</h2>
+<table>
+  <tr><th>Partie</th><th>Rôle</th><th>Où</th><th>Port</th></tr>
+  <tr><td>PostgreSQL 16 + PostGIS</td><td>bases <code>farmlink</code> et <code>farmlink_cameras</code></td><td>PC (service Windows)</td><td>5433</td></tr>
+  <tr><td>Redis</td><td>cache</td><td>Docker</td><td>6379</td></tr>
+  <tr><td>Mosquitto</td><td>MQTT des colliers</td><td>Docker</td><td>1883</td></tr>
+  <tr><td>NATS JetStream</td><td>bus entre les services</td><td>Docker</td><td>4222</td></tr>
+  <tr><td>live-gateway (MediaMTX)</td><td>vidéo en direct (WebRTC)</td><td>Docker</td><td>8889, 8189</td></tr>
+  <tr><td>mediamtx (profil dev)</td><td>fausse caméra de test</td><td>Docker</td><td>8554</td></tr>
+  <tr><td><b>backend</b> FarmLink</td><td>API FastAPI</td><td>PC (venv)</td><td>8000</td></tr>
+  <tr><td><b>camera-api</b></td><td>les caméras</td><td>PC (venv)</td><td>8100</td></tr>
+  <tr><td><b>reader</b></td><td>images des caméras → NATS</td><td>PC (venv)</td><td>8101</td></tr>
+  <tr><td><b>live</b></td><td>contrôle du direct</td><td>PC (venv)</td><td>8102</td></tr>
+  <tr><td><b>processor</b></td><td>détection YOLO + passages</td><td>PC (venv)</td><td>8103</td></tr>
+  <tr><td><b>notifier</b></td><td>passages → notifications</td><td>PC (venv)</td><td>8104</td></tr>
+  <tr><td><b>frontend</b> FarmPulse</td><td>interface (Vite)</td><td>PC (Node)</td><td>5173</td></tr>
+</table>
+
+<h2>3. Prérequis (une seule fois)</h2>
+<table>
+  <tr><th>Outil</th><th>Version</th><th>Vérifier</th></tr>
+  <tr><td>Git</td><td>récent</td><td><code>git --version</code></td></tr>
+  <tr><td>Python</td><td>3.12</td><td><code>py -3.12 --version</code></td></tr>
+  <tr><td>Node.js</td><td>22</td><td><code>node -v</code></td></tr>
+  <tr><td>Docker Desktop</td><td>récent</td><td><code>docker info</code></td></tr>
+  <tr><td>PostgreSQL + PostGIS</td><td>16 (port 5433)</td><td><code>&amp; "C:\Program Files\PostgreSQL\16\bin\psql.exe" --version</code></td></tr>
+  <tr><td>ffmpeg</td><td>récent</td><td><code>ffmpeg -version</code> (sinon <code>choco install ffmpeg</code>)</td></tr>
+  <tr><td>Carte NVIDIA</td><td>facultatif</td><td><code>nvidia-smi</code> (processor plus rapide)</td></tr>
+</table>
+<div class="note"><b>Activation des venv bloquée ?</b> Si PowerShell répond « l'exécution de scripts est désactivée sur ce système », lancer une fois :<br><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></div>
+
+<h2 class="page-break">4. Installation (une seule fois)</h2>
+
+<h3>4.1 Bases de données</h3>
+<pre>$psql = "C:\Program Files\PostgreSQL\16\bin\psql.exe"
+&amp; $psql -U postgres -p 5433 -c "CREATE DATABASE farmlink;"
+&amp; $psql -U postgres -p 5433 -c "CREATE DATABASE farmlink_cameras;"
+&amp; $psql -U postgres -p 5433 -c "CREATE DATABASE farmlink_test;"   <span class="c"># tests (facultatif)</span></pre>
+<p class="small">Les migrations créent elles-mêmes les extensions <code>postgis</code> et <code>pgcrypto</code>.</p>
+
+<h3>4.2 Backend FarmLink — créer et activer le venv</h3>
+<pre>cd F:\FarmLink\backend
+py -3.12 -m venv .venv                      <span class="c"># crée le venv (une fois)</span>
+.\.venv\Scripts\Activate.ps1                <span class="c"># active : l'invite commence par (.venv)</span>
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item ..\.env.example .env              <span class="c"># puis remplir .env (voir 4.5)</span>
+python -m app.core.jwt_keys --write-env .env   <span class="c"># clés de session RS256</span>
+python -m alembic upgrade head              <span class="c"># crée les tables</span>
+deactivate                                  <span class="c"># quitte le venv</span></pre>
+
+<h3>4.3 Interface FarmPulse</h3>
+<pre>cd F:\FarmLink\frontend
+npm install</pre>
+<p class="small">Pas de <code>.env</code> nécessaire sur le PC : l'interface appelle <code>http://localhost:8000/api/v1</code> et <code>http://localhost:8100/api/cameras</code> par défaut.</p>
+
+<h3>4.4 Les 5 micro-services caméras — un venv chacun</h3>
+<p>Répéter pour <code>camera-api</code>, <code>reader</code>, <code>live</code>, <code>processor</code>, <code>notifier</code> :</p>
+<pre>cd F:\farmlink-camera-service\&lt;service&gt;
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env                 <span class="c"># puis remplir .env (voir 4.5)</span>
+deactivate</pre>
+<p>Puis, une fois, la base de camera-api :</p>
+<pre>cd F:\farmlink-camera-service\camera-api
+.\.venv\Scripts\Activate.ps1
+python -m alembic upgrade head
+deactivate</pre>
+<p class="small">Le processor a besoin du modèle <code>processor\models\yolo26n.pt</code>.</p>
+
+<h3>4.5 Fichiers <code>.env</code> : les valeurs partagées</h3>
+<p>Dans <code>backend\.env</code> : <code>APP_ENV=development</code>, <code>DATABASE_URL=postgresql+asyncpg://postgres:&lt;mot de passe&gt;@localhost:5433/farmlink</code>, <code>REDIS_URL=redis://localhost:6379/0</code>, <code>MQTT_HOST=localhost</code>, <code>NATS_URL=nats://localhost:4222</code>, <code>CAMERA_SERVICE_URL=http://localhost:8100</code>, et le compte admin de développement (<code>DEVELOPMENT_ADMIN_EMAIL</code>, <code>DEVELOPMENT_ADMIN_PASSWORD</code>). Dans <code>camera-api\.env</code> : <code>DATABASE_URL=…@localhost:5433/farmlink_cameras</code>.</p>
+<p>Générer chaque jeton avec : <code>py -c "import secrets; print(secrets.token_urlsafe(32))"</code></p>
+<table>
+  <tr><th>Valeur</th><th>Doit être identique dans</th></tr>
+  <tr><td><code>NATS_USER</code> / <code>NATS_PASSWORD</code></td><td><code>F:\FarmLink\.env</code> (Docker), <code>backend\.env</code>, et les 5 <code>.env</code> caméras</td></tr>
+  <tr><td><code>JWT_PUBLIC_KEY</code></td><td><code>backend\.env</code> → recopier dans <code>camera-api\.env</code></td></tr>
+  <tr><td><code>INTERNAL_SERVICE_TOKEN</code></td><td><code>backend\.env</code>, <code>camera-api\.env</code></td></tr>
+  <tr><td><code>READER_SERVICE_TOKEN</code></td><td><code>camera-api\.env</code>, <code>reader\.env</code></td></tr>
+  <tr><td><code>LIVE_SERVICE_TOKEN</code>, <code>LIVE_TICKET_SECRET</code></td><td><code>camera-api\.env</code>, <code>live\.env</code></td></tr>
+</table>
+<div class="note"><code>CAMERA_SECRET_KEY</code> (camera-api) chiffre les mots de passe des caméras : la générer une fois et <b>ne plus la changer</b>.</div>
+
+<h2 class="page-break">5. Lancement détaillé (chaque jour)</h2>
+
+<div class="step"><div class="step-head"><span class="num">1</span>Docker Desktop</div>
+<p>Démarrer Docker Desktop, puis attendre qu'il réponde :</p>
+<pre>docker info</pre></div>
+
+<div class="step"><div class="step-head"><span class="num">2</span>Infrastructure (Docker)<span class="term">terminal 1, puis réutilisable</span></div>
+<p>FarmLink d'abord (il crée le réseau <code>farmlink-net</code>), puis la vidéo du service caméras :</p>
+<pre>cd F:\FarmLink
+docker compose up -d redis mosquitto nats
+
+cd F:\farmlink-camera-service
+$ip = "10.115.161.40"            <span class="c"># IP du PC sur le WiFi (ipconfig → Adresse IPv4)</span>
+$env:LIVE_AUTH_URL = "http://host.docker.internal:8102/auth"
+$env:LIVE_PUBLIC_HOSTS = "$ip,127.0.0.1"
+docker compose up -d live-gateway
+docker compose --profile dev up -d mediamtx   <span class="c"># fausse caméra : rtsp://localhost:8554/test</span></pre>
+<p class="small">Ne pas lancer le service <code>postgis</code> du compose : la base est le PostgreSQL du PC (port 5433).</p></div>
+
+<div class="step"><div class="step-head"><span class="num">3</span>Backend FarmLink<span class="term">terminal 2</span></div>
+<pre>cd F:\FarmLink\backend
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload</pre>
+<div class="note"><b><code>--reload</code> est obligatoire sous Windows</b> : sans lui, MQTT (les colliers) ne marche pas (<code>NotImplementedError</code> dans <code>add_reader</code>).</div></div>
+
+<div class="step"><div class="step-head"><span class="num">4</span>camera-api<span class="term">terminal 3</span></div>
+<pre>cd F:\farmlink-camera-service\camera-api
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8100</pre>
+<p class="small">Attendre que <code>http://localhost:8100/api/cameras/health</code> réponde avant l'étape suivante.</p></div>
+
+<div class="step"><div class="step-head"><span class="num">5</span>reader — images pour l'analyse<span class="term">terminal 4</span></div>
+<pre>cd F:\farmlink-camera-service\reader
+.\.venv\Scripts\Activate.ps1
+python -m reader</pre></div>
+
+<div class="step"><div class="step-head"><span class="num">6</span>live — vidéo en direct<span class="term">terminal 5</span></div>
+<pre>cd F:\farmlink-camera-service\live
+.\.venv\Scripts\Activate.ps1
+python -m live</pre></div>
+
+<div class="step"><div class="step-head"><span class="num">7</span>processor — détection YOLO<span class="term">terminal 6</span></div>
+<pre>cd F:\farmlink-camera-service\processor
+.\.venv\Scripts\Activate.ps1
+python -m processor</pre></div>
+
+<div class="step"><div class="step-head"><span class="num">8</span>notifier — notifications de passage<span class="term">terminal 7</span></div>
+<pre>cd F:\farmlink-camera-service\notifier
+.\.venv\Scripts\Activate.ps1
+python -m notifier</pre></div>
+
+<div class="step"><div class="step-head"><span class="num">9</span>Interface FarmPulse<span class="term">terminal 8</span></div>
+<pre>cd F:\FarmLink\frontend
+npm run dev</pre>
+<p>Ouvrir <b>http://localhost:5173</b> et se connecter avec <code>DEVELOPMENT_ADMIN_EMAIL</code> / <code>DEVELOPMENT_ADMIN_PASSWORD</code> de <code>backend\.env</code>.</p></div>
+
+<h2 class="page-break">6. Vérifier que tout marche</h2>
+<pre>foreach ($u in "8000/api/v1/health","8100/api/cameras/health","8101/reader/health",
+                "8102/live/health","8103/processor/health","8104/notifier/health") {
+  try   { "{0} -&gt; {1}" -f $u, (Invoke-RestMethod "http://localhost:$u" | ConvertTo-Json -Compress) }
+  catch { "{0} -&gt; ERREUR {1}" -f $u, $_.Exception.Message }
+}
+docker ps --format "{{.Names}}  {{.Status}}"</pre>
+<div class="ok">Attendu : <code>"status":"ok"</code> partout. camera-api : <code>"database":"ok"</code> et <code>"nats":"ok"</code>. processor : <code>"device":"cuda:0"</code> avec une carte NVIDIA (sinon <code>cpu</code>). 5 conteneurs Docker en marche.</div>
+
+<h2>7. Arrêter</h2>
+<ol>
+  <li>Dans chaque terminal : <code>Ctrl+C</code>, puis <code>deactivate</code> pour quitter le venv.</li>
+  <li>Docker :
+<pre>cd F:\farmlink-camera-service; docker compose --profile dev stop
+cd F:\FarmLink;                docker compose stop</pre></li>
+</ol>
+<p class="small"><code>stop</code> garde les données ; <code>down</code> supprime les conteneurs (pas les volumes).</p>
+
+<h2>8. Ouvrir sur un téléphone (WiFi de la ferme)</h2>
+<ol>
+  <li>Créer <code>F:\FarmLink\frontend\.env</code> (remplacer l'IP) :
+<pre>VITE_API_BASE_URL=http://10.115.161.40:8000/api/v1
+VITE_WS_BASE_URL=ws://10.115.161.40:8000/ws/v1/events
+VITE_CAMERAS_API_URL=http://10.115.161.40:8100/api/cameras</pre></li>
+  <li>Ajouter <code>http://10.115.161.40:5173</code> à <code>CORS_ORIGINS</code> dans <code>backend\.env</code> et <code>camera-api\.env</code>, puis relancer ces deux services et <code>npm run dev</code>.</li>
+  <li>Pare-feu (PowerShell <b>administrateur</b>) :
+<pre>New-NetFirewallRule -DisplayName "FarmLink" -Direction Inbound -Protocol TCP -LocalPort 5173,8000,8100,8889,8189 -Action Allow
+New-NetFirewallRule -DisplayName "FarmLink video UDP" -Direction Inbound -Protocol UDP -LocalPort 8189 -Action Allow</pre></li>
+  <li>Sur le téléphone : <code>http://10.115.161.40:5173</code></li>
+</ol>
+
+<h2>9. Problèmes fréquents</h2>
+<table>
+  <tr><th>Symptôme</th><th>Solution</th></tr>
+  <tr><td>« L'exécution de scripts est désactivée » à l'activation du venv</td><td><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></td></tr>
+  <tr><td><code>python</code> introuvable ou mauvaise version après activation</td><td>Vérifier que l'invite affiche <code>(.venv)</code> ; sinon refaire <code>.\.venv\Scripts\Activate.ps1</code> dans le bon dossier</td></tr>
+  <tr><td>Backend : <code>NotImplementedError</code> dans <code>add_reader</code>, MQTT indisponible</td><td>Lancer le backend avec <code>--reload</code></td></tr>
+  <tr><td>Compose caméras : réseau <code>farmlink-net</code> introuvable</td><td>Lancer d'abord l'infrastructure FarmLink (étape 2)</td></tr>
+  <tr><td>camera-api : <code>"nats":"error"</code></td><td><code>docker compose up -d nats</code> ; même <code>NATS_PASSWORD</code> partout</td></tr>
+  <tr><td>Page Caméras : 401</td><td><code>JWT_PUBLIC_KEY</code> du backend recopiée dans <code>camera-api\.env</code></td></tr>
+  <tr><td>Direct vidéo noir sur le téléphone</td><td>Bonne IP dans <code>LIVE_PUBLIC_HOSTS</code> (étape 2) et pare-feu (section 8)</td></tr>
+  <tr><td>« Port déjà utilisé »</td><td><code>Get-NetTCPConnection -LocalPort 8000 -State Listen</code> puis <code>Stop-Process -Id &lt;OwningProcess&gt;</code></td></tr>
+</table>
+
+</body>
+</html>
