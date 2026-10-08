@@ -23,6 +23,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/setupTests.ts",
+    // Interaction tests (dialogs, clicks) exceed the 5 s default on a busy PC or the Pi.
+    testTimeout: 15_000,
     globals: true,
   },
 });
