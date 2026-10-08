@@ -28,13 +28,13 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 
 import { login } from "../../api/authApi";
-import loginBackdrop from "../../assets/farmpulse-login-pasture.png";
 import { brandColors } from "../../components/brand/brandColors";
 import { FarmPulseLogo } from "../../components/brand/FarmPulseLogo";
 import { ColorModeSwitcher } from "../../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { company, hasCompanyContact, hasCompanyLocation } from "../../config/company";
 import { homePath } from "./access";
+import { LoginBackdrop } from "./LoginBackdrop";
 import { useAuthStore } from "../../store/authStore";
 
 const loginSchema = z.object({
@@ -103,15 +103,15 @@ export function LoginPage() {
     <Box
       sx={{
         minHeight: "100vh",
-        backgroundImage: (theme) =>
-          `linear-gradient(${theme.direction === "rtl" ? "270deg" : "90deg"}, ${alpha(theme.palette.farm.sidebar, 0.96)} 0%, ${alpha(theme.palette.farm.sidebar, 0.88)} 55%, ${alpha(theme.palette.farm.sidebar, 0.6)} 100%), url(${loginBackdrop})`,
-        backgroundPosition: "center",
-        backgroundSize: "cover",
+        position: "relative",
+        isolation: "isolate",
+        bgcolor: "farm.sidebar",
         color: "common.white",
         display: "flex",
         flexDirection: "column",
       }}
     >
+      <LoginBackdrop />
       <Container maxWidth="lg" sx={{ flexGrow: 1, py: { xs: 3, md: 5 } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: { xs: 4, md: 6 } }}>
           <FarmPulseLogo size={compact ? 38 : 48} tone="dark" component="h1" />
