@@ -77,6 +77,10 @@ const sidebarPaper = (theme: Theme) => ({
   color: theme.palette.common.white,
   borderRight: 0,
   overflowX: "hidden" as const,
+  // On the dark green sidebar, a light thumb (the page keeps the theme's colour).
+  "&, & *": { scrollbarColor: `${alpha(theme.palette.common.white, 0.28)} transparent` },
+  "& ::-webkit-scrollbar-thumb, &::-webkit-scrollbar-thumb": { backgroundColor: alpha(theme.palette.common.white, 0.28) },
+  "& ::-webkit-scrollbar-thumb:hover, &::-webkit-scrollbar-thumb:hover": { backgroundColor: alpha(theme.palette.common.white, 0.5) },
   "& .MuiListItemButton-root": {
     minHeight: 48,
     mx: 1.25,

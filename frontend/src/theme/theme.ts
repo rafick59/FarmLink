@@ -148,6 +148,27 @@ export const createAppTheme = (direction: Direction, mode: PaletteMode = "light"
     },
   },
   components: {
+    // Thin rounded scrollbars in the theme's colour, no arrows, on a transparent track.
+    MuiCssBaseline: {
+      styleOverrides: (theme) => {
+        const dark = theme.palette.mode === "dark";
+        const thumb = alpha(theme.palette.primary.main, dark ? 0.5 : 0.35);
+        const thumbHover = alpha(theme.palette.primary.main, dark ? 0.75 : 0.6);
+        return {
+          "*": { scrollbarWidth: "thin", scrollbarColor: `${thumb} transparent` },
+          "*::-webkit-scrollbar": { width: 10, height: 10 },
+          "*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner": { background: "transparent" },
+          "*::-webkit-scrollbar-button": { display: "none" },
+          "*::-webkit-scrollbar-thumb": {
+            backgroundColor: thumb,
+            borderRadius: 999,
+            border: "2px solid transparent",
+            backgroundClip: "content-box",
+          },
+          "*::-webkit-scrollbar-thumb:hover": { backgroundColor: thumbHover },
+        };
+      },
+    },
     MuiPaper: {
       styleOverrides: {
         root: {
