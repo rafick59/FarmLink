@@ -8,7 +8,7 @@ import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutl
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
-import MenuOpenIcon from "@mui/icons-material/MenuOpen";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import PeopleIcon from "@mui/icons-material/People";
@@ -143,10 +143,6 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const roleLabel = isAdministrator(user) ? t("nav.platformAdmin") : user?.email ?? t("nav.internalAccess");
 
   const toggleNavigation = () => {
-    if (!desktop) {
-      setMobileNavigationOpen(true);
-      return;
-    }
     setCollapsed((current) => {
       saveCollapsed(!current);
       return !current;
@@ -252,17 +248,16 @@ export function InternalLayout({ children }: PropsWithChildren) {
       >
         <Toolbar sx={{ justifyContent: "space-between", px: { xs: 1, sm: 2 }, gap: 1, minHeight: { xs: 64 } }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
-            <Tooltip title={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : ""}>
-              <IconButton
-                aria-label={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : t("nav.openNavigation")}
-                aria-expanded={desktop ? !collapsed : mobileNavigationOpen}
-                color="inherit"
-                onClick={toggleNavigation}
-                sx={{ width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2.5 }}
-              >
-                {desktop && !collapsed ? <MenuOpenIcon sx={{ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} /> : <MenuIcon />}
-              </IconButton>
-            </Tooltip>
+            {/* Phone: opens the menu. On a computer the fold button sits on the sidebar's edge. */}
+            <IconButton
+              aria-label={t("nav.openNavigation")}
+              aria-expanded={mobileNavigationOpen}
+              color="inherit"
+              onClick={() => setMobileNavigationOpen(true)}
+              sx={{ display: { xs: "inline-flex", md: "none" }, width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2.5 }}
+            >
+              <MenuIcon />
+            </IconButton>
             {/* On a phone the page's own heading names it; the bar keeps room for its buttons. */}
             <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1, minWidth: 0, color: "primary.main" }}>
               {activeItem.icon}
@@ -329,6 +324,43 @@ export function InternalLayout({ children }: PropsWithChildren) {
       >
         {navigationContent(collapsed)}
       </Drawer>
+
+      {/* Fold / unfold the sidebar: a round button astride the line between sidebar and page. */}
+      {desktop ? (
+        <Tooltip title={collapsed ? t("nav.expand") : t("nav.collapse")} placement={theme.direction === "rtl" ? "left" : "right"}>
+          <IconButton
+            aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+            aria-expanded={!collapsed}
+            onClick={toggleNavigation}
+            sx={{
+              position: "fixed",
+              top: 32,
+              left: sideWidth,
+              transform: "translate(-50%, -50%)",
+              zIndex: theme.zIndex.appBar + 1,
+              width: 36,
+              height: 36,
+              borderRadius: "50%",
+              border: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              color: "text.primary",
+              boxShadow: `0 2px 10px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.5 : 0.15)}`,
+              transition: theme.transitions.create(["left", "background-color", "color"], { duration: theme.transitions.duration.standard }),
+              "&:hover": { bgcolor: "primary.main", color: "primary.contrastText", borderColor: "primary.main" },
+            }}
+          >
+            <ChevronLeftIcon
+              fontSize="small"
+              sx={{
+                transition: theme.transitions.create("transform"),
+                // Points toward the sidebar when it can fold, away from it when it can open.
+                transform: `scaleX(${(collapsed ? -1 : 1) * (theme.direction === "rtl" ? -1 : 1)})`,
+              }}
+            />
+          </IconButton>
+        </Tooltip>
+      ) : null}
 
       <Drawer
         variant="temporary"
