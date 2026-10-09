@@ -1018,6 +1018,13 @@ export const fr = {
     photoTooLarge: "Cette photo dépasse {{count}} Mo.",
     photoInvalid: "Ce fichier n'est pas une image acceptée (JPEG, PNG ou WebP).",
     photoError: "La photo n'a pas pu être enregistrée.",
+    cropTitle: "Recadrer la photo",
+    cropHelp: "Faites glisser la photo pour la placer dans le carré. Zoomez avec le curseur, la molette ou deux doigts.",
+    cropArea: "Zone de recadrage",
+    zoom: "Zoom",
+    cropCancel: "Annuler",
+    cropConfirm: "Valider",
+    cropError: "Cette image ne peut pas être ouverte.",
   },
   documents: {
     title: "Documents",

@@ -1013,6 +1013,13 @@ export const ar: Messages = {
     photoTooLarge: "هذه الصورة تتجاوز {{count}} ميغابايت.",
     photoInvalid: "هذا الملف ليس صورة مقبولة (JPEG أو PNG أو WebP).",
     photoError: "تعذّر حفظ الصورة.",
+    cropTitle: "قصّ الصورة",
+    cropHelp: "اسحب الصورة لوضعها داخل المربع. كبّر بالمؤشر أو بعجلة الفأرة أو بإصبعين.",
+    cropArea: "منطقة القص",
+    zoom: "تكبير",
+    cropCancel: "إلغاء",
+    cropConfirm: "تأكيد",
+    cropError: "تعذّر فتح هذه الصورة.",
   },
   documents: {
     title: "الوثائق",

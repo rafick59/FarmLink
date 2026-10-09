@@ -9,9 +9,10 @@ export async function updateProfile(payload: { full_name?: string; phone?: strin
 /** Same limit as the server (AVATAR_MAX_MB): a bigger photo is refused before sending it. */
 export const AVATAR_MAX_MB = 12;
 
-export async function uploadAvatar(file: File): Promise<User> {
+/** The square chosen in the crop dialog (JPEG or PNG). */
+export async function uploadAvatar(photo: Blob): Promise<User> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", photo, photo.type === "image/png" ? "photo.png" : "photo.jpg");
   const { data } = await axiosClient.post<User>("/me/avatar", form);
   return data;
 }

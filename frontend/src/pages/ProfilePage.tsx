@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AVATAR_MAX_MB, changeOwnPassword, deleteAvatar, updateProfile, uploadAvatar } from "../api/profileApi";
+import { AvatarCropDialog } from "../components/AvatarCropDialog";
 import { UserAvatar } from "../components/UserAvatar";
 import type { User } from "../types/auth";
 import { useFormatters } from "../i18n/format";
@@ -43,16 +44,20 @@ export function ProfilePage() {
   });
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoTooLarge, setPhotoTooLarge] = useState(false);
+  // The chosen photo, being cropped square before it is sent.
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const photo = useMutation({
-    mutationFn: (file: File | null) => (file ? uploadAvatar(file) : deleteAvatar()),
+    mutationFn: (square: Blob | null) => (square ? uploadAvatar(square) : deleteAvatar()),
     onSuccess: keepUser,
+    onSettled: () => setCropFile(null),
   });
   const choosePhoto = (file: File | undefined) => {
     if (photoInput.current) photoInput.current.value = ""; // the same file can be chosen again
     if (!file) return;
     photo.reset();
-    setPhotoTooLarge(file.size > AVATAR_MAX_MB * 1024 * 1024);
-    if (file.size <= AVATAR_MAX_MB * 1024 * 1024) photo.mutate(file);
+    const tooLarge = file.size > AVATAR_MAX_MB * 1024 * 1024;
+    setPhotoTooLarge(tooLarge);
+    if (!tooLarge) setCropFile(file);
   };
   const password = useMutation({
     mutationFn: () => changeOwnPassword(currentPassword, newPassword),
@@ -128,6 +133,12 @@ export function ProfilePage() {
               {photo.isError ? <Alert severity="error">{photoError}</Alert> : null}
             </Stack>
           </Stack>
+          <AvatarCropDialog
+            file={cropFile}
+            pending={photo.isPending}
+            onCancel={() => setCropFile(null)}
+            onConfirm={(square) => photo.mutate(square)}
+          />
         </Paper>
 
         <Paper
