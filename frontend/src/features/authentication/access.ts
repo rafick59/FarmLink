@@ -13,6 +13,16 @@ export function isAdministrator(user: User | null | undefined): boolean {
   return Boolean(user?.is_superuser || roleNames(user).includes("SYSTEM_ADMIN"));
 }
 
+/** From the highest to the lowest: the one shown next to the account's photo. */
+const MAIN_ROLE_ORDER = ["SYSTEM_ADMIN", "FARM_OWNER", "FARM_MANAGER", "VETERINARIAN", "FARM_WORKER", "READ_ONLY"];
+
+/** The account's highest role (administrator, owner, manager, veterinarian, worker…), or null. */
+export function mainRole(user: User | null | undefined): string | null {
+  if (isAdministrator(user)) return "SYSTEM_ADMIN";
+  const names = roleNames(user);
+  return MAIN_ROLE_ORDER.find((name) => names.includes(name)) ?? names[0] ?? null;
+}
+
 /**
  * An account whose only role is veterinarian: it gets the veterinarian's reduced menu.
  * Someone who is also owner, manager or worker somewhere keeps the full application.

@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     MAP_BACKGROUND_TARGET_MB: int = 3
     MAP_BACKGROUND_DIR: str = "media/map-backgrounds"
     MAP_BACKGROUND_KEEP: int = 5
+    # Profile photos: sent up to AVATAR_MAX_MB, cropped square to AVATAR_SIDE pixels, kept in
+    # WebP without any metadata under MEDIA_ROOT/avatars (never served by nginx).
+    AVATAR_MAX_MB: int = 12
+    AVATAR_SIDE: int = 512
     # Windows only: folder of the Pango DLLs (e.g. C:/msys64/mingw64/bin); auto-detected if empty.
     WEASYPRINT_DLL_DIRECTORIES: str | None = None
     # Web Push (phone notifications when the app is closed). Empty = off; the app still

@@ -8,15 +8,16 @@ import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutl
 import LogoutIcon from "@mui/icons-material/Logout";
 import MapIcon from "@mui/icons-material/Map";
 import MenuIcon from "@mui/icons-material/Menu";
-import MenuOpenIcon from "@mui/icons-material/MenuOpen";
 import AssignmentIcon from "@mui/icons-material/Assignment";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import SensorsIcon from "@mui/icons-material/Sensors";
 import PeopleIcon from "@mui/icons-material/People";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   AppBar,
-  Avatar,
   Box,
+  ButtonBase,
   Divider,
   Drawer,
   IconButton,
@@ -40,12 +41,14 @@ import { ColorModeSwitcher } from "../components/ColorModeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { brandColors } from "../components/brand/brandColors";
 import { FarmPulseMark } from "../components/brand/FarmPulseLogo";
-import { canVisit, isAdministrator, isVeterinarianOnly, seesActs, seesEvents, seesInfrastructure } from "../features/authentication/access";
+import { UserAvatar } from "../components/UserAvatar";
+import { canVisit, isAdministrator, isVeterinarianOnly, mainRole, seesActs, seesEvents, seesInfrastructure } from "../features/authentication/access";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import { PassageToasts } from "../features/notifications/PassageToasts";
 import { GlobalSearch } from "../features/search/GlobalSearch";
 import { forgetPushSubscription } from "../features/notifications/phoneNotifications";
 import { usesTasks } from "../features/tasks/taskHelpers";
+import { useFormatters } from "../i18n/format";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 264;
@@ -67,9 +70,6 @@ function saveCollapsed(value: boolean) {
     // Private window or blocked storage: the sidebar simply opens unfolded next time.
   }
 }
-
-const initials = (name: string | undefined) =>
-  (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 
 const sidebarPaper = (theme: Theme) => ({
   backgroundColor: theme.palette.farm.sidebar,
@@ -99,6 +99,7 @@ const sidebarPaper = (theme: Theme) => ({
 
 export function InternalLayout({ children }: PropsWithChildren) {
   const { t } = useTranslation();
+  const { enumLabel } = useFormatters();
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up("md"));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -140,7 +141,10 @@ export function InternalLayout({ children }: PropsWithChildren) {
   const activeItem = onProfile
     ? { label: t("nav.profile"), icon: <AccountCircleOutlinedIcon /> }
     : navigation.find((item) => location.pathname.startsWith(item.path)) ?? navigation[0];
-  const roleLabel = isAdministrator(user) ? t("nav.platformAdmin") : user?.email ?? t("nav.internalAccess");
+  // The role given to the account: administrator, owner, manager, veterinarian or worker.
+  const role = mainRole(user);
+  const roleLabel = role ? enumLabel("role", role) : t("nav.internalAccess");
+  const toggleLabel = collapsed ? t("nav.expand") : t("nav.collapse");
 
   const toggleNavigation = () => {
     if (!desktop) {
@@ -156,7 +160,8 @@ export function InternalLayout({ children }: PropsWithChildren) {
   };
 
   // `rail`: only the icons are shown (the folded desktop sidebar), their names as tooltips.
-  const navigationContent = (rail: boolean, afterNavigate?: () => void) => (
+  // `foldable`: the desktop sidebar, with its small fold button astride its edge.
+  const navigationContent = (rail: boolean, afterNavigate?: () => void, foldable = false) => (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <Box
         component="button"
@@ -190,7 +195,41 @@ export function InternalLayout({ children }: PropsWithChildren) {
           </Typography>
         )}
       </Box>
-      <Divider sx={{ borderColor: alpha(theme.palette.common.white, 0.14), mx: 2 }} />
+      <Box sx={{ position: "relative" }}>
+        <Divider sx={{ borderColor: alpha(theme.palette.common.white, 0.14), mx: 2 }} />
+        {foldable ? (
+          <Tooltip title={toggleLabel} placement={theme.direction === "rtl" ? "left" : "right"}>
+            <IconButton
+              aria-label={toggleLabel}
+              aria-expanded={!collapsed}
+              onClick={toggleNavigation}
+              sx={{
+                position: "absolute",
+                top: "50%",
+                right: -14,
+                transform: "translateY(-50%)",
+                zIndex: 1,
+                width: 28,
+                height: 28,
+                p: 0,
+                bgcolor: "background.paper",
+                color: "text.primary",
+                border: 1,
+                borderColor: "divider",
+                boxShadow: `0 1px 6px ${alpha(theme.palette.common.black, 0.25)}`,
+                "&:hover": { bgcolor: "background.paper", color: "primary.main" },
+                // A mouse target of 44 px around the small visible button.
+                "&::before": { content: '""', position: "absolute", inset: -8 },
+              }}
+            >
+              {/* Points to where the sidebar will go (mirrored in Arabic). */}
+              {collapsed
+                ? <ChevronRightIcon sx={{ fontSize: 20, transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} />
+                : <ChevronLeftIcon sx={{ fontSize: 20, transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} />}
+            </IconButton>
+          </Tooltip>
+        ) : null}
+      </Box>
       <List component="nav" aria-label={t("nav.mainNavigation")} sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden", py: 1.5 }}>
         {navigation.map((item) => {
           const button = (
@@ -212,21 +251,6 @@ export function InternalLayout({ children }: PropsWithChildren) {
           return rail ? <Tooltip key={item.path} title={item.label} placement={theme.direction === "rtl" ? "left" : "right"} arrow>{button}</Tooltip> : button;
         })}
       </List>
-      <Divider sx={{ borderColor: alpha(theme.palette.common.white, 0.14), mx: 2 }} />
-      {/* Who is signed in, at the foot of the sidebar. */}
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: rail ? "center" : "flex-start", gap: 1.5, px: rail ? 1 : 2, py: 2 }}>
-        <Tooltip title={rail ? `${user?.full_name ?? ""} · ${roleLabel}` : ""} placement={theme.direction === "rtl" ? "left" : "right"}>
-          <Avatar sx={{ width: 40, height: 40, bgcolor: brandColors.meadowLight, color: theme.palette.farm.sidebar, fontWeight: 800, fontSize: 16 }}>
-            {initials(user?.full_name)}
-          </Avatar>
-        </Tooltip>
-        {rail ? null : (
-          <Box sx={{ minWidth: 0 }}>
-            <Typography fontWeight={700} noWrap>{user?.full_name ?? t("nav.internalAccess")}</Typography>
-            <Typography variant="body2" noWrap sx={{ color: alpha(theme.palette.common.white, 0.7) }}>{roleLabel}</Typography>
-          </Box>
-        )}
-      </Box>
     </Box>
   );
 
@@ -252,17 +276,18 @@ export function InternalLayout({ children }: PropsWithChildren) {
       >
         <Toolbar sx={{ justifyContent: "space-between", px: { xs: 1, sm: 2 }, gap: 1, minHeight: { xs: 64 } }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
-            <Tooltip title={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : ""}>
+            {/* On a computer the sidebar folds with its own button; a phone opens it from here. */}
+            {desktop ? null : (
               <IconButton
-                aria-label={desktop ? (collapsed ? t("nav.expand") : t("nav.collapse")) : t("nav.openNavigation")}
-                aria-expanded={desktop ? !collapsed : mobileNavigationOpen}
+                aria-label={t("nav.openNavigation")}
+                aria-expanded={mobileNavigationOpen}
                 color="inherit"
                 onClick={toggleNavigation}
                 sx={{ width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2.5 }}
               >
-                {desktop && !collapsed ? <MenuOpenIcon sx={{ transform: theme.direction === "rtl" ? "scaleX(-1)" : undefined }} /> : <MenuIcon />}
+                <MenuIcon />
               </IconButton>
-            </Tooltip>
+            )}
             {/* On a phone the page's own heading names it; the bar keeps room for its buttons. */}
             <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1, minWidth: 0, color: "primary.main" }}>
               {activeItem.icon}
@@ -277,17 +302,33 @@ export function InternalLayout({ children }: PropsWithChildren) {
             <ColorModeSwitcher />
             <NotificationBell />
             <Tooltip title={t("nav.account")}>
-              <IconButton
+              <ButtonBase
                 aria-label={t("nav.account")}
                 aria-haspopup="menu"
                 aria-expanded={Boolean(accountAnchor)}
                 onClick={(event) => setAccountAnchor(event.currentTarget)}
-                sx={{ width: 44, height: 44, ml: { sm: 0.5 } }}
+                sx={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  ml: { sm: 0.5 },
+                  px: { xs: 0.5, md: 1 },
+                  gap: 1.25,
+                  borderRadius: 999,
+                  "&:hover": { bgcolor: "action.hover" },
+                  "&.Mui-focusVisible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" },
+                }}
               >
-                <Avatar sx={{ width: 34, height: 34, bgcolor: onProfile ? "primary.main" : "primary.dark", fontSize: 14, fontWeight: 800 }}>
-                  {initials(user?.full_name)}
-                </Avatar>
-              </IconButton>
+                <UserAvatar user={user} size={34} sx={{ bgcolor: onProfile ? "primary.main" : "primary.dark" }} />
+                {/* Name and role beside the photo on a computer; on a phone, in the menu. */}
+                <Box sx={{ display: { xs: "none", md: "block" }, textAlign: "start", minWidth: 0, maxWidth: 200 }}>
+                  <Typography variant="body2" fontWeight={700} noWrap lineHeight={1.25}>
+                    {user?.full_name ?? t("nav.internalAccess")}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" noWrap component="p" lineHeight={1.25}>
+                    {roleLabel}
+                  </Typography>
+                </Box>
+              </ButtonBase>
             </Tooltip>
             <Menu
               anchorEl={accountAnchor}
@@ -299,7 +340,7 @@ export function InternalLayout({ children }: PropsWithChildren) {
             >
               <Box sx={{ px: 2, py: 1.25 }}>
                 <Typography fontWeight={700} noWrap>{user?.full_name ?? t("nav.internalAccess")}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>{user?.email}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>{roleLabel}</Typography>
               </Box>
               <Divider />
               <MenuItem onClick={() => { setAccountAnchor(null); navigate("/profile"); }} sx={{ minHeight: 48 }}>
@@ -324,10 +365,11 @@ export function InternalLayout({ children }: PropsWithChildren) {
           width: sideWidth,
           flexShrink: 0,
           transition: widthTransition,
-          "& .MuiDrawer-paper": { ...sidebarPaper(theme), width: sideWidth, transition: widthTransition },
+          // Visible overflow: the fold button sits astride the sidebar's edge (the list scrolls itself).
+          "& .MuiDrawer-paper": { ...sidebarPaper(theme), width: sideWidth, transition: widthTransition, overflow: "visible" },
         }}
       >
-        {navigationContent(collapsed)}
+        {navigationContent(collapsed, undefined, true)}
       </Drawer>
 
       <Drawer

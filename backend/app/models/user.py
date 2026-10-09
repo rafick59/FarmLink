@@ -48,6 +48,8 @@ class User(Base, TimestampMixin):
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(nullable=True)
     phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Profile photo, relative to MEDIA_ROOT (avatars/<user>-<hash>.webp); None = initials.
+    avatar_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     roles: Mapped[list[Role]] = relationship(
         secondary=user_roles, back_populates="users", lazy="selectin"
@@ -58,3 +60,11 @@ class User(Base, TimestampMixin):
         lazy="selectin",
         foreign_keys="UserFarmPermission.user_id",
     )
+
+    @property
+    def avatar_url(self) -> str | None:
+        """Address of the photo (under the API prefix); it changes with the photo itself."""
+        if not self.avatar_path:
+            return None
+        version = self.avatar_path.rsplit("-", 1)[-1].removesuffix(".webp")
+        return f"/users/{self.id}/avatar?v={version}"

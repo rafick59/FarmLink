@@ -37,6 +37,8 @@ class UserRead(BaseModel):
     is_active: bool
     is_superuser: bool
     roles: list[RoleRead] = Field(default_factory=list)
+    # Address of the profile photo (under the API prefix); None = show the initials.
+    avatar_url: str | None = None
 
 
 class UserFarmLink(BaseModel):

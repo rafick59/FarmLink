@@ -18,6 +18,8 @@ export type User = {
   is_active: boolean;
   is_superuser: boolean;
   roles: Role[];
+  /** Address of the profile photo (under the API prefix); absent = the initials are shown. */
+  avatar_url?: string | null;
 };
 
 /** A farm an account is attached to, with its role there. */
